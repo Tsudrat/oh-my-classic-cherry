@@ -35,3 +35,16 @@ Same production Electron/CDP harness and 10k rich fixture. Plain/code runs are r
 | triple rich 10k | 15.72s | 18.64s | 333.3ms | 622.0ms | 16.31s | +40.4MB |
 
 Relative to the recorded baseline, single-stream script time improved by about 6%, triple-stream script time by about 25%, and triple-stream timer lag p95 by about 48%. This batch removes scheduling/queue overhead but does not reduce the number of expensive markdown renders, so the core bottleneck remains intact.
+
+## 2026-12-01 batch 2 — adaptive markdown commit coalescing
+
+Commit: `3600889a2` (`perf(chat): coalesce streaming markdown commits`)
+
+This is the first intentionally behavior-visible batch: the stream still consumes and reveals text continuously, but expensive markdown React commits are coalesced at a length-adaptive cadence. Final stream completion still flushes immediately.
+
+| Scenario | ScriptDuration | TaskDuration | RAF gap p95 | Timer lag p95 | Long-task total | JS heap delta |
+|---|---:|---:|---:|---:|---:|---:|
+| single rich 10k | 3.35s | 4.48s | 49.9ms | 48.1ms | 1.50s | +153.4MB |
+| triple rich 10k | 11.24s | 13.23s | 233.3ms | 472.1ms | 11.32s | +470.1MB |
+
+Relative to the original baseline, single-stream script time is about 2.1× better and triple-stream script time about 1.9× better. Single-stream responsiveness is close to the target range, but triple-stream rendering still saturates the renderer because every commit reprocesses the whole accumulated markdown document. Heap deltas remain noisy because GC timing differs between runs.
