@@ -461,7 +461,10 @@ const CodeViewer = ({
               transform: `translateY(${virtualItems[0]?.start ?? 0}px)`
             }}>
             {virtualItems.map((virtualItem) => (
-              <div key={virtualItem.key} data-index={virtualItem.index} ref={virtualizer.measureElement}>
+              <div
+                key={virtualItem.key}
+                data-index={virtualItem.index}
+                ref={wrapped ? virtualizer.measureElement : undefined}>
                 <VirtualizedRow
                   rawLine={rawLines[virtualItem.index]}
                   tokenLine={tokenLines[virtualItem.index]}
