@@ -48,3 +48,13 @@ This is the first intentionally behavior-visible batch: the stream still consume
 | triple rich 10k | 11.24s | 13.23s | 233.3ms | 472.1ms | 11.32s | +470.1MB |
 
 Relative to the original baseline, single-stream script time is about 2.1× better and triple-stream script time about 1.9× better. Single-stream responsiveness is close to the target range, but triple-stream rendering still saturates the renderer because every commit reprocesses the whole accumulated markdown document. Heap deltas remain noisy because GC timing differs between runs.
+
+### Batch 2 scaling checkpoint — single rich 50k
+
+Same commit and harness, but `LENGTH=50000`, `STREAM_MS=25000`, `DRAIN_MS=8000`:
+
+| Scenario | ScriptDuration | TaskDuration | RAF gap p95 | Timer lag p95 | Long-task total | Wall time |
+|---|---:|---:|---:|---:|---:|---:|
+| single rich 50k | 106.43s | 121.53s | 516.6ms | 974.0ms | 110.41s | 126.4s |
+
+Compared with the 10k single-rich run, 5× output length produced about 31.8× script time. This confirms that commit coalescing alone still leaves roughly quadratic cumulative work because each commit reprocesses the whole accumulated document; block-level memoization is required to approach linear scaling.
