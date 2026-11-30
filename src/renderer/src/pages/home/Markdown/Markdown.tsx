@@ -16,7 +16,7 @@ import type {
 import { removeSvgEmptyLines } from '@renderer/utils/formats'
 import { processLatexBrackets } from '@renderer/utils/markdown'
 import { isEmpty } from 'lodash'
-import { type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentProps, type FC, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import ReactMarkdown, { type Components, defaultUrlTransform } from 'react-markdown'
 import rehypeKatex from 'rehype-katex'
@@ -31,8 +31,9 @@ import type { Pluggable } from 'unified'
 
 import CodeBlock from './CodeBlock'
 import Link from './Link'
+import { splitMarkdownBlocks } from './markdownBlocks'
 import MarkdownSvgRenderer from './MarkdownSvgRenderer'
-import rehypeHeadingIds from './plugins/rehypeHeadingIds'
+import { createSlugger } from './plugins/rehypeHeadingIds'
 import rehypeScalableSvg from './plugins/rehypeScalableSvg'
 import remarkDisableConstructs from './plugins/remarkDisableConstructs'
 import Table from './Table'
@@ -40,6 +41,16 @@ import Table from './Table'
 const ALLOWED_ELEMENTS =
   /<(style|p|div|span|b|i|strong|em|ul|ol|li|table|tr|td|th|thead|tbody|h[1-6]|blockquote|pre|code|br|hr|svg|path|circle|rect|line|polyline|polygon|text|g|defs|title|desc|tspan|sub|sup|details|summary)/i
 const DISALLOWED_ELEMENTS = ['iframe', 'script']
+
+type ReactMarkdownProps = ComponentProps<typeof ReactMarkdown>
+
+interface MarkdownSegmentProps extends Omit<ReactMarkdownProps, 'children'> {
+  content: string
+}
+
+const MarkdownSegment = memo(function MarkdownSegment({ content, ...props }: MarkdownSegmentProps) {
+  return <ReactMarkdown {...props}>{content}</ReactMarkdown>
+})
 
 interface Props {
   // message: Message & { content: string }
@@ -58,6 +69,7 @@ const Markdown: FC<Props> = ({ block, postProcess }) => {
 
   const prevContentRef = useRef(block.content)
   const prevBlockIdRef = useRef(block.id)
+  const markdownContainerRef = useRef<HTMLDivElement>(null)
 
   const { addChunk, reset } = useSmoothStream({
     onUpdate: (rawText) => {
@@ -114,19 +126,20 @@ const Markdown: FC<Props> = ({ block, postProcess }) => {
     return removeSvgEmptyLines(processLatexBrackets(displayedContent))
   }, [block, displayedContent, t])
 
+  const containsRawHtml = ALLOWED_ELEMENTS.test(messageContent)
+
   const rehypePlugins = useMemo(() => {
     const plugins: Pluggable[] = []
-    if (ALLOWED_ELEMENTS.test(messageContent)) {
+    if (containsRawHtml) {
       plugins.push(rehypeRaw, rehypeScalableSvg)
     }
-    plugins.push([rehypeHeadingIds, { prefix: `heading-${block.id}` }])
     if (mathEngine === 'KaTeX') {
       plugins.push(rehypeKatex)
     } else if (mathEngine === 'MathJax') {
       plugins.push(rehypeMathjax)
     }
     return plugins
-  }, [mathEngine, messageContent, block.id])
+  }, [mathEngine, containsRawHtml])
 
   const hasStyleTag = /<style\b[^>]*>/i.test(messageContent)
 
@@ -152,21 +165,42 @@ const Markdown: FC<Props> = ({ block, postProcess }) => {
     return defaultUrlTransform(value)
   }, [])
 
+  const footnoteLabel = t('common.footnotes')
+  const remarkRehypeOptions = useMemo(
+    () => ({
+      footnoteLabel,
+      footnoteLabelTagName: 'h4',
+      footnoteBackContent: ' '
+    }),
+    [footnoteLabel]
+  )
+
+  const segments = useMemo(() => splitMarkdownBlocks(messageContent), [messageContent])
+
+  useEffect(() => {
+    const container = markdownContainerRef.current
+    if (!container) return
+
+    const slugger = createSlugger()
+    for (const heading of container.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+      heading.id = `heading-${block.id}--${slugger.slug(heading.textContent || '')}`
+    }
+  }, [block.id, messageContent])
+
   return (
-    <div className="markdown">
-      <ReactMarkdown
-        rehypePlugins={rehypePlugins}
-        remarkPlugins={remarkPlugins}
-        components={components}
-        disallowedElements={DISALLOWED_ELEMENTS}
-        urlTransform={urlTransform}
-        remarkRehypeOptions={{
-          footnoteLabel: t('common.footnotes'),
-          footnoteLabelTagName: 'h4',
-          footnoteBackContent: ' '
-        }}>
-        {messageContent}
-      </ReactMarkdown>
+    <div ref={markdownContainerRef} className="markdown">
+      {segments.map((segment, index) => (
+        <MarkdownSegment
+          key={index}
+          content={segment}
+          rehypePlugins={rehypePlugins}
+          remarkPlugins={remarkPlugins}
+          components={components}
+          disallowedElements={DISALLOWED_ELEMENTS}
+          urlTransform={urlTransform}
+          remarkRehypeOptions={remarkRehypeOptions}
+        />
+      ))}
     </div>
   )
 }
