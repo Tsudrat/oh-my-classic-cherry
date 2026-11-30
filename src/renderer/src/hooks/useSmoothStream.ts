@@ -10,12 +10,21 @@ interface UseSmoothStreamOptions {
 const languages = ['en-US', 'de-DE', 'es-ES', 'zh-CN', 'zh-TW', 'ja-JP', 'ru-RU', 'el-GR', 'fr-FR', 'pt-PT', 'ro-RO']
 const segmenter = new Intl.Segmenter(languages)
 
+const commitIntervalForLength = (length: number) => {
+  if (length < 2_000) return 48
+  if (length < 8_000) return 100
+  if (length < 20_000) return 160
+  return 240
+}
+
 export const useSmoothStream = ({ onUpdate, streamDone, minDelay = 10, initialText = '' }: UseSmoothStreamOptions) => {
   const chunkQueueRef = useRef<string[]>([])
   const queueStartRef = useRef(0)
   const animationFrameRef = useRef<number | null>(null)
   const displayedTextRef = useRef<string>(initialText)
   const lastUpdateTimeRef = useRef<number>(0)
+  const lastCommitTimeRef = useRef<number>(Number.NEGATIVE_INFINITY)
+  const lastCommittedTextRef = useRef<string>(initialText)
   const onUpdateRef = useRef(onUpdate)
   const streamDoneRef = useRef(streamDone)
   const minDelayRef = useRef(minDelay)
@@ -40,6 +49,14 @@ export const useSmoothStream = ({ onUpdate, streamDone, minDelay = 10, initialTe
     }
   }, [])
 
+  const commitDisplayedText = useCallback((currentTime: number) => {
+    const text = displayedTextRef.current
+    if (text === lastCommittedTextRef.current) return
+    onUpdateRef.current(text)
+    lastCommittedTextRef.current = text
+    lastCommitTimeRef.current = currentTime
+  }, [])
+
   const renderLoop = useCallback(
     function renderFrame(currentTime: number) {
       animationFrameRef.current = null
@@ -48,8 +65,11 @@ export const useSmoothStream = ({ onUpdate, streamDone, minDelay = 10, initialTe
 
       if (available === 0) {
         if (streamDoneRef.current) {
-          onUpdateRef.current(displayedTextRef.current)
+          commitDisplayedText(currentTime)
           return
+        }
+        if (currentTime - lastCommitTimeRef.current >= commitIntervalForLength(displayedTextRef.current.length)) {
+          commitDisplayedText(currentTime)
         }
         animationFrameRef.current = requestAnimationFrame(renderFrame)
         return
@@ -73,13 +93,17 @@ export const useSmoothStream = ({ onUpdate, streamDone, minDelay = 10, initialTe
       queueStartRef.current = start + charsToRenderCount
       compactQueue()
 
-      onUpdateRef.current(displayedTextRef.current)
+      const isFinalUpdate = streamDoneRef.current && queueLength() === 0
+      const commitInterval = commitIntervalForLength(displayedTextRef.current.length)
+      if (isFinalUpdate || currentTime - lastCommitTimeRef.current >= commitInterval) {
+        commitDisplayedText(currentTime)
+      }
 
       if (queueLength() > 0 || !streamDoneRef.current) {
         animationFrameRef.current = requestAnimationFrame(renderFrame)
       }
     },
-    [compactQueue, queueLength]
+    [commitDisplayedText, compactQueue, queueLength]
   )
 
   const ensureLoop = useCallback(() => {
@@ -108,6 +132,8 @@ export const useSmoothStream = ({ onUpdate, streamDone, minDelay = 10, initialTe
       queueStartRef.current = 0
       displayedTextRef.current = newText
       lastUpdateTimeRef.current = 0
+      lastCommitTimeRef.current = performance.now()
+      lastCommittedTextRef.current = newText
       onUpdateRef.current(newText)
       ensureLoop()
     },
