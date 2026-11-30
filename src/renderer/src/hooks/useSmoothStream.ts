@@ -12,85 +12,117 @@ const segmenter = new Intl.Segmenter(languages)
 
 export const useSmoothStream = ({ onUpdate, streamDone, minDelay = 10, initialText = '' }: UseSmoothStreamOptions) => {
   const chunkQueueRef = useRef<string[]>([])
+  const queueStartRef = useRef(0)
   const animationFrameRef = useRef<number | null>(null)
   const displayedTextRef = useRef<string>(initialText)
   const lastUpdateTimeRef = useRef<number>(0)
+  const onUpdateRef = useRef(onUpdate)
+  const streamDoneRef = useRef(streamDone)
+  const minDelayRef = useRef(minDelay)
 
-  const addChunk = useCallback((chunk: string) => {
-    const chars = Array.from(segmenter.segment(chunk)).map((s) => s.segment)
-    chunkQueueRef.current = [...chunkQueueRef.current, ...(chars || [])]
+  useEffect(() => {
+    onUpdateRef.current = onUpdate
+    streamDoneRef.current = streamDone
+    minDelayRef.current = minDelay
+  })
+
+  const queueLength = useCallback(() => chunkQueueRef.current.length - queueStartRef.current, [])
+
+  const compactQueue = useCallback(() => {
+    const queue = chunkQueueRef.current
+    const start = queueStartRef.current
+    if (start >= queue.length) {
+      queue.length = 0
+      queueStartRef.current = 0
+    } else if (start > 512 && start * 2 >= queue.length) {
+      queue.splice(0, start)
+      queueStartRef.current = 0
+    }
   }, [])
-
-  const reset = useCallback(
-    (newText = '') => {
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current)
-      }
-      chunkQueueRef.current = []
-      displayedTextRef.current = newText
-      onUpdate(newText)
-    },
-    [onUpdate]
-  )
 
   const renderLoop = useCallback(
     function renderFrame(currentTime: number) {
-      // 1. 如果队列为空
-      if (chunkQueueRef.current.length === 0) {
-        // 如果流已结束，确保显示最终状态并停止循环
-        if (streamDone) {
-          const finalText = displayedTextRef.current
-          onUpdate(finalText)
+      animationFrameRef.current = null
+
+      const available = queueLength()
+
+      if (available === 0) {
+        if (streamDoneRef.current) {
+          onUpdateRef.current(displayedTextRef.current)
           return
         }
-        // 如果流还没结束但队列空了，等待下一帧
         animationFrameRef.current = requestAnimationFrame(renderFrame)
         return
       }
 
-      // 2. 时间控制，确保最小延迟
-      if (currentTime - lastUpdateTimeRef.current < minDelay) {
+      if (currentTime - lastUpdateTimeRef.current < minDelayRef.current) {
         animationFrameRef.current = requestAnimationFrame(renderFrame)
         return
       }
       lastUpdateTimeRef.current = currentTime
 
-      // 3. 动态计算本次渲染的字符数
-      let charsToRenderCount = Math.max(1, Math.floor(chunkQueueRef.current.length / 5))
-
-      // 如果流已结束，一次性渲染所有剩余字符
-      if (streamDone) {
-        charsToRenderCount = chunkQueueRef.current.length
+      let charsToRenderCount = Math.max(1, Math.floor(available / 5))
+      if (streamDoneRef.current) {
+        charsToRenderCount = available
       }
+      charsToRenderCount = Math.min(charsToRenderCount, available)
 
-      const charsToRender = chunkQueueRef.current.slice(0, charsToRenderCount)
-      displayedTextRef.current += charsToRender.join('')
+      const queue = chunkQueueRef.current
+      const start = queueStartRef.current
+      displayedTextRef.current += queue.slice(start, start + charsToRenderCount).join('')
+      queueStartRef.current = start + charsToRenderCount
+      compactQueue()
 
-      // 4. 立即更新UI
-      onUpdate(displayedTextRef.current)
+      onUpdateRef.current(displayedTextRef.current)
 
-      // 5. 更新队列
-      chunkQueueRef.current = chunkQueueRef.current.slice(charsToRenderCount)
-
-      // 6. 如果还有内容需要渲染，继续下一帧
-      if (chunkQueueRef.current.length > 0) {
+      if (queueLength() > 0 || !streamDoneRef.current) {
         animationFrameRef.current = requestAnimationFrame(renderFrame)
       }
     },
-    [streamDone, onUpdate, minDelay]
+    [compactQueue, queueLength]
+  )
+
+  const ensureLoop = useCallback(() => {
+    if (animationFrameRef.current === null) {
+      animationFrameRef.current = requestAnimationFrame(renderLoop)
+    }
+  }, [renderLoop])
+
+  const addChunk = useCallback(
+    (chunk: string) => {
+      const chars = Array.from(segmenter.segment(chunk), (part) => part.segment)
+      if (chars.length === 0) return
+      chunkQueueRef.current.push(...chars)
+      ensureLoop()
+    },
+    [ensureLoop]
+  )
+
+  const reset = useCallback(
+    (newText = '') => {
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = null
+      }
+      chunkQueueRef.current = []
+      queueStartRef.current = 0
+      displayedTextRef.current = newText
+      lastUpdateTimeRef.current = 0
+      onUpdateRef.current(newText)
+      ensureLoop()
+    },
+    [ensureLoop]
   )
 
   useEffect(() => {
-    // 启动渲染循环
-    animationFrameRef.current = requestAnimationFrame(renderLoop)
-
-    // 组件卸载时清理
+    ensureLoop()
     return () => {
-      if (animationFrameRef.current) {
+      if (animationFrameRef.current !== null) {
         cancelAnimationFrame(animationFrameRef.current)
+        animationFrameRef.current = null
       }
     }
-  }, [renderLoop])
+  }, [ensureLoop])
 
   return { addChunk, reset }
 }
