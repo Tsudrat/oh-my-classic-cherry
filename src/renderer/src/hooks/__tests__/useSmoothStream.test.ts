@@ -69,7 +69,11 @@ describe('useSmoothStream', () => {
     })
     act(() => flushFrames(80))
 
-    expect(onUpdate).toHaveBeenLastCalledWith('abcde')
+    expect(onUpdate).toHaveBeenLastCalledWith('abcd')
+
+    act(() => flushFrames(128))
+
+    expect(onUpdate).toHaveBeenLastCalledWith('abcdef')
   })
 
   it('flushes the remaining queue when the stream is done', () => {
@@ -106,7 +110,7 @@ describe('useSmoothStream', () => {
     act(() => {
       result.current.addChunk('-next')
     })
-    act(() => flushFrames(16))
+    act(() => flushFrames(performance.now() + 100))
 
     expect(onUpdate).toHaveBeenLastCalledWith('reset-')
   })
