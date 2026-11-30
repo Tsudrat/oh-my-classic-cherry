@@ -118,7 +118,18 @@ vi.mock('../plugins/remarkDisableConstructs', () => ({
 
 vi.mock('../plugins/rehypeHeadingIds', () => ({
   __esModule: true,
-  default: vi.fn()
+  default: vi.fn(),
+  createSlugger: () => {
+    const seen = new Map<string, number>()
+    return {
+      slug: (text: string) => {
+        const base = text.toLowerCase().trim() || 'section'
+        const count = seen.get(base) || 0
+        seen.set(base, count + 1)
+        return `${base}-${count}`
+      }
+    }
+  }
 }))
 
 vi.mock('../plugins/rehypeScalableSvg', () => ({
