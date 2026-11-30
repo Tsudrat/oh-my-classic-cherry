@@ -72,3 +72,13 @@ The markdown document is now split at lexer-identified top-level block boundarie
 | single rich 50k | 14.94s | 28.09s | 50.0ms | 97.4ms | 13.96s | +55.2MB |
 
 Against the original 10k baseline, this is about 3.2× better for single-stream script time and 5.1× better for triple-stream script time. The triple-stream script-time and RAF targets are now met; single-stream script time is close to the 1.75s target, while triple-stream timer lag still needs work. The 50k/10k script-time ratio is about 6.8×, meeting the first ≤7.5× scaling checkpoint but not yet the ≤6× goal. The 50k wall time still exceeds the 33s input/drain window, meaning some rendering backlog remains at long lengths.
+
+## 2026-12-01 batch 4 — subscription isolation and code-viewer micro-optimizations
+
+Commits: `2c7536fae` (`perf(chat): isolate message block subscriptions`), `23cd4b46b` (`perf(chat): reduce code viewer layout work`)
+
+Message block rendering now subscribes to only the blocks belonging to that message and uses shallow equality to ignore unrelated streaming updates. Language-extension lookup is memoized, and fixed-height unwrapped code lines no longer request per-row virtualizer measurement.
+
+Single-run results were noisy and should not be treated as a regression or improvement verdict yet: single rich 10k measured 2.39s script / 16.8ms RAF p95 / 182.6ms timer lag p95; triple rich 10k measured 7.21s / 50.0ms / 634.9ms; single rich 50k measured 19.47s / 33.3ms / 64.3ms. Repeat triple runs after the subscription change ranged from 5.16s to 7.86s script time, with timer lag from 82.7ms to 466.6ms. Remaining profiles are dominated by remount-related code-viewer layout/scroll work and Ant Design style-cache insertion rather than Markdown parsing itself.
+
+A follow-up experiment increasing the markdown segment target from 1,200 to 4,000 characters was clearly worse (triple rich 10k: 11.05s script, 21.1s wall; single rich 50k: 40.22s script, 78.5s wall), so it was reverted. This suggests boundary-remount reduction does not compensate for the larger mutable tail; future segmentation work should preserve stable append-only boundaries rather than merely enlarging segments.
