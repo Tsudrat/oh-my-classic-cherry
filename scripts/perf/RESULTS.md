@@ -58,3 +58,17 @@ Same commit and harness, but `LENGTH=50000`, `STREAM_MS=25000`, `DRAIN_MS=8000`:
 | single rich 50k | 106.43s | 121.53s | 516.6ms | 974.0ms | 110.41s | 126.4s |
 
 Compared with the 10k single-rich run, 5× output length produced about 31.8× script time. This confirms that commit coalescing alone still leaves roughly quadratic cumulative work because each commit reprocesses the whole accumulated document; block-level memoization is required to approach linear scaling.
+
+## 2026-12-01 batch 3 — block-level markdown memoization
+
+Commit: `f25931e5a` (`perf(chat): memoize stable markdown segments`)
+
+The markdown document is now split at lexer-identified top-level block boundaries, small adjacent blocks are grouped into bounded segments, and stable segments are memoized so streaming updates re-render only the mutable tail plus occasional boundary transitions. Heading ids are assigned in document order after render so outline behavior does not depend on per-segment parser state.
+
+| Scenario | ScriptDuration | TaskDuration | RAF gap p95 | Timer lag p95 | Long-task total | JS heap delta |
+|---|---:|---:|---:|---:|---:|---:|
+| single rich 10k | 2.21s | 3.51s | 16.8ms | 86.3ms | 1.24s | +85.6MB |
+| triple rich 10k | 4.13s | 7.51s | 33.4ms | 219.4ms | 2.73s | -19.4MB |
+| single rich 50k | 14.94s | 28.09s | 50.0ms | 97.4ms | 13.96s | +55.2MB |
+
+Against the original 10k baseline, this is about 3.2× better for single-stream script time and 5.1× better for triple-stream script time. The triple-stream script-time and RAF targets are now met; single-stream script time is close to the 1.75s target, while triple-stream timer lag still needs work. The 50k/10k script-time ratio is about 6.8×, meeting the first ≤7.5× scaling checkpoint but not yet the ≤6× goal. The 50k wall time still exceeds the 33s input/drain window, meaning some rendering backlog remains at long lengths.
