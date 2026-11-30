@@ -1,0 +1,24 @@
+# Streaming performance results log
+
+## 2026-11-30 baseline — before optimization batches
+
+Commit: `bcde989a3` (`test(perf): add streaming performance harnesses`)
+
+Harness: production Electron build + direct Redux injection, 10k-character fixtures, 5s stream window, 150ms update cadence, 4s drain window. Numbers are synthetic and primarily useful as relative before/after measurements.
+
+| Scenario | ScriptDuration | TaskDuration | LayoutDuration | RecalcStyleDuration | RAF gap p95 | Timer lag p95 | Long-task total | JS heap delta |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| idle baseline | 0.05s | 0.39s | 0.002s | 0.005s | 16.7ms | 0.1ms | 0s | -7.0MB |
+| single rich 10k | 6.97s | 8.58s | 0.267s | 0.166s | 116.8ms | 190.3ms | 4.41s | +193.9MB |
+| triple rich 10k | 20.93s | 24.24s | 0.487s | 0.378s | 400.0ms | 1202.0ms | 21.87s | +42.0MB |
+
+Offline renderer-pipeline approximation (server-side React static markup; excludes DOM commit/layout/paint):
+
+| Fixture | Length | Single markdown render | 100 cumulative renders |
+|---|---:|---:|---:|
+| plain | 10k | 5.20ms | 201.8ms |
+| rich | 10k | 55.94ms | 2305.6ms |
+| code | 10k | 13.56ms | 601.4ms |
+| math | 10k | 390.42ms | 20793.2ms |
+
+Initial interpretation: repeated full-document markdown parsing plus repeated React element/style generation is the critical path. Layout/style, Redux, and IndexedDB are secondary for these scenarios.
