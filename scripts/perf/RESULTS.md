@@ -22,3 +22,16 @@ Offline renderer-pipeline approximation (server-side React static markup; exclud
 | math | 10k | 390.42ms | 20793.2ms |
 
 Initial interpretation: repeated full-document markdown parsing plus repeated React element/style generation is the critical path. Layout/style, Redux, and IndexedDB are secondary for these scenarios.
+
+## 2026-12-01 batch 1 — stable smooth-stream scheduling
+
+Commit: `eae19770a` (`perf(chat): stabilize smooth stream scheduling`)
+
+Same production Electron/CDP harness and 10k rich fixture. Plain/code runs are retained for reference but are more sensitive to scenario-order and GC noise; the primary comparison remains single/triple rich.
+
+| Scenario | ScriptDuration | TaskDuration | RAF gap p95 | Timer lag p95 | Long-task total | JS heap delta |
+|---|---:|---:|---:|---:|---:|---:|
+| single rich 10k | 6.52s | 8.16s | 100.0ms | 158.9ms | 3.48s | +186.7MB |
+| triple rich 10k | 15.72s | 18.64s | 333.3ms | 622.0ms | 16.31s | +40.4MB |
+
+Relative to the recorded baseline, single-stream script time improved by about 6%, triple-stream script time by about 25%, and triple-stream timer lag p95 by about 48%. This batch removes scheduling/queue overhead but does not reduce the number of expensive markdown renders, so the core bottleneck remains intact.
