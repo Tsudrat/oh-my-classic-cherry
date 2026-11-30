@@ -2,6 +2,7 @@ import { codeLanguages } from '@shared/config/code-languages'
 
 // Cache for extension to language mapping (built lazily)
 let extensionToLanguageCache: Map<string, string> | null = null
+const languageToExtensionCache = new Map<string, string>()
 
 /**
  * Build a cache mapping extensions to language names
@@ -64,28 +65,42 @@ export function getLanguageByFilePath(filePath: string): string {
  * @returns 文件扩展名
  */
 export function getExtensionByLanguage(language: string): string {
+  const cached = languageToExtensionCache.get(language)
+  if (cached) {
+    return cached
+  }
+
   const lowerLanguage = language.toLowerCase()
+  let result: string | undefined
 
   // 精确匹配语言名称
   const directMatch = codeLanguages[language]
   if (directMatch?.extensions?.[0]) {
-    return directMatch.extensions[0]
+    result = directMatch.extensions[0]
   }
 
   // 大小写不敏感的语言名称匹配
-  for (const [langName, data] of Object.entries(codeLanguages)) {
-    if (langName.toLowerCase() === lowerLanguage && data.extensions?.[0]) {
-      return data.extensions[0]
+  if (!result) {
+    for (const [langName, data] of Object.entries(codeLanguages)) {
+      if (langName.toLowerCase() === lowerLanguage && data.extensions?.[0]) {
+        result = data.extensions[0]
+        break
+      }
     }
   }
 
   // 通过别名匹配
-  for (const [, data] of Object.entries(codeLanguages)) {
-    if (data.aliases?.some((alias) => alias.toLowerCase() === lowerLanguage)) {
-      return data.extensions?.[0] || `.${language}`
+  if (!result) {
+    for (const [, data] of Object.entries(codeLanguages)) {
+      if (data.aliases?.some((alias) => alias.toLowerCase() === lowerLanguage)) {
+        result = data.extensions?.[0] || `.${language}`
+        break
+      }
     }
   }
 
   // 回退到语言名称
-  return `.${language}`
+  result ??= `.${language}`
+  languageToExtensionCache.set(language, result)
+  return result
 }
