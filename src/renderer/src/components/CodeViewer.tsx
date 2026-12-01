@@ -371,14 +371,18 @@ const CodeViewer = ({
   })
 
   // 防抖高亮提高流式响应的性能，数字大一点也不会影响用户体验
-  const debouncedHighlightLines = useMemo(() => debounce(highlightLines, 300), [highlightLines])
+  const debouncedHighlightLines = useMemo(() => debounce(highlightLines, 300, { maxWait: 300 }), [highlightLines])
+
+  useEffect(() => {
+    return () => debouncedHighlightLines.cancel()
+  }, [debouncedHighlightLines])
 
   // 渐进式高亮
   useEffect(() => {
     if (lastVisibleLineIndex >= 0 && shikiThemeRef.current) {
       void debouncedHighlightLines(lastVisibleLineIndex + 1)
     }
-  }, [lastVisibleLineIndex, debouncedHighlightLines])
+  }, [lastVisibleLineIndex, rawLines, debouncedHighlightLines])
 
   // Monitor selection changes, clear stale selection state, and auto-expand in collapsed state
   const handleSelectionChange = useMemo(
