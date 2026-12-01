@@ -80,7 +80,7 @@ describe('createMarkdownSegmenter', () => {
   })
 
   it('does not move a growing code block when the following block starts', () => {
-    const prefix = `${'para **bold** '.repeat(80)}\n\n`
+    const prefix = `${'para **bold** '.repeat(20)}\n\n`
     const code = `\`\`\`ts\n${'const x = 1\n'.repeat(200)}\`\`\`\n\n`
     const suffix = 'afterward'
     const segmenter = createMarkdownSegmenter()

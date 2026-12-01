@@ -1,6 +1,6 @@
 import { Lexer } from 'marked'
 
-const TARGET_SEGMENT_LENGTH = 1_200
+const TARGET_SEGMENT_LENGTH = 300
 
 interface LexedBlock {
   raw: string
