@@ -117,6 +117,12 @@ async function main() {
     .find((candidate) => candidate.url().includes(PAGE_URL_PART))
   if (!page) throw new Error('Cherry Studio renderer page not found on CDP')
 
+  if (process.env.RELOAD === '1') {
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => window.store?.getState?.()?.runtime?.chat?.activeTopic?.id)
+    await page.waitForTimeout(1_000)
+  }
+
   if (await page.locator('text=Skip').count()) {
     await page
       .locator('text=Skip')
@@ -312,23 +318,29 @@ async function main() {
   }
 
   const idb = await idbBenchmark()
+  const lengthLabel = LENGTH >= 1_000 ? `${Math.round(LENGTH / 1_000)}k` : String(LENGTH)
   const scenarios = []
   if (SCENARIOS.includes('baseline')) scenarios.push(await runScenario('baseline-idle', 'plain', 0, 3_000))
-  if (SCENARIOS.includes('single-rich')) scenarios.push(await runScenario('single-rich-10k', 'rich', 1, STREAM_MS))
-  if (SCENARIOS.includes('triple-rich')) scenarios.push(await runScenario('triple-rich-10k', 'rich', 3, STREAM_MS))
-  if (SCENARIOS.includes('single-plain')) scenarios.push(await runScenario('single-plain-10k', 'plain', 1, STREAM_MS))
-  if (SCENARIOS.includes('single-code')) scenarios.push(await runScenario('single-code-10k', 'code', 1, STREAM_MS))
+  if (SCENARIOS.includes('single-rich'))
+    scenarios.push(await runScenario(`single-rich-${lengthLabel}`, 'rich', 1, STREAM_MS))
+  if (SCENARIOS.includes('triple-rich'))
+    scenarios.push(await runScenario(`triple-rich-${lengthLabel}`, 'rich', 3, STREAM_MS))
+  if (SCENARIOS.includes('single-plain'))
+    scenarios.push(await runScenario(`single-plain-${lengthLabel}`, 'plain', 1, STREAM_MS))
+  if (SCENARIOS.includes('single-code'))
+    scenarios.push(await runScenario(`single-code-${lengthLabel}`, 'code', 1, STREAM_MS))
 
   const output = {
     meta: {
       cdpUrl: CDP_URL,
-      mode: 'electron-vite development build',
+      mode: PAGE_URL_PART === 'index.html' ? 'electron production build' : 'electron-vite development build',
       length: LENGTH,
       streamMs: STREAM_MS,
       updateMs: UPDATE_MS,
       drainMs: DRAIN_MS,
-      caveat:
-        'Direct Redux injection measures render/state pipeline but bypasses provider adapter and Dexie persistence. Development React/build overhead included.'
+      caveat: `Direct Redux injection measures render/state pipeline but bypasses provider adapter and Dexie persistence.${
+        PAGE_URL_PART === 'index.html' ? '' : ' Development React/build overhead included.'
+      }`
     },
     idb,
     scenarios: scenarios.map(({ profile, ...scenario }) => ({
