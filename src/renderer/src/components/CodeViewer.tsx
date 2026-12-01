@@ -341,9 +341,12 @@ const CodeViewer = ({
   // `line-height: 1.6` 为全局样式，但是为了避免测量误差在这里取整
   const estimateSize = useCallback(() => Math.round(fontSize * 1.6), [fontSize])
 
-  // 创建 virtualizer 实例
+  const shouldVirtualize = rawLines.length > 100
+
+  // 创建 virtualizer 实例。小代码块直接完整渲染，避免观察/测量成本超过虚拟化收益。
   const virtualizer = useVirtualizer({
     count: rawLines.length,
+    enabled: shouldVirtualize,
     getScrollElement,
     getItemKey,
     estimateSize,
@@ -355,7 +358,10 @@ const CodeViewer = ({
     }
   })
 
-  const virtualItems = virtualizer.getVirtualItems()
+  const virtualItems = shouldVirtualize ? virtualizer.getVirtualItems() : []
+  const lastVisibleLineIndex = shouldVirtualize
+    ? (virtualItems[virtualItems.length - 1]?.index ?? -1)
+    : rawLines.length - 1
 
   // 使用代码高亮 Hook
   const { tokenLines, highlightLines } = useCodeHighlight({
@@ -369,11 +375,10 @@ const CodeViewer = ({
 
   // 渐进式高亮
   useEffect(() => {
-    if (virtualItems.length > 0 && shikiThemeRef.current) {
-      const lastIndex = virtualItems[virtualItems.length - 1].index
-      void debouncedHighlightLines(lastIndex + 1)
+    if (lastVisibleLineIndex >= 0 && shikiThemeRef.current) {
+      void debouncedHighlightLines(lastVisibleLineIndex + 1)
     }
-  }, [virtualItems, debouncedHighlightLines])
+  }, [lastVisibleLineIndex, debouncedHighlightLines])
 
   // Monitor selection changes, clear stale selection state, and auto-expand in collapsed state
   const handleSelectionChange = useMemo(
@@ -453,33 +458,47 @@ const CodeViewer = ({
         <div
           className="shiki-list"
           style={{
-            height: `${virtualizer.getTotalSize()}px`,
+            height: shouldVirtualize ? `${virtualizer.getTotalSize()}px` : undefined,
             width: '100%',
             position: 'relative'
           }}>
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              transform: `translateY(${virtualItems[0]?.start ?? 0}px)`
-            }}>
-            {virtualItems.map((virtualItem) => (
-              <div
-                key={virtualItem.key}
-                data-index={virtualItem.index}
-                ref={wrapped ? virtualizer.measureElement : undefined}>
+          {shouldVirtualize ? (
+            <div
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${virtualItems[0]?.start ?? 0}px)`
+              }}>
+              {virtualItems.map((virtualItem) => (
+                <div
+                  key={virtualItem.key}
+                  data-index={virtualItem.index}
+                  ref={wrapped ? virtualizer.measureElement : undefined}>
+                  <VirtualizedRow
+                    rawLine={rawLines[virtualItem.index]}
+                    tokenLine={tokenLines[virtualItem.index]}
+                    showLineNumbers={lineNumbers}
+                    index={virtualItem.index}
+                    isDarkTheme={isShikiThemeDark}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            rawLines.map((rawLine, index) => (
+              <div key={`${callerId}-${index}`} data-index={index}>
                 <VirtualizedRow
-                  rawLine={rawLines[virtualItem.index]}
-                  tokenLine={tokenLines[virtualItem.index]}
+                  rawLine={rawLine}
+                  tokenLine={tokenLines[index]}
                   showLineNumbers={lineNumbers}
-                  index={virtualItem.index}
+                  index={index}
                   isDarkTheme={isShikiThemeDark}
                 />
               </div>
-            ))}
-          </div>
+            ))
+          )}
         </div>
       </ScrollContainer>
     </div>
