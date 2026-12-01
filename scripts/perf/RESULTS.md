@@ -82,3 +82,30 @@ Message block rendering now subscribes to only the blocks belonging to that mess
 Single-run results were noisy and should not be treated as a regression or improvement verdict yet: single rich 10k measured 2.39s script / 16.8ms RAF p95 / 182.6ms timer lag p95; triple rich 10k measured 7.21s / 50.0ms / 634.9ms; single rich 50k measured 19.47s / 33.3ms / 64.3ms. Repeat triple runs after the subscription change ranged from 5.16s to 7.86s script time, with timer lag from 82.7ms to 466.6ms. Remaining profiles are dominated by remount-related code-viewer layout/scroll work and Ant Design style-cache insertion rather than Markdown parsing itself.
 
 A follow-up experiment increasing the markdown segment target from 1,200 to 4,000 characters was clearly worse (triple rich 10k: 11.05s script, 21.1s wall; single rich 50k: 40.22s script, 78.5s wall), so it was reverted. This suggests boundary-remount reduction does not compensate for the larger mutable tail; future segmentation work should preserve stable append-only boundaries rather than merely enlarging segments.
+
+## 2026-12-01 batch 5 — stable append-only segmentation and repeat measurements
+
+Commits: `b5607b597` (`perf(chat): keep markdown segment boundaries stable`), `5a5641746` (`perf(chat): skip redundant code viewer scroll writes`), `3198da98c` (`perf(chat): avoid virtualizing small code blocks`), `e483aa86e` (`fix(chat): keep streaming code highlight current`), `5bb3b0e71` (`perf(chat): freeze smaller markdown segments`), `fc751fc92` (`test(perf): stabilize repeated stream measurements`)
+
+Markdown segment boundaries are now append-stable: once displayed content is assigned to a keyed segment, later streamed content does not move it across a boundary or remount complex children such as code views. Small code blocks bypass virtualizer layout/scroll observation because their fixed overhead exceeded the virtualization benefit in the rich-stream fixture. Streaming highlighting keeps progressive updates but now consumes the latest content instead of running stale queued highlights. The segment target was reduced to 300 characters after comparing larger targets; this lowers mutable-tail work while still grouping small adjacent blocks.
+
+The repeat harness reloads the renderer between runs, forces GC before each scenario, and uses a visible plain-text terminator so final-render detection is not confused by intentionally incomplete Markdown syntax.
+
+Final repeated 10k measurements, production Electron build, 3 repeats each; values are medians:
+
+| Scenario | ScriptDuration | TaskDuration | RAF gap p95 | Timer lag p95 | Long-task total | JS heap delta | Wall time | Final text rendered |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| single rich 10k | 1.613s | 3.846s | 16.8ms | 43.8ms | 0.234s | +23.9MB | 9.410s | yes |
+| triple rich 10k | 3.352s | 8.498s | 83.4ms | 87.5ms | 1.942s | +77.2MB | 10.907s | yes |
+
+Final 50k scaling checkpoint, same harness, one run:
+
+| Scenario | ScriptDuration | TaskDuration | RAF gap p95 | Timer lag p95 | Long-task total | JS heap delta | Wall time | Final text rendered |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| single rich 50k | 6.431s | 20.377s | 33.4ms | 50.1ms | 1.862s | +92.2MB | 36.126s | yes |
+
+Against the original baseline, single-stream script time improved about 4.3× and triple-stream script time about 6.2×. The single/triple script-time targets and the triple timer-lag target are met. Triple RAF p95 improved from 400ms to 83.4ms but still misses the aggressive ≤50ms target. The 50k/10k script-time ratio is about 4.0×, better than the ≤6× scaling target; wall time still exceeds the 33s input-plus-drain window by about 3s, so a small long-document backlog remains.
+
+Memory is improved in the single-stream shape, but the original baseline did not force GC before measurement, so the old heap numbers are not directly comparable and the heap target should be treated as unproven rather than met. Remaining named costs are dominated by browser/native work, GC, Ant Design style-cache insertion, React context propagation, and heading DOM scans; Markdown parsing itself is no longer the visible critical-path bottleneck in these profiles.
+
+Phase conclusion: this is a valid checkpoint for the current optimization phase. The largest Markdown reparse/remount costs have been removed without adopting the placeholder-first behavior that omcc intentionally rejects. The main remaining quantitative gap is triple-stream RAF p95; likely next-phase candidates are style-generation reduction, context fan-out reduction, heading-id scan avoidance, and longer-history/virtualization work rather than further parser replacement.
