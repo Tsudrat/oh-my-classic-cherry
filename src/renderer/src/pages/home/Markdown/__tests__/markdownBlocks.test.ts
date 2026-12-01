@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { splitMarkdownBlocks } from '../markdownBlocks'
+import { createMarkdownSegmenter, splitMarkdownBlocks } from '../markdownBlocks'
 
 const richUnit =
   '\n\n## 标题 Heading\n\n- 列表项目 **bold** 和 *italic*\n- [链接](https://example.com) 与 `inline code`\n\n> 引用一段内容，包含 **格式**。\n\n| A | B | C |\n|---|---:|---|\n| 1 | 2 | 3 |\n\n```ts\nconst x: number = 42\n```\n'
@@ -47,5 +47,62 @@ describe('splitMarkdownBlocks', () => {
   it('falls back to one segment for block-level html', () => {
     const markdown = '<div>\nraw html\n</div>\n\n'.repeat(100)
     expect(splitMarkdownBlocks(markdown)).toEqual([markdown])
+  })
+})
+
+describe('createMarkdownSegmenter', () => {
+  it('keeps segment keys stable while markdown is appended', () => {
+    const markdown = repeatToLength(richUnit, 5_500)
+    const segmenter = createMarkdownSegmenter()
+    let text = ''
+    const snapshots: ReturnType<typeof segmenter.update>[] = []
+
+    for (let index = 0; index < markdown.length; index += 97) {
+      text = markdown.slice(0, Math.min(markdown.length, index + 97))
+      snapshots.push(segmenter.update(text).map((segment) => ({ ...segment })))
+    }
+
+    const finalSegments = snapshots[snapshots.length - 1]
+    expect(finalSegments.length).toBeGreaterThan(3)
+    expect(finalSegments.map((segment) => segment.content).join('')).toBe(markdown)
+
+    const finalKeys = finalSegments.map((segment) => segment.key)
+    expect(new Set(finalKeys).size).toBe(finalKeys.length)
+    expect(finalKeys[0]).toBe(snapshots[0][0].key)
+
+    for (const key of finalKeys.slice(0, -1)) {
+      const firstAppearance = snapshots.findIndex((snapshot) => snapshot.some((segment) => segment.key === key))
+      expect(firstAppearance).toBeGreaterThanOrEqual(0)
+      for (const snapshot of snapshots.slice(firstAppearance)) {
+        expect(snapshot.some((segment) => segment.key === key)).toBe(true)
+      }
+    }
+  })
+
+  it('does not move a growing code block when the following block starts', () => {
+    const prefix = `${'para **bold** '.repeat(80)}\n\n`
+    const code = `\`\`\`ts\n${'const x = 1\n'.repeat(200)}\`\`\`\n\n`
+    const suffix = 'afterward'
+    const segmenter = createMarkdownSegmenter()
+
+    segmenter.update(prefix)
+    const whileStreaming = segmenter.update(prefix + code.slice(0, 1_000)).map((segment) => ({ ...segment }))
+    const afterSuffixStarts = segmenter.update(prefix + code + suffix).map((segment) => ({ ...segment }))
+
+    expect(whileStreaming).toHaveLength(1)
+    expect(afterSuffixStarts).toHaveLength(2)
+    expect(afterSuffixStarts[0].key).toBe(whileStreaming[0].key)
+    expect(afterSuffixStarts[0].content).toBe(prefix + code)
+    expect(afterSuffixStarts[1].content).toBe(suffix)
+  })
+
+  it('resets segmentation when content is not append-only', () => {
+    const segmenter = createMarkdownSegmenter()
+    const initial = segmenter.update('before\n\n').map((segment) => ({ ...segment }))
+    const replacement = segmenter.update('replacement').map((segment) => ({ ...segment }))
+
+    expect(replacement).toHaveLength(1)
+    expect(replacement[0].content).toBe('replacement')
+    expect(replacement[0].key).not.toBe(initial[0].key)
   })
 })
