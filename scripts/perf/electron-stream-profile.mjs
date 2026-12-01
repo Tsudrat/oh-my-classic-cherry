@@ -19,22 +19,31 @@ function repeatToLength(unit, length) {
   return unit.repeat(Math.ceil(length / unit.length)).slice(0, length)
 }
 
+function terminateFixture(unit, length) {
+  const suffix = '\n\nPERF_STREAM_END_0123456789'
+  const bodyLength = Math.max(0, length - suffix.length)
+  const fullUnits = Math.floor(bodyLength / unit.length)
+  const paddingLength = bodyLength - fullUnits * unit.length
+  const padding = repeatToLength('abcdefghijklmnopqrstuvwxyz0123456789', paddingLength)
+  return unit.repeat(fullUnits) + padding + suffix
+}
+
 function fixture(kind, length) {
   if (kind === 'plain') {
-    return repeatToLength('这是一段用于测试的连续中文文本。This is plain streaming text. ', length)
+    return terminateFixture('这是一段用于测试的连续中文文本。This is plain streaming text. ', length)
   }
   if (kind === 'code') {
     const unit =
       '\n\n```ts\nexport function example(input: number): number {\n  const value = input * 2 + Math.random()\n  return value\n}\n```\n\n一些解释文字 **加粗** 和 `inline code`。\n'
-    return repeatToLength(unit, length)
+    return terminateFixture(unit, length)
   }
   if (kind === 'math') {
     const unit = '\n\n数学公式：\\[x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\\]，还有内联 \\(e^{i\\pi}+1=0\\)。\n'
-    return repeatToLength(unit, length)
+    return terminateFixture(unit, length)
   }
   const unit =
     '\n\n## 标题 Heading\n\n- 列表项目 **bold** 和 *italic*\n- [链接](https://example.com) 与 `inline code`\n\n> 引用一段内容，包含 **格式**。\n\n| A | B | C |\n|---|---:|---|\n| 1 | 2 | 3 |\n\n```ts\nconst x: number = 42\n```\n'
-  return repeatToLength(unit, length)
+  return terminateFixture(unit, length)
 }
 
 function summarizeProfile(profile) {
@@ -144,6 +153,7 @@ async function main() {
   await cdp.send('Profiler.enable')
   await cdp.send('Performance.enable')
   await cdp.send('Runtime.enable')
+  await cdp.send('HeapProfiler.enable')
 
   await page.evaluate(() => {
     if (!window.__perfProbe) {
@@ -267,6 +277,9 @@ async function main() {
       },
       { streamCount }
     )
+
+    await cdp.send('HeapProfiler.collectGarbage')
+    await page.waitForTimeout(100)
 
     const before = await metricSnapshot(cdp)
     await cdp.send('Profiler.start')
