@@ -31,7 +31,7 @@ import type { Pluggable } from 'unified'
 
 import CodeBlock from './CodeBlock'
 import Link from './Link'
-import { splitMarkdownBlocks } from './markdownBlocks'
+import { createMarkdownSegmenter } from './markdownBlocks'
 import MarkdownSvgRenderer from './MarkdownSvgRenderer'
 import { createSlugger } from './plugins/rehypeHeadingIds'
 import rehypeScalableSvg from './plugins/rehypeScalableSvg'
@@ -175,7 +175,9 @@ const Markdown: FC<Props> = ({ block, postProcess }) => {
     [footnoteLabel]
   )
 
-  const segments = useMemo(() => splitMarkdownBlocks(messageContent), [messageContent])
+  const segmenterRef = useRef<ReturnType<typeof createMarkdownSegmenter> | null>(null)
+  const segmenter = (segmenterRef.current ??= createMarkdownSegmenter())
+  const segments = useMemo(() => segmenter.update(messageContent), [messageContent, segmenter])
 
   useEffect(() => {
     const container = markdownContainerRef.current
@@ -189,10 +191,10 @@ const Markdown: FC<Props> = ({ block, postProcess }) => {
 
   return (
     <div ref={markdownContainerRef} className="markdown">
-      {segments.map((segment, index) => (
+      {segments.map((segment) => (
         <MarkdownSegment
-          key={index}
-          content={segment}
+          key={segment.key}
+          content={segment.content}
           rehypePlugins={rehypePlugins}
           remarkPlugins={remarkPlugins}
           components={components}
