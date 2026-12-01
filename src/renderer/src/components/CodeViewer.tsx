@@ -347,7 +347,12 @@ const CodeViewer = ({
     getScrollElement,
     getItemKey,
     estimateSize,
-    overscan: 20
+    overscan: 20,
+    scrollToFn: (offset, { adjustments = 0, behavior }, instance) => {
+      const toOffset = offset + adjustments
+      if (instance.scrollOffset === toOffset) return
+      instance.scrollElement?.scrollTo({ top: toOffset, behavior })
+    }
   })
 
   const virtualItems = virtualizer.getVirtualItems()
