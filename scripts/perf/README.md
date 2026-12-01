@@ -6,6 +6,7 @@ This directory contains lightweight harnesses for measuring the v1 chat streamin
 
 - `streaming-pipeline-bench.tsx` — offline scaling benchmark for markdown preprocessing, `react-markdown` rendering, grapheme segmentation, queue copying, serialization, and reducer-like updates. It excludes real DOM commit, layout, paint, and IndexedDB backend behavior.
 - `electron-stream-profile.mjs` — production/development Electron CDP harness. It injects deterministic streaming message blocks through `window.store`, samples `Performance.getMetrics`, long tasks, RAF gaps, timer lag, memory, and CPU profiles.
+- `repeat-electron-stream-profile.mjs` — repeat wrapper around the Electron harness. It reloads the renderer between runs and writes median/min/max aggregates; the underlying harness forces GC before each scenario and checks a visible plain-text terminator in the rendered output.
 
 ## Baseline used for optimization
 
