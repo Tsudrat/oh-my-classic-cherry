@@ -9,6 +9,7 @@ import AimassModelLogo from '@renderer/assets/images/models/aimass.png'
 import AimassModelLogoDark from '@renderer/assets/images/models/aimass_dark.png'
 import AisingaporeModelLogo from '@renderer/assets/images/models/aisingapore.png'
 import AisingaporeModelLogoDark from '@renderer/assets/images/models/aisingapore_dark.png'
+import AmazonModelLogo from '@renderer/assets/images/models/amazon.svg'
 import BaichuanModelLogo from '@renderer/assets/images/models/baichuan.png'
 import BaichuanModelLogoDark from '@renderer/assets/images/models/baichuan_dark.png'
 import BgeModelLogo from '@renderer/assets/images/models/bge.webp'
@@ -139,8 +140,7 @@ import SparkDeskModelLogo from '@renderer/assets/images/models/sparkdesk.png'
 import SparkDeskModelLogoDark from '@renderer/assets/images/models/sparkdesk_dark.png'
 import StabilityModelLogo from '@renderer/assets/images/models/stability.png'
 import StabilityModelLogoDark from '@renderer/assets/images/models/stability_dark.png'
-import StepModelLogo from '@renderer/assets/images/models/step.png'
-import StepModelLogoDark from '@renderer/assets/images/models/step_dark.png'
+import StepModelLogo from '@renderer/assets/images/models/step.svg'
 import SunoModelLogo from '@renderer/assets/images/models/suno.png'
 import SunoModelLogoDark from '@renderer/assets/images/models/suno_dark.png'
 import TeleModelLogo from '@renderer/assets/images/models/tele.png'
@@ -228,7 +228,9 @@ export function getModelLogoById(modelId: string): string | undefined {
     gemini: isLight ? GeminiModelLogo : GeminiModelLogoDark,
     bison: isLight ? PalmModelLogo : PalmModelLogoDark,
     palm: isLight ? PalmModelLogo : PalmModelLogoDark,
-    step: isLight ? StepModelLogo : StepModelLogoDark,
+    step: StepModelLogo,
+    ergo: AmazonModelLogo,
+    amazon: AmazonModelLogo,
     hailuo: isLight ? HailuoModelLogo : HailuoModelLogoDark,
     doubao: isLight ? DoubaoModelLogo : DoubaoModelLogoDark,
     seedream: isLight ? DoubaoModelLogo : DoubaoModelLogoDark,
