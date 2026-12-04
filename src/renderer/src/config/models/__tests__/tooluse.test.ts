@@ -221,9 +221,18 @@ describe('isFunctionCallingModel', () => {
       expect(isFunctionCallingModel(createModel({ id: 'minimax-m2.7-highspeed', provider: 'minimax' }))).toBe(true)
     })
 
-    it('supports minimax-m3 model', () => {
+    it('supports minimax-m3 and minimax-m4 models', () => {
       expect(isFunctionCallingModel(createModel({ id: 'minimax-m3', provider: 'minimax' }))).toBe(true)
       expect(isFunctionCallingModel(createModel({ id: 'MiniMax-M3', provider: 'minimax' }))).toBe(true)
+      expect(isFunctionCallingModel(createModel({ id: 'MiniMax-M4', provider: 'minimax' }))).toBe(true)
+      expect(isFunctionCallingModel(createModel({ id: 'MiniMax-M4-highspeed', provider: 'minimax' }))).toBe(true)
+    })
+
+    it('supports Step 5 and Amazon Ergo tool calling', () => {
+      expect(isFunctionCallingModel(createModel({ id: 'step-5', provider: 'stepfun' }))).toBe(true)
+      expect(isFunctionCallingModel(createModel({ id: 'step-5-preview', provider: 'stepfun' }))).toBe(true)
+      expect(isFunctionCallingModel(createModel({ id: 'global.amazon.ergo-1-0', provider: 'aws-bedrock' }))).toBe(true)
+      expect(isFunctionCallingModel(createModel({ id: 'amazon/ergo-1.0', provider: 'openrouter' }))).toBe(true)
     })
 
     it('supports MiniMax-M2.7 with capital letters', () => {

@@ -39,7 +39,7 @@ export const FUNCTION_CALLING_MODELS = [
   'kimi-k(?:2|[3-9]\\d*(?:[.-]\\d+)?)(?:-[\\w-]+)?',
   'ling-\\w+(?:-[\\w-]+)?',
   'ring-\\w+(?:-[\\w-]+)?',
-  'minimax-m[23](?:\\.\\d+)?(?:-[\\w-]+)?',
+  'minimax-m[2-4](?:\\.\\d+)?(?:-[\\w-]+)?',
   'mimo-v2\\.5(?:-pro)?(?!-)',
   'mimo-v2-flash',
   'mimo-v2-pro',
@@ -54,7 +54,8 @@ export const FUNCTION_CALLING_MODELS = [
   '(?:sakana-)?namazu(?:-[\\w-]+)?',
   '(?:llama-3-1-)?nemotron-(?:\\d+(?:[.-]\\d+)*-)?(?:nano|super|ultra|lightning|bolt)(?:-[\\w-]+)?',
   'solar-pro-?[2-9](?:-[\\w-]+)?',
-  'voxtral-small(?:-[\\w-]+)?'
+  'voxtral-small(?:-[\\w-]+)?',
+  '(?:amazon[.-])?ergo-?\\d+(?:\\.\\d+)*(?:-[\\w-]+)?'
 ] as const
 
 const FUNCTION_CALLING_EXCLUDED_MODELS = [
@@ -79,7 +80,7 @@ export const FUNCTION_CALLING_REGEX = new RegExp(
   'i'
 )
 
-const STEPFUN_FUNCTION_CALLING_MODELS = new Set(['step-3.7-flash'])
+const STEPFUN_FUNCTION_CALLING_MODELS = new Set(['step-3.7-flash', 'step-5', 'step-5-preview'])
 
 export function isFunctionCallingModel(model?: Model): boolean {
   if (!model || isEmbeddingModel(model) || isRerankModel(model) || isTextToImageModel(model)) {

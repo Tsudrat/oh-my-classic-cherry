@@ -18,6 +18,7 @@ import {
   isDoubaoSeed18Model,
   isDoubaoSeedAfter251015,
   isDoubaoThinkingAutoModel,
+  isErgoReasoningModel,
   isGemini3ThinkingTokenModel,
   isGemini4Model,
   isGemini4XHighModel,
@@ -32,6 +33,7 @@ import {
   isKimiK27CodeModel,
   isKimiK31Model,
   isMiniMaxM3Model,
+  isMiniMaxM4Model,
   isMiniMaxReasoningModel,
   isOpenAIDeepResearchModel,
   isOpenAIModel,
@@ -125,12 +127,18 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     return {}
   }
 
-  // MiniMax models need explicit thinking control. M3 only accepts 'adaptive' | 'disabled'
-  // on the OpenAI-compatible endpoint; M1/M2.x use 'enabled'. Without this, M3 cannot be turned off.
+  // MiniMax models need explicit thinking control. M3/M4 use adaptive thinking;
+  // M1/M2.x use 'enabled'. M4 additionally accepts reasoning_effort and cannot be disabled.
   if (isMiniMaxReasoningModel(model)) {
     const reasoningEffort = assistant?.settings?.reasoning_effort
     if (reasoningEffort === 'none') {
-      return { thinking: { type: 'disabled' } }
+      return isMiniMaxM4Model(model) ? {} : { thinking: { type: 'disabled' } }
+    }
+    if (isMiniMaxM4Model(model)) {
+      const effort = ['low', 'medium', 'high', 'xhigh', 'max'].includes(reasoningEffort ?? '')
+        ? (reasoningEffort as OpenAIReasoningEffort)
+        : undefined
+      return effort ? { thinking: { type: 'adaptive' }, reasoningEffort: effort } : { thinking: { type: 'adaptive' } }
     }
     if (isMiniMaxM3Model(model)) {
       return { thinking: { type: 'adaptive' } }
@@ -144,6 +152,15 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     }
   }
   const reasoningEffort = assistant?.settings?.reasoning_effort
+
+  // Step 5 and non-Bedrock Ergo hosts use OpenAI-style reasoning_effort.
+  // Their always-on reasoning cannot be disabled; unsupported legacy values are omitted.
+  const catalogThinkingType = getCurrentCatalogThinkingType(model)
+  if (catalogThinkingType === 'step5' || catalogThinkingType === 'step5_preview' || isErgoReasoningModel(model)) {
+    if (!reasoningEffort || reasoningEffort === 'default') return {}
+    const effortOptions = getModelSupportedReasoningEffortOptions(model)
+    return effortOptions?.includes(reasoningEffort) && reasoningEffort !== 'none' ? { reasoningEffort } : {}
+  }
 
   // reasoningEffort is not set, no extra reasoning setting
   // Generally, for every model which supports reasoning control, the reasoning effort won't be undefined.
@@ -924,6 +941,13 @@ export function getAnthropicReasoningParams(
   }
 
   if (reasoningEffort === 'none') {
+    if (
+      isMiniMaxM4Model(model) ||
+      getCurrentCatalogThinkingType(model) === 'step5' ||
+      getCurrentCatalogThinkingType(model) === 'step5_preview'
+    ) {
+      return {}
+    }
     // kimi-k2.7-code is always-think: cannot be disabled, so skip the generic
     // {type:'disabled'} early-return and let the default-on branch below handle it.
     if (isKimiK27CodeModel(model)) return {}
@@ -991,6 +1015,24 @@ export function getAnthropicReasoningParams(
       }
     }
   } else {
+    // MiniMax M4 via Anthropic endpoint: adaptive thinking plus output_config.effort.
+    if (isMiniMaxM4Model(model)) {
+      const effort = ['low', 'medium', 'high', 'xhigh', 'max'].includes(reasoningEffort)
+        ? (reasoningEffort as AnthropicProviderOptions['effort'])
+        : undefined
+      return effort
+        ? { thinking: { type: 'adaptive' }, effort, sendReasoning: true }
+        : { thinking: { type: 'adaptive' }, sendReasoning: true }
+    }
+    // Step 5 Messages API uses output_config.effort.
+    if (getCurrentCatalogThinkingType(model) === 'step5' || getCurrentCatalogThinkingType(model) === 'step5_preview') {
+      const supported = getModelSupportedReasoningEffortOptions(model)
+      const effort =
+        reasoningEffort !== 'auto' && supported?.includes(reasoningEffort)
+          ? (reasoningEffort as AnthropicProviderOptions['effort'])
+          : undefined
+      return effort ? { effort, sendReasoning: true } : { sendReasoning: true }
+    }
     // MiniMax M3 via Anthropic endpoint: adaptive / disabled, no budgetTokens.
     // reasoningEffort === 'none' is already handled by the early return above.
     if (isMiniMaxM3Model(model)) {
@@ -1248,6 +1290,20 @@ export function getBedrockReasoningParams(
 
   if (reasoningEffort === undefined || reasoningEffort === 'default') {
     return {}
+  }
+
+  if (isErgoReasoningModel(model)) {
+    if (reasoningEffort === 'none') return {}
+    return ['low', 'medium', 'high', 'xhigh', 'max'].includes(reasoningEffort)
+      ? {
+          reasoningConfig: {
+            type: 'enabled',
+            maxReasoningEffort: reasoningEffort as NonNullable<
+              BedrockProviderOptions['reasoningConfig']
+            >['maxReasoningEffort']
+          }
+        }
+      : {}
   }
 
   if (reasoningEffort === 'none') {

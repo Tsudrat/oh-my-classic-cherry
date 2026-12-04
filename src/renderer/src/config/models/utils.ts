@@ -17,7 +17,7 @@ import {
   isSupportVerbosityModel
 } from './openai'
 import { isQwenMTModel } from './qwen'
-import { isClaude45ReasoningModel } from './reasoning'
+import { isClaude45ReasoningModel, isErgoReasoningModel, isMiniMaxM4Model } from './reasoning'
 import { isGenerateImageModel, isTextToImageModel, isVisionModel } from './vision'
 export const NOT_SUPPORTED_REGEX = /(?:^tts|whisper|speech)/i
 export const GEMINI_FLASH_MODEL_REGEX = new RegExp('gemini.*-flash.*$', 'i')
@@ -92,6 +92,11 @@ export function isSupportTemperatureModel(model: Model | undefined | null, assis
     return false
   }
 
+  // Amazon Ergo and MiniMax M4 do not accept sampling temperature.
+  if (isErgoReasoningModel(model) || isMiniMaxM4Model(model)) {
+    return false
+  }
+
   return true
 }
 
@@ -125,6 +130,11 @@ export function isSupportTopPModel(model: Model | undefined | null, assistant?: 
 
   // Kimi K2.5 / K2.6 only accepts top_p=0.95
   if (isKimi25OrNewerModel(model)) {
+    return false
+  }
+
+  // Amazon Ergo and MiniMax M4 do not accept top_p.
+  if (isErgoReasoningModel(model) || isMiniMaxM4Model(model)) {
     return false
   }
 
