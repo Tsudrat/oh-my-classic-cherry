@@ -99,7 +99,7 @@
     "@agentic/exa": "^7.3.3",
     "@agentic/searxng": "^7.3.3",
     "@agentic/tavily": "^7.3.3",
-    "@ai-sdk/amazon-bedrock": "^4.0.96",
+    "@ai-sdk/amazon-bedrock": "^4.0.222",
     "@ai-sdk/anthropic": "^3.0.142",
     "@ai-sdk/cerebras": "^2.0.45",
     "@ai-sdk/gateway": "^3.0.104",

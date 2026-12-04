@@ -183,9 +183,13 @@ describe('isVisionModel', () => {
     expect(isVisionModel(createModel({ id: 'gpt-4o-mini' }))).toBe(true)
   })
 
-  it('matches MiniMax M3 as vision but not text-only M2.x', () => {
+  it('matches MiniMax M3/M4 and Step 5 as vision but not text-only M2.x or Ergo', () => {
     expect(isVisionModel(createModel({ id: 'MiniMax-M3', provider: 'minimax' }))).toBe(true)
+    expect(isVisionModel(createModel({ id: 'MiniMax-M4', provider: 'minimax' }))).toBe(true)
+    expect(isVisionModel(createModel({ id: 'step-5', provider: 'stepfun' }))).toBe(true)
+    expect(isVisionModel(createModel({ id: 'step-5-preview', provider: 'stepfun' }))).toBe(true)
     expect(isVisionModel(createModel({ id: 'MiniMax-M2.7', provider: 'minimax' }))).toBe(false)
+    expect(isVisionModel(createModel({ id: 'global.amazon.ergo-1-0', provider: 'aws-bedrock' }))).toBe(false)
   })
 
   it.each([

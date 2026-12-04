@@ -2658,3 +2658,80 @@ describe('reasoning utils', () => {
     })
   })
 })
+
+describe('Step 5, MiniMax M4, and Amazon Ergo reasoning serialization', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+  })
+
+  it('serializes Step 5 effort for OpenAI-compatible endpoints and omits unsupported preview levels', async () => {
+    const { isReasoningModel } = await import('@renderer/config/models')
+    vi.mocked(isReasoningModel).mockReturnValue(true)
+
+    const assistant = { id: 'test', name: 'Test', settings: { reasoning_effort: 'high' } } as Assistant
+    expect(getReasoningEffort(assistant, { id: 'step-5', name: 'Step 5', provider: 'stepfun' } as Model)).toEqual({
+      reasoningEffort: 'high'
+    })
+
+    const xhighAssistant = { id: 'test', name: 'Test', settings: { reasoning_effort: 'xhigh' } } as Assistant
+    expect(
+      getReasoningEffort(xhighAssistant, { id: 'step-5-preview', name: 'Step 5 Preview', provider: 'stepfun' } as Model)
+    ).toEqual({})
+  })
+
+  it('serializes MiniMax M4 adaptive thinking and effort without allowing disablement', async () => {
+    const { isMiniMaxReasoningModel, isReasoningModel } = await import('@renderer/config/models')
+    vi.mocked(isReasoningModel).mockReturnValue(true)
+    vi.mocked(isMiniMaxReasoningModel).mockReturnValue(true)
+
+    const model = { id: 'MiniMax-M4', name: 'MiniMax-M4', provider: 'minimax' } as Model
+    const assistant = { id: 'test', name: 'Test', settings: { reasoning_effort: 'high' } } as Assistant
+    expect(getReasoningEffort(assistant, model)).toEqual({
+      thinking: { type: 'adaptive' },
+      reasoningEffort: 'high'
+    })
+
+    const noneAssistant = { id: 'test', name: 'Test', settings: { reasoning_effort: 'none' } } as Assistant
+    expect(getReasoningEffort(noneAssistant, model)).toEqual({})
+  })
+
+  it('serializes Step 5 and MiniMax M4 effort for Anthropic-compatible endpoints', async () => {
+    const { isMiniMaxReasoningModel, isReasoningModel, isSupportedThinkingTokenClaudeModel } =
+      await import('@renderer/config/models')
+    vi.mocked(isReasoningModel).mockReturnValue(true)
+    vi.mocked(isMiniMaxReasoningModel).mockReturnValue(true)
+    vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(false)
+
+    const assistant = { id: 'test', name: 'Test', settings: { reasoning_effort: 'high' } } as Assistant
+    expect(
+      getAnthropicReasoningParams(assistant, { id: 'step-5', name: 'Step 5', provider: 'stepfun' } as Model)
+    ).toEqual({
+      effort: 'high',
+      sendReasoning: true
+    })
+    expect(
+      getAnthropicReasoningParams(assistant, { id: 'MiniMax-M4', name: 'MiniMax-M4', provider: 'minimax' } as Model)
+    ).toEqual({
+      thinking: { type: 'adaptive' },
+      effort: 'high',
+      sendReasoning: true
+    })
+  })
+
+  it('serializes Amazon Ergo maxReasoningEffort on Bedrock and omits disablement', async () => {
+    const { isReasoningModel } = await import('@renderer/config/models')
+    vi.mocked(isReasoningModel).mockReturnValue(true)
+
+    const model = { id: 'global.amazon.ergo-1-0', name: 'Amazon Ergo 1.0', provider: 'aws-bedrock' } as Model
+    const assistant = { id: 'test', name: 'Test', settings: { reasoning_effort: 'high' } } as Assistant
+    expect(getBedrockReasoningParams(assistant, model)).toEqual({
+      reasoningConfig: {
+        type: 'enabled',
+        maxReasoningEffort: 'high'
+      }
+    })
+
+    const noneAssistant = { id: 'test', name: 'Test', settings: { reasoning_effort: 'none' } } as Assistant
+    expect(getBedrockReasoningParams(noneAssistant, model)).toEqual({})
+  })
+})

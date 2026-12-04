@@ -14,6 +14,7 @@ import {
   isDeepSeekV4PlusModel,
   isDoubaoSeedAfter251015,
   isDoubaoThinkingAutoModel,
+  isErgoReasoningModel,
   isFixedReasoningModel,
   isGeminiReasoningModel,
   isGLM52Model,
@@ -27,6 +28,7 @@ import {
   isKimiReasoningModel,
   isLingReasoningModel,
   isMiniMaxM3Model,
+  isMiniMaxM4Model,
   isMiniMaxReasoningModel,
   isPerplexityReasoningModel,
   isQwenAlwaysThinkModel,
@@ -367,10 +369,15 @@ describe('Claude & regional providers', () => {
     expect(isSupportedThinkingTokenZhipuModel(createModel({ id: 'glm-4.6-pro' }))).toBe(true)
     expect(isZhipuReasoningModel(createModel({ id: 'glm-z1' }))).toBe(true)
     expect(isStepReasoningModel(createModel({ id: 'step-r1-v-mini' }))).toBe(true)
+    expect(isStepReasoningModel(createModel({ id: 'step-5' }))).toBe(true)
+    expect(isStepReasoningModel(createModel({ id: 'step-5-preview' }))).toBe(true)
+    expect(isErgoReasoningModel(createModel({ id: 'global.amazon.ergo-1-0' }))).toBe(true)
+    expect(isErgoReasoningModel(createModel({ id: 'amazon/ergo-1.0' }))).toBe(true)
     expect(isMiniMaxReasoningModel(createModel({ id: 'minimax-m2-pro' }))).toBe(true)
     expect(isMiniMaxReasoningModel(createModel({ id: 'minimax-m2.7' }))).toBe(true)
     expect(isMiniMaxReasoningModel(createModel({ id: 'minimax-m2.7-highspeed' }))).toBe(true)
     expect(isMiniMaxReasoningModel(createModel({ id: 'minimax-m3' }))).toBe(true)
+    expect(isMiniMaxReasoningModel(createModel({ id: 'minimax-m4' }))).toBe(true)
   })
 
   it('identifies MiniMax-M3 variants for adaptive thinking', () => {
@@ -389,6 +396,44 @@ describe('Claude & regional providers', () => {
     expect(isSupportedThinkingTokenModel(model)).toBe(true)
     expect(isFixedReasoningModel(model)).toBe(false)
     expect(getModelSupportedReasoningEffortOptions(model)).toEqual(['default', 'none', 'auto'])
+  })
+
+  it('exposes current effort ladders for Step 5, MiniMax M4, and Ergo', () => {
+    expect(getThinkModelType(createModel({ id: 'step-5' }))).toBe('step5')
+    expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'step-5' }))).toEqual([
+      'default',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ])
+    expect(getThinkModelType(createModel({ id: 'step-5-preview' }))).toBe('step5_preview')
+    expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'step-5-preview' }))).toEqual([
+      'default',
+      'low',
+      'medium',
+      'high'
+    ])
+    expect(isMiniMaxM4Model(createModel({ id: 'MiniMax-M4-highspeed' }))).toBe(true)
+    expect(getThinkModelType(createModel({ id: 'MiniMax-M4' }))).toBe('minimax_m4')
+    expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'MiniMax-M4' }))).toEqual([
+      'default',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ])
+    expect(getThinkModelType(createModel({ id: 'global.amazon.ergo-1-0' }))).toBe('ergo')
+    expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'global.amazon.ergo-1-0' }))).toEqual([
+      'default',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max'
+    ])
   })
 
   it('exposes controllable thinking options for LongCat-2.0 on any provider', () => {

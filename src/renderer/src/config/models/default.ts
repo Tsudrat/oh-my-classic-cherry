@@ -1004,6 +1004,18 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
   ],
   stepfun: [
     {
+      id: 'step-5',
+      provider: 'stepfun',
+      name: 'Step 5',
+      group: 'Step 5'
+    },
+    {
+      id: 'step-5-preview',
+      provider: 'stepfun',
+      name: 'Step 5 Preview',
+      group: 'Step 5'
+    },
+    {
       id: 'step-1-8k',
       provider: 'stepfun',
       name: 'Step 1 8K',
@@ -1194,6 +1206,12 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
   ],
   minimax: [
     {
+      id: 'MiniMax-M4',
+      provider: 'minimax',
+      name: 'MiniMax-M4',
+      group: 'M4'
+    },
+    {
       id: 'MiniMax-M3',
       provider: 'minimax',
       name: 'MiniMax-M3',
@@ -1213,6 +1231,12 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
     }
   ],
   'minimax-global': [
+    {
+      id: 'MiniMax-M4',
+      provider: 'minimax-global',
+      name: 'MiniMax-M4',
+      group: 'M4'
+    },
     {
       id: 'MiniMax-M3',
       provider: 'minimax-global',

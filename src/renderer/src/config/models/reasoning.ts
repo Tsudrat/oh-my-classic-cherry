@@ -120,6 +120,13 @@ export const MODEL_SUPPORTED_REASONING_EFFORT = {
   doubao_no_auto: ['high'] as const,
   doubao_after_251015: ['minimal', 'low', 'medium', 'high'] as const,
   minimax_m3: ['auto'] as const,
+  // MiniMax M4: thinking is always on; effort low|medium|high|xhigh|max (default max)
+  minimax_m4: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
+  // Step 5: low|medium|high|xhigh|max; Step 5 Preview: low|medium|high
+  step5: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
+  step5_preview: ['low', 'medium', 'high'] as const,
+  // Amazon Ergo: always reasons; none/minimal are rejected (default medium on Bedrock)
+  ergo: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
   hunyuan: ['auto'] as const,
   // Tencent Hy4 / Hy4-preview: thinking.type enabled|disabled; effort only `high`.
   hy4: ['high'] as const,
@@ -213,6 +220,10 @@ export const MODEL_SUPPORTED_OPTIONS: ThinkingOptionConfig = {
   doubao_no_auto: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.doubao_no_auto] as const,
   doubao_after_251015: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.doubao_after_251015] as const,
   minimax_m3: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.minimax_m3] as const,
+  minimax_m4: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.minimax_m4] as const,
+  step5: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.step5] as const,
+  step5_preview: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.step5_preview] as const,
+  ergo: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.ergo] as const,
   mimo: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.mimo] as const,
   hunyuan: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.hunyuan] as const,
   hy4: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.hy4] as const,
@@ -253,6 +264,11 @@ export const MODEL_SUPPORTED_OPTIONS: ThinkingOptionConfig = {
 export function getCurrentCatalogThinkingType(model: Model): ThinkingModelType | undefined {
   const modelId = getLowerBaseModelName(model.id)
   const providerId = model.provider?.toLowerCase()
+
+  if (/^step-5-preview(?:-|$)/.test(modelId)) return 'step5_preview'
+  if (/^step-5(?:-|$)/.test(modelId)) return 'step5'
+  if (/^minimax-m4(?:\.\d+)?(?:-|$)/.test(modelId)) return 'minimax_m4'
+  if (/(?:^|[./-])ergo-?\d+(?:\.\d+)*(?:-|$)/.test(modelId)) return 'ergo'
 
   if (/^gemini-3[.-]7-flash(?:-|$)/.test(modelId)) return 'gemini3_7_flash'
   // Grok 4.6+ share the same effort ladder (low/medium/high/xhigh, no none)
@@ -1159,7 +1175,7 @@ export const isStepReasoningModel = (model?: Model): boolean => {
     return false
   }
   const modelId = getLowerBaseModelName(model.id, '/')
-  return modelId.includes('step-3') || modelId.includes('step-r1-v-mini')
+  return modelId.includes('step-3') || modelId.includes('step-5') || modelId.includes('step-r1-v-mini')
 }
 
 export const isMiniMaxReasoningModel = (model?: Model): boolean => {
@@ -1167,9 +1183,9 @@ export const isMiniMaxReasoningModel = (model?: Model): boolean => {
     return false
   }
   const modelId = getLowerBaseModelName(model.id, '/')
-  return (['minimax-m1', 'minimax-m2', 'minimax-m2.1', 'minimax-m2.5', 'minimax-m2.7', 'minimax-m3'] as const).some(
-    (id) => modelId.includes(id)
-  )
+  return (
+    ['minimax-m1', 'minimax-m2', 'minimax-m2.1', 'minimax-m2.5', 'minimax-m2.7', 'minimax-m3', 'minimax-m4'] as const
+  ).some((id) => modelId.includes(id))
 }
 
 // MiniMax-M3 only accepts thinking.type 'adaptive' | 'disabled' on the OpenAI-compatible
@@ -1180,6 +1196,22 @@ export const isMiniMaxM3Model = (model?: Model): boolean => {
   }
   const modelId = getLowerBaseModelName(model.id, '/')
   return /^minimax-m3(?:\.\d+)?(?:-[\w-]+)?$/i.test(modelId)
+}
+
+export const isMiniMaxM4Model = (model?: Model): boolean => {
+  if (!model) {
+    return false
+  }
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return /^minimax-m4(?:\.\d+)?(?:-[\w-]+)?$/i.test(modelId)
+}
+
+export const isErgoReasoningModel = (model?: Model): boolean => {
+  if (!model) {
+    return false
+  }
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return /(?:^|[./-])ergo-?\d+(?:\.\d+)*(?:-|$)/i.test(modelId)
 }
 
 export const isBaichuanReasoningModel = (model?: Model): boolean => {
@@ -1252,6 +1284,7 @@ export function isReasoningModel(model?: Model): boolean {
     isPerplexityReasoningModel(model) ||
     isZhipuReasoningModel(model) ||
     isStepReasoningModel(model) ||
+    isErgoReasoningModel(model) ||
     isDeepSeekHybridInferenceModel(model) ||
     isLingReasoningModel(model) ||
     isMiniMaxReasoningModel(model) ||

@@ -144,6 +144,13 @@ const ThinkModelTypes = [
   'doubao_no_auto',
   'doubao_after_251015',
   'minimax_m3',
+  // MiniMax M4 — thinking always on, effort low|medium|high|xhigh|max
+  'minimax_m4',
+  // Step 5 — reasoning effort low|medium|high|xhigh|max; Preview omits xhigh/max
+  'step5',
+  'step5_preview',
+  // Amazon Ergo — always-on reasoning, effort low|medium|high|xhigh|max
+  'ergo',
   'mimo',
   'hunyuan',
   // Tencent Hy4 / Hy4-preview — thinking on (high) or off (none)
