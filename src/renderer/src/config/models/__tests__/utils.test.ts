@@ -247,6 +247,14 @@ describe('model utils', () => {
         expect(isSupportTemperatureModel(createModel({ id: 'kimi-k2-turbo-preview' }))).toBe(true)
       })
 
+      it('handles Amazon Ergo and MiniMax M4 temperature support accurately', () => {
+        expect(isSupportTemperatureModel(createModel({ id: 'global.amazon.ergo-1.0', provider: 'aws-bedrock' }))).toBe(
+          false
+        )
+        expect(isSupportTemperatureModel(createModel({ id: 'amazon/ergo-1.0', provider: 'openrouter' }))).toBe(true)
+        expect(isSupportTemperatureModel(createModel({ id: 'MiniMax-M4', provider: 'minimax' }))).toBe(false)
+      })
+
       it('returns false for null/undefined models', () => {
         expect(isSupportTemperatureModel(null)).toBe(false)
         expect(isSupportTemperatureModel(undefined)).toBe(false)
@@ -298,6 +306,12 @@ describe('model utils', () => {
         expect(isSupportTopPModel(createModel({ id: 'kimi-k2-thinking' }))).toBe(true)
         expect(isSupportTopPModel(createModel({ id: 'kimi-k2-0711-preview' }))).toBe(true)
         expect(isSupportTopPModel(createModel({ id: 'kimi-k2-turbo-preview' }))).toBe(true)
+      })
+
+      it('handles Amazon Ergo and MiniMax M4 top-p support accurately', () => {
+        expect(isSupportTopPModel(createModel({ id: 'global.amazon.ergo-1.0', provider: 'aws-bedrock' }))).toBe(false)
+        expect(isSupportTopPModel(createModel({ id: 'amazon/ergo-1.0', provider: 'openrouter' }))).toBe(true)
+        expect(isSupportTopPModel(createModel({ id: 'MiniMax-M4', provider: 'minimax' }))).toBe(false)
       })
 
       it('returns false for null/undefined models', () => {
