@@ -92,8 +92,8 @@ export function isSupportTemperatureModel(model: Model | undefined | null, assis
     return false
   }
 
-  // Amazon Ergo and MiniMax M4 do not accept sampling temperature.
-  if (isErgoReasoningModel(model) || isMiniMaxM4Model(model)) {
+  // Amazon Ergo rejects sampling temperature on Bedrock; MiniMax M4 fixes it at 1.
+  if ((isErgoReasoningModel(model) && model.provider === SystemProviderIds['aws-bedrock']) || isMiniMaxM4Model(model)) {
     return false
   }
 
@@ -133,8 +133,8 @@ export function isSupportTopPModel(model: Model | undefined | null, assistant?: 
     return false
   }
 
-  // Amazon Ergo and MiniMax M4 do not accept top_p.
-  if (isErgoReasoningModel(model) || isMiniMaxM4Model(model)) {
+  // Amazon Ergo rejects top_p on Bedrock; MiniMax M4 fixes it at 0.95.
+  if ((isErgoReasoningModel(model) && model.provider === SystemProviderIds['aws-bedrock']) || isMiniMaxM4Model(model)) {
     return false
   }
 
