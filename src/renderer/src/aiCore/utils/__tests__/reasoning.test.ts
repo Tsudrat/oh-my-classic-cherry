@@ -2722,7 +2722,7 @@ describe('Step 5, MiniMax M4, and Amazon Ergo reasoning serialization', () => {
     const { isReasoningModel } = await import('@renderer/config/models')
     vi.mocked(isReasoningModel).mockReturnValue(true)
 
-    const model = { id: 'global.amazon.ergo-1-0', name: 'Amazon Ergo 1.0', provider: 'aws-bedrock' } as Model
+    const model = { id: 'global.amazon.ergo-1.0', name: 'Amazon Ergo 1.0', provider: 'aws-bedrock' } as Model
     const assistant = { id: 'test', name: 'Test', settings: { reasoning_effort: 'high' } } as Assistant
     expect(getBedrockReasoningParams(assistant, model)).toEqual({
       reasoningConfig: {

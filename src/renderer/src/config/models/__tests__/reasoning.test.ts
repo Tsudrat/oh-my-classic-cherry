@@ -371,7 +371,7 @@ describe('Claude & regional providers', () => {
     expect(isStepReasoningModel(createModel({ id: 'step-r1-v-mini' }))).toBe(true)
     expect(isStepReasoningModel(createModel({ id: 'step-5' }))).toBe(true)
     expect(isStepReasoningModel(createModel({ id: 'step-5-preview' }))).toBe(true)
-    expect(isErgoReasoningModel(createModel({ id: 'global.amazon.ergo-1-0' }))).toBe(true)
+    expect(isErgoReasoningModel(createModel({ id: 'global.amazon.ergo-1.0' }))).toBe(true)
     expect(isErgoReasoningModel(createModel({ id: 'amazon/ergo-1.0' }))).toBe(true)
     expect(isMiniMaxReasoningModel(createModel({ id: 'minimax-m2-pro' }))).toBe(true)
     expect(isMiniMaxReasoningModel(createModel({ id: 'minimax-m2.7' }))).toBe(true)
@@ -425,8 +425,8 @@ describe('Claude & regional providers', () => {
       'xhigh',
       'max'
     ])
-    expect(getThinkModelType(createModel({ id: 'global.amazon.ergo-1-0' }))).toBe('ergo')
-    expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'global.amazon.ergo-1-0' }))).toEqual([
+    expect(getThinkModelType(createModel({ id: 'global.amazon.ergo-1.0' }))).toBe('ergo')
+    expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'global.amazon.ergo-1.0' }))).toEqual([
       'default',
       'low',
       'medium',

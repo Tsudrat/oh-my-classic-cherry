@@ -231,7 +231,7 @@ describe('isFunctionCallingModel', () => {
     it('supports Step 5 and Amazon Ergo tool calling', () => {
       expect(isFunctionCallingModel(createModel({ id: 'step-5', provider: 'stepfun' }))).toBe(true)
       expect(isFunctionCallingModel(createModel({ id: 'step-5-preview', provider: 'stepfun' }))).toBe(true)
-      expect(isFunctionCallingModel(createModel({ id: 'global.amazon.ergo-1-0', provider: 'aws-bedrock' }))).toBe(true)
+      expect(isFunctionCallingModel(createModel({ id: 'global.amazon.ergo-1.0', provider: 'aws-bedrock' }))).toBe(true)
       expect(isFunctionCallingModel(createModel({ id: 'amazon/ergo-1.0', provider: 'openrouter' }))).toBe(true)
     })
 

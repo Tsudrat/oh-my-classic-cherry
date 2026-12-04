@@ -189,7 +189,7 @@ describe('isVisionModel', () => {
     expect(isVisionModel(createModel({ id: 'step-5', provider: 'stepfun' }))).toBe(true)
     expect(isVisionModel(createModel({ id: 'step-5-preview', provider: 'stepfun' }))).toBe(true)
     expect(isVisionModel(createModel({ id: 'MiniMax-M2.7', provider: 'minimax' }))).toBe(false)
-    expect(isVisionModel(createModel({ id: 'global.amazon.ergo-1-0', provider: 'aws-bedrock' }))).toBe(false)
+    expect(isVisionModel(createModel({ id: 'global.amazon.ergo-1.0', provider: 'aws-bedrock' }))).toBe(false)
   })
 
   it.each([
