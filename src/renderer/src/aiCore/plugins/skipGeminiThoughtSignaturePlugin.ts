@@ -39,6 +39,17 @@ function createSkipGeminiThoughtSignatureMiddleware(): LanguageModelMiddleware {
                 if (!part.providerOptions) {
                   part.providerOptions = {}
                 }
+
+                // Prefer the real signature captured from the response (any provider
+                // namespace); the sentinel is only a fallback and degrades reasoning
+                // continuity. See: https://ai.google.dev/gemini-api/docs/thought-signatures
+                const hasRealSignature = Object.values(part.providerOptions).some(
+                  (options) => options && typeof options === 'object' && 'thoughtSignature' in options
+                )
+                if (hasRealSignature) {
+                  continue
+                }
+
                 if (!part.providerOptions.openaiCompatible) {
                   part.providerOptions.openaiCompatible = {}
                 }

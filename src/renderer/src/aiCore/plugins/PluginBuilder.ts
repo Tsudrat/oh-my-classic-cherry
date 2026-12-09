@@ -4,6 +4,7 @@ import { loggerService } from '@logger'
 import {
   isDeepSeekModel,
   isGemini3Model,
+  isGemini4Model,
   isGeminiModel,
   isQwen35to39Model,
   isSupportedThinkingTokenQwenModel
@@ -126,8 +127,8 @@ export function buildPlugins({ provider, model, config }: BuildPluginsContext): 
     plugins.push(createQwenThinkingPlugin(enableThinking))
   }
 
-  // 0.6 Skip Gemini3 thought signature for OpenAI-compatible API
-  if (isGemini3Model(model)) {
+  // 0.6 Skip Gemini thought signature for OpenAI-compatible API (Gemini 3 and 4 both require it)
+  if (isGemini3Model(model) || isGemini4Model(model)) {
     plugins.push(createSkipGeminiThoughtSignaturePlugin())
   }
 
