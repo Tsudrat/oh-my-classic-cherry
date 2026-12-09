@@ -83,7 +83,14 @@ function getEffortRatio(reasoningEffort: string | undefined): number {
 }
 
 type ReasoningEffortOptionalParams = {
-  thinking?: { type: 'disabled' | 'enabled' | 'auto' | 'adaptive'; budget_tokens?: number }
+  thinking?: {
+    type: 'disabled' | 'enabled' | 'auto' | 'adaptive'
+    budget_tokens?: number
+    display?: 'summarized'
+  }
+  // Anthropic adaptive-thinking effort control, mirrored onto OpenAI-compatible
+  // endpoints for pass-through gateways (same wire shape as the Messages API).
+  output_config?: { effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' }
   reasoning?: { max_tokens?: number; exclude?: boolean; effort?: string; enabled?: boolean } | OpenAI.Reasoning
   reasoningEffort?: OpenAIReasoningEffort
   // WARN: This field will be overwrite to undefined by aisdk if the provider is openai-compatible. Use reasoningEffort instead.
@@ -334,6 +341,13 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     // Mistral Small models: reasoningEffort 'none'
     if (modelId.includes('mistral-small-2603')) {
       return { reasoningEffort: 'none' }
+    }
+
+    // Claude: budget-based models accept `{type:'disabled'}`, but always-on
+    // adaptive models (Fable 5+ / Opus 5.5+) reject it with a 400 — omit instead.
+    if (isSupportedThinkingTokenClaudeModel(model)) {
+      if (isClaudeAlwaysOnAdaptiveThinkingModel(model)) return {}
+      return { thinking: { type: 'disabled' } }
     }
 
     logger.warn(`Model ${model.id} doesn't match any disable reasoning behavior. Fallback to empty reasoning param.`)
@@ -763,6 +777,41 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
 
   // Claude models, openai compatible api
   if (isSupportedThinkingTokenClaudeModel(model)) {
+    // Adaptive-thinking Claude models do not accept the legacy `enabled` +
+    // `budget_tokens` shape. Mirror the native Anthropic path (same wire field
+    // names) so pass-through gateways receive correct semantics:
+    // - Opus 4.7+ / Fable 5+ / Sonnet 5+: adaptive + display:'summarized'
+    //   (API display defaults to 'omitted', which would hide all reasoning text)
+    // - Claude 4.6: adaptive + effort, xhigh maps to max
+    if (isSupportAdaptiveThinkingClaudeModel(model)) {
+      const effort47Map = {
+        default: undefined,
+        auto: undefined,
+        minimal: 'low',
+        low: 'low',
+        medium: 'medium',
+        high: 'high',
+        xhigh: 'xhigh',
+        max: 'max'
+      } as const
+      const effort = effort47Map[reasoningEffort]
+      const thinking = { type: 'adaptive', display: 'summarized' } as const
+      return effort ? { thinking, output_config: { effort } } : { thinking }
+    }
+    if (isClaude46SeriesModel(model)) {
+      const effortMap = {
+        default: undefined,
+        auto: undefined,
+        minimal: 'low',
+        low: 'low',
+        medium: 'medium',
+        high: 'high',
+        xhigh: 'max',
+        max: 'max'
+      } as const
+      const effort = effortMap[reasoningEffort]
+      return effort ? { thinking: { type: 'adaptive' }, output_config: { effort } } : { thinking: { type: 'adaptive' } }
+    }
     const maxTokens = assistant.settings?.maxTokens
     return {
       thinking: {
