@@ -382,6 +382,127 @@ describe('reasoning utils', () => {
       })
     })
 
+    it('should use adaptive thinking with summarized display for Opus 4.7+ on OpenAI-compatible endpoints', async () => {
+      const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+      const model: Model = {
+        id: 'claude-opus-4-7',
+        name: 'Claude Opus 4.7',
+        provider: 'my-gateway'
+      } as Model
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: { reasoning_effort: 'xhigh' }
+      } as Assistant
+
+      const result = getReasoningEffort(assistant, model)
+      expect(result).toEqual({
+        thinking: { type: 'adaptive', display: 'summarized' },
+        output_config: { effort: 'xhigh' }
+      })
+    })
+
+    it('should omit effort for adaptive Claude when effort is auto on OpenAI-compatible endpoints', async () => {
+      const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+      const model: Model = {
+        id: 'claude-sonnet-5',
+        name: 'Claude Sonnet 5',
+        provider: 'my-gateway'
+      } as Model
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: { reasoning_effort: 'auto' }
+      } as Assistant
+
+      const result = getReasoningEffort(assistant, model)
+      expect(result).toEqual({
+        thinking: { type: 'adaptive', display: 'summarized' }
+      })
+    })
+
+    it('should map xhigh to max for Claude 4.6 on OpenAI-compatible endpoints', async () => {
+      const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+      const model: Model = {
+        id: 'claude-opus-4-6',
+        name: 'Claude Opus 4.6',
+        provider: 'my-gateway'
+      } as Model
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: { reasoning_effort: 'xhigh' }
+      } as Assistant
+
+      const result = getReasoningEffort(assistant, model)
+      expect(result).toEqual({
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'max' }
+      })
+    })
+
+    it('should disable thinking for budget-based Claude when effort is none', async () => {
+      const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+      const model: Model = {
+        id: 'claude-3-7-sonnet',
+        name: 'Claude 3.7 Sonnet',
+        provider: 'my-gateway'
+      } as Model
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: { reasoning_effort: 'none' }
+      } as Assistant
+
+      const result = getReasoningEffort(assistant, model)
+      expect(result).toEqual({ thinking: { type: 'disabled' } })
+    })
+
+    it.each(['claude-fable-5-1', 'claude-opus-5-5'])(
+      'should omit disabled thinking for always-on adaptive %s when effort is none',
+      async (id) => {
+        const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+        vi.mocked(isReasoningModel).mockReturnValue(true)
+        vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+        const model: Model = {
+          id,
+          name: id,
+          provider: 'my-gateway'
+        } as Model
+
+        const assistant: Assistant = {
+          id: 'test',
+          name: 'Test',
+          settings: { reasoning_effort: 'none' }
+        } as Assistant
+
+        const result = getReasoningEffort(assistant, model)
+        expect(result).toEqual({})
+      }
+    )
+
     it('should handle Gemini Flash models with thinking budget 0', async () => {
       const {
         isSupportedThinkingTokenGeminiModel,
