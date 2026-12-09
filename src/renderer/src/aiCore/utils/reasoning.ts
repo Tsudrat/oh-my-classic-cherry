@@ -101,7 +101,8 @@ type ReasoningEffortOptionalParams = {
   extra_body?: {
     google?: {
       thinking_config: {
-        thinking_budget: number
+        thinking_budget?: number
+        thinking_level?: string
         include_thoughts?: boolean
       }
     }
@@ -714,8 +715,25 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
         minimal: 'low',
         max: isGemini4XHighModel(model) ? 'xhigh' : 'high'
       }
+      const effort = isGemini4Model(model) ? (gemini4Clamp[reasoningEffort] ?? reasoningEffort) : reasoningEffort
+      // Google's OpenAI-compatible endpoint rejects requests carrying both
+      // `reasoning_effort` and `thinking_config`, and never returns thought text
+      // unless `include_thoughts` is requested — translate the effort into an
+      // explicit thinking_config instead of sending `reasoning_effort`.
+      // https://ai.google.dev/gemini-api/docs/openai#thinking
+      const thinkingConfig: { include_thoughts: boolean; thinking_level?: string } = {
+        include_thoughts: resolveGoogleIncludeThoughts(model, reasoningEffort)
+      }
+      if (effort !== 'auto') {
+        // omcc effort names already match Gemini thinking levels (low/medium/high/xhigh).
+        thinkingConfig.thinking_level = effort
+      }
       return {
-        reasoningEffort: isGemini4Model(model) ? (gemini4Clamp[reasoningEffort] ?? reasoningEffort) : reasoningEffort
+        extra_body: {
+          google: {
+            thinking_config: thinkingConfig
+          }
+        }
       }
     }
     const includeThoughts = resolveGoogleIncludeThoughts(model, reasoningEffort)
