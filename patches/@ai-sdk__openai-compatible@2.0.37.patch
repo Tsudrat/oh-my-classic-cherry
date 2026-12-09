@@ -1,11 +1,38 @@
 diff --git a/dist/index.js b/dist/index.js
+index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f3cc24f22 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -571,6 +571,17 @@
-         type: "reasoning",
+@@ -109,7 +109,7 @@ function getAudioFormat(mediaType) {
+       return null;
+   }
+ }
+-function convertToOpenAICompatibleChatMessages(prompt) {
++function convertToOpenAICompatibleChatMessages(prompt, { providerOptionsKey = "google" } = {}) {
+   var _a, _b, _c;
+   const messages = [];
+   for (const { role, content, ...message } of prompt) {
+@@ -220,7 +220,7 @@ function convertToOpenAICompatibleChatMessages(prompt) {
+               break;
+             }
+             case "tool-call": {
+-              const thoughtSignature = (_b = (_a = part.providerOptions) == null ? void 0 : _a.google) == null ? void 0 : _b.thoughtSignature;
++              const thoughtSignature = (part.providerOptions == null ? void 0 : part.providerOptions[providerOptionsKey])?.thoughtSignature ?? part.providerOptions?.google?.thoughtSignature;
+               toolCalls.push({
+                 id: part.toolCallId,
+                 type: "function",
+@@ -528,7 +528,7 @@ var OpenAICompatibleChatLanguageModel = class {
+         reasoning_effort: compatibleOptions.reasoningEffort,
+         verbosity: compatibleOptions.textVerbosity,
+         // messages:
+-        messages: convertToOpenAICompatibleChatMessages(prompt),
++        messages: convertToOpenAICompatibleChatMessages(prompt, { providerOptionsKey: this.providerOptionsName }),
+         // tools:
+         tools: openaiTools,
+         tool_choice: openaiToolChoice
+@@ -572,6 +572,17 @@ var OpenAICompatibleChatLanguageModel = class {
          text: reasoning
        });
-+    }
+     }
 +    if (choice.message.images) {
 +      for (const image of choice.message.images) {
 +        const match1 = image.image_url.url.match(/^data:([^;]+)/);
@@ -16,10 +43,11 @@ diff --git a/dist/index.js b/dist/index.js
 +          data: match2 ? match2[1] : image.image_url.url,
 +        });
 +      }
-     }
++    }
      if (choice.message.tool_calls != null) {
        for (const toolCall of choice.message.tool_calls) {
-@@ -732,6 +743,17 @@
+         const thoughtSignature = (_c = (_b = toolCall.extra_content) == null ? void 0 : _b.google) == null ? void 0 : _c.thought_signature;
+@@ -732,6 +743,17 @@ var OpenAICompatibleChatLanguageModel = class {
                  delta: delta.content
                });
              }
@@ -37,11 +65,10 @@ diff --git a/dist/index.js b/dist/index.js
              if (delta.tool_calls != null) {
                if (isActiveReasoning) {
                  controller.enqueue({
-@@ -927,6 +949,14 @@
-                 thought_signature: import_v43.z.string().nullish()
+@@ -928,6 +950,14 @@ var OpenAICompatibleChatResponseSchema = import_v43.z.looseObject({
                }).nullish()
              }).nullish()
-+          })
+           })
 +        ).nullish(),
 +        images: import_v43.z.array(
 +          import_v43.z.object({
@@ -49,14 +76,14 @@ diff --git a/dist/index.js b/dist/index.js
 +            image_url: import_v43.z.object({
 +              url: import_v43.z.string(),
 +            })
-           })
++          })
          ).nullish()
        }),
-@@ -963,6 +993,14 @@
-                 thought_signature: import_v43.z.string().nullish()
+       finish_reason: import_v43.z.string().nullish()
+@@ -964,6 +994,14 @@ var chunkBaseSchema = import_v43.z.looseObject({
                }).nullish()
              }).nullish()
-+          })
+           })
 +        ).nullish(),
 +        images: import_v43.z.array(
 +          import_v43.z.object({
@@ -64,10 +91,11 @@ diff --git a/dist/index.js b/dist/index.js
 +            image_url: import_v43.z.object({
 +              url: import_v43.z.string(),
 +            })
-           })
++          })
          ).nullish()
        }).nullish(),
-@@ -1529,6 +1567,16 @@
+       finish_reason: import_v43.z.string().nullish()
+@@ -1529,6 +1567,16 @@ var openaiTextEmbeddingResponseSchema = import_v47.z.object({
  // src/image/openai-compatible-image-model.ts
  var import_provider_utils5 = require("@ai-sdk/provider-utils");
  var import_v48 = require("zod/v4");
@@ -84,7 +112,7 @@ diff --git a/dist/index.js b/dist/index.js
  var OpenAICompatibleImageModel = class {
    constructor(modelId, config) {
      this.modelId = modelId;
-@@ -1625,7 +1673,7 @@
+@@ -1625,7 +1673,7 @@ var OpenAICompatibleImageModel = class {
          n,
          size,
          ...args,
@@ -94,13 +122,40 @@ diff --git a/dist/index.js b/dist/index.js
        failedResponseHandler: (0, import_provider_utils5.createJsonErrorResponseHandler)(
          (_e = this.config.errorStructure) != null ? _e : defaultOpenAICompatibleErrorStructure
 diff --git a/dist/index.mjs b/dist/index.mjs
+index 237c9e209da9da2d4d557eb309e1adc2157c1426..afda58fa834eabf177f32d1052d9d5b3613db242 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -558,6 +558,17 @@
-         type: "reasoning",
+@@ -94,7 +94,7 @@ function getAudioFormat(mediaType) {
+       return null;
+   }
+ }
+-function convertToOpenAICompatibleChatMessages(prompt) {
++function convertToOpenAICompatibleChatMessages(prompt, { providerOptionsKey = "google" } = {}) {
+   var _a, _b, _c;
+   const messages = [];
+   for (const { role, content, ...message } of prompt) {
+@@ -205,7 +205,7 @@ function convertToOpenAICompatibleChatMessages(prompt) {
+               break;
+             }
+             case "tool-call": {
+-              const thoughtSignature = (_b = (_a = part.providerOptions) == null ? void 0 : _a.google) == null ? void 0 : _b.thoughtSignature;
++              const thoughtSignature = (part.providerOptions == null ? void 0 : part.providerOptions[providerOptionsKey])?.thoughtSignature ?? part.providerOptions?.google?.thoughtSignature;
+               toolCalls.push({
+                 id: part.toolCallId,
+                 type: "function",
+@@ -515,7 +515,7 @@ var OpenAICompatibleChatLanguageModel = class {
+         reasoning_effort: compatibleOptions.reasoningEffort,
+         verbosity: compatibleOptions.textVerbosity,
+         // messages:
+-        messages: convertToOpenAICompatibleChatMessages(prompt),
++        messages: convertToOpenAICompatibleChatMessages(prompt, { providerOptionsKey: this.providerOptionsName }),
+         // tools:
+         tools: openaiTools,
+         tool_choice: openaiToolChoice
+@@ -559,6 +559,17 @@ var OpenAICompatibleChatLanguageModel = class {
          text: reasoning
        });
-+    }
+     }
 +    if (choice.message.images) {
 +      for (const image of choice.message.images) {
 +        const match1 = image.image_url.url.match(/^data:([^;]+)/);
@@ -111,10 +166,11 @@ diff --git a/dist/index.mjs b/dist/index.mjs
 +          data: match2 ? match2[1] : image.image_url.url,
 +        });
 +      }
-     }
++    }
      if (choice.message.tool_calls != null) {
        for (const toolCall of choice.message.tool_calls) {
-@@ -719,6 +730,17 @@
+         const thoughtSignature = (_c = (_b = toolCall.extra_content) == null ? void 0 : _b.google) == null ? void 0 : _c.thought_signature;
+@@ -719,6 +730,17 @@ var OpenAICompatibleChatLanguageModel = class {
                  delta: delta.content
                });
              }
@@ -132,11 +188,10 @@ diff --git a/dist/index.mjs b/dist/index.mjs
              if (delta.tool_calls != null) {
                if (isActiveReasoning) {
                  controller.enqueue({
-@@ -914,6 +936,14 @@
-                 thought_signature: z3.string().nullish()
+@@ -915,6 +937,14 @@ var OpenAICompatibleChatResponseSchema = z3.looseObject({
                }).nullish()
              }).nullish()
-+          })
+           })
 +        ).nullish(),
 +        images: z3.array(
 +          z3.object({
@@ -144,14 +199,14 @@ diff --git a/dist/index.mjs b/dist/index.mjs
 +            image_url: z3.object({
 +              url: z3.string(),
 +            })
-           })
++          })
          ).nullish()
        }),
-@@ -950,6 +980,14 @@
-                 thought_signature: z3.string().nullish()
+       finish_reason: z3.string().nullish()
+@@ -951,6 +981,14 @@ var chunkBaseSchema = z3.looseObject({
                }).nullish()
              }).nullish()
-+          })
+           })
 +        ).nullish(),
 +        images: z3.array(
 +          z3.object({
@@ -159,10 +214,11 @@ diff --git a/dist/index.mjs b/dist/index.mjs
 +            image_url: z3.object({
 +              url: z3.string(),
 +            })
-           })
++          })
          ).nullish()
        }).nullish(),
-@@ -1543,6 +1581,16 @@
+       finish_reason: z3.string().nullish()
+@@ -1543,6 +1581,16 @@ import {
    postJsonToApi as postJsonToApi4
  } from "@ai-sdk/provider-utils";
  import { z as z8 } from "zod/v4";
@@ -179,7 +235,7 @@ diff --git a/dist/index.mjs b/dist/index.mjs
  var OpenAICompatibleImageModel = class {
    constructor(modelId, config) {
      this.modelId = modelId;
-@@ -1639,7 +1687,7 @@
+@@ -1639,7 +1687,7 @@ var OpenAICompatibleImageModel = class {
          n,
          size,
          ...args,
