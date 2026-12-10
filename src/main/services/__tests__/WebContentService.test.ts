@@ -163,6 +163,21 @@ describe('WebContentService', () => {
     expect(result.content).toContain('Readable body')
   })
 
+  it('does not let footer content displace the main document content', async () => {
+    mockPages({
+      'https://docs.example/guide': response(
+        'https://docs.example/guide',
+        `<html><head><title>Guide</title></head><body><main><h1>Guide</h1><p>Main documentation introduction and setup instructions for the guide.</p><ul><li><a href="/start">Getting started</a></li><li><a href="/reference">Reference</a></li></ul></main><footer><section><h3>Customize</h3><p>Site colors and font settings.</p><h3>Popular pages</h3><ul><li><a href="/popular">Popular documentation pages with many repeated navigation links</a></li></ul></section></footer></body></html>`,
+        'text/html'
+      )
+    })
+
+    const result = await fetchWebPageContent('https://docs.example/guide')
+
+    expect(result.content).toContain('Main documentation introduction')
+    expect(result.content).not.toContain('Site colors and font settings')
+  })
+
   it('discovers markdown and llms resources from HTTP Link headers', async () => {
     const linkHeader =
       '</article.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby", </llms-full.txt>; rel="llms-full-txt"'

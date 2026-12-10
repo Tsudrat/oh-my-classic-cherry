@@ -199,6 +199,9 @@ function extractHtml(html: string, url: string): ExtractedHtml {
   try {
     const document = dom.window.document
     const linkDiscovery = extractHtmlLinkRelations(document, url)
+    document
+      .querySelectorAll('footer, nav, aside, script, style, noscript, template')
+      .forEach((element) => element.remove())
     const article = new Readability(document).parse()
     const contentHtml = article?.content || document.body?.innerHTML || html
     const markdown = normalizeText(turndownService.turndown(contentHtml))
