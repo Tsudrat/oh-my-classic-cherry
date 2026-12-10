@@ -16,12 +16,15 @@ global.window = {
 
 const fetchedPage = {
   requestedUrl: 'https://example.com',
-  finalUrl: 'https://example.com/final',
+  pageUrl: 'https://example.com/final',
+  contentUrl: 'https://example.com/final',
   title: 'Test Article',
   content: '# Test content',
   contentFormat: 'markdown' as const,
   fetchedAt: Date.now(),
-  discovery: 'html-readability' as const
+  discovery: 'html-readability' as const,
+  representationMode: 'auto' as const,
+  kind: 'page' as const
 }
 
 describe('fetch', () => {

@@ -6,7 +6,7 @@ import {
   selectWebEvidence,
   type WebEvidenceSnippet
 } from '@renderer/utils/webEvidence'
-import type { FetchedWebContent } from '@shared/webContent'
+import type { FetchedWebContent, WebRepresentationMode } from '@shared/webContent'
 
 import { fetchJinaReaderWebContent } from './JinaReaderService'
 
@@ -31,8 +31,24 @@ export async function createWebArtifactId(topicId: string, url: string): Promise
   return `wa_${hash.slice(0, 20)}`
 }
 
+async function createWebArtifactStorageId(
+  topicId: string,
+  url: string,
+  representationMode: WebRepresentationMode
+): Promise<string> {
+  return createWebArtifactId(topicId, `${representationMode}\n${url}`)
+}
+
+function artifactKind(contentUrl: string): 'page' | 'llms-index' {
+  try {
+    return new URL(contentUrl).pathname.toLowerCase().endsWith('/llms.txt') ? 'llms-index' : 'page'
+  } catch {
+    return 'page'
+  }
+}
+
 export async function saveFetchedWebArtifact(topicId: string, fetched: FetchedWebContent): Promise<WebArtifact> {
-  const id = await createWebArtifactId(topicId, fetched.finalUrl)
+  const id = await createWebArtifactStorageId(topicId, fetched.requestedUrl, fetched.representationMode)
   const contentHash = await sha256Hex(fetched.content)
   const existing = await db.web_artifacts.get(id)
   const now = Date.now()
@@ -41,7 +57,8 @@ export async function saveFetchedWebArtifact(topicId: string, fetched: FetchedWe
     id,
     topicId,
     requestedUrl: fetched.requestedUrl,
-    finalUrl: fetched.finalUrl,
+    pageUrl: fetched.pageUrl,
+    contentUrl: fetched.contentUrl,
     title: fetched.title,
     content: fetched.content,
     contentFormat: fetched.contentFormat,
@@ -49,7 +66,10 @@ export async function saveFetchedWebArtifact(topicId: string, fetched: FetchedWe
     fetchedAt: fetched.fetchedAt,
     createdAt: existing?.createdAt ?? now,
     updatedAt: existing?.contentHash === contentHash ? existing.updatedAt : now,
-    discovery: fetched.discovery
+    discovery: fetched.discovery,
+    representationMode: fetched.representationMode,
+    agentResources: fetched.agentResources,
+    kind: artifactKind(fetched.contentUrl)
   }
 
   await db.web_artifacts.put(artifact)
@@ -67,21 +87,28 @@ async function getConfiguredJinaApiKey(): Promise<string | undefined> {
   return provider?.apiKey?.trim() || undefined
 }
 
-async function fetchWithJinaFallback(url: string): Promise<FetchedWebContent | undefined> {
+async function fetchWithJinaFallback(
+  url: string,
+  representationMode: WebRepresentationMode
+): Promise<FetchedWebContent | undefined> {
   const apiKey = await getConfiguredJinaApiKey()
   if (!apiKey) return undefined
-  return fetchJinaReaderWebContent(url, apiKey)
+  return fetchJinaReaderWebContent(url, apiKey, representationMode)
 }
 
-export async function fetchAndSaveWebArtifact(topicId: string, url: string): Promise<WebArtifact> {
+export async function fetchAndSaveWebArtifact(
+  topicId: string,
+  url: string,
+  representationMode: WebRepresentationMode = 'auto'
+): Promise<WebArtifact> {
   let fetched: FetchedWebContent
 
   try {
-    fetched = await window.api.webContent.fetch(url)
+    fetched = await window.api.webContent.fetch(url, representationMode)
   } catch (error) {
     if (!canFallbackToJina(error)) throw error
     try {
-      const fallback = await fetchWithJinaFallback(url)
+      const fallback = await fetchWithJinaFallback(url, representationMode)
       if (!fallback) throw error
       fetched = fallback
     } catch {
@@ -91,7 +118,7 @@ export async function fetchAndSaveWebArtifact(topicId: string, url: string): Pro
 
   if (fetched.content.length < 120) {
     try {
-      fetched = (await fetchWithJinaFallback(url)) ?? fetched
+      fetched = (await fetchWithJinaFallback(url, representationMode)) ?? fetched
     } catch {
       // Keep the direct extraction when the fallback is unavailable.
     }
@@ -105,7 +132,7 @@ export async function getWebArtifact(id: string): Promise<WebArtifact | undefine
 }
 
 export async function getWebArtifactByUrl(topicId: string, url: string): Promise<WebArtifact | undefined> {
-  return db.web_artifacts.where('[topicId+finalUrl]').equals([topicId, url]).first()
+  return db.web_artifacts.where('[topicId+contentUrl]').equals([topicId, url]).first()
 }
 
 export function selectArtifactEvidence(

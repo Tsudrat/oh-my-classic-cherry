@@ -149,4 +149,29 @@ db.version(11).stores({
   web_artifacts: '&id, topicId, finalUrl, contentHash, fetchedAt, [topicId+finalUrl]'
 })
 
+db.version(12)
+  .stores({
+    files: 'id, name, origin_name, path, size, ext, type, created_at, count',
+    topics: '&id',
+    settings: '&id, value',
+    knowledge_notes: '&id, baseId, type, content, created_at, updated_at',
+    translate_history: '&id, sourceText, targetText, sourceLanguage, targetLanguage, createdAt',
+    translate_languages: '&id, langCode',
+    quick_phrases: 'id',
+    message_blocks: 'id, messageId, file.id',
+    web_artifacts: '&id, topicId, pageUrl, contentUrl, contentHash, fetchedAt, [topicId+contentUrl], [topicId+pageUrl]'
+  })
+  .upgrade(async (transaction) => {
+    await transaction
+      .table('web_artifacts')
+      .toCollection()
+      .modify((artifact: any) => {
+        artifact.pageUrl ??= artifact.finalUrl
+        artifact.contentUrl ??= artifact.finalUrl
+        artifact.representationMode ??= 'auto'
+        artifact.kind ??= 'page'
+        delete artifact.finalUrl
+      })
+  })
+
 export default db
