@@ -14,6 +14,15 @@ import type { JSONSchema7 } from 'json-schema'
 
 const logger = loggerService.withContext('MCP-utils')
 
+export const MCP_TOOL_MODEL_OUTPUT_MAX_CHARS = 8000
+
+function capModelOutputText(text: string): string {
+  if (text.length <= MCP_TOOL_MODEL_OUTPUT_MAX_CHARS) return text
+
+  const omittedChars = text.length - MCP_TOOL_MODEL_OUTPUT_MAX_CHARS
+  return `${text.slice(0, MCP_TOOL_MODEL_OUTPUT_MAX_CHARS)}\n\n[Tool output truncated: omitted ${omittedChars} characters to fit the model context. Use a more specific query or a tool with paging/range support if more detail is needed.]`
+}
+
 // Setup tools configuration based on provided parameters
 export function setupToolsConfig(
   mcpTools?: MCPTool[],
@@ -44,12 +53,42 @@ export function hasMultimodalContent(result: MCPCallToolResponse): boolean {
 }
 
 /**
+ * Caps large text payloads before persisting a raw MCP tool response in message blocks.
+ * Base64 media is intentionally preserved because the UI may render it inline.
+ */
+export function capMcpToolResponseForStorage(response: unknown): unknown {
+  if (!response || typeof response !== 'object') return response
+
+  const result = response as MCPCallToolResponse
+  if (!Array.isArray(result.content)) return response
+
+  return {
+    ...result,
+    content: result.content.map((item) => {
+      if (item.type === 'text' && typeof item.text === 'string') {
+        return { ...item, text: capModelOutputText(item.text) }
+      }
+      if (item.type === 'resource' && typeof item.resource?.text === 'string') {
+        return {
+          ...item,
+          resource: {
+            ...item.resource,
+            text: capModelOutputText(item.resource.text)
+          }
+        }
+      }
+      return item
+    })
+  }
+}
+
+/**
  * 将 MCP 工具调用结果转换为纯文本摘要，把图片/音频/resource blob 替换为文本占位描述，
  * 避免 base64 数据超出消息大小限制（如 kimi 的 4MB 限制）。
  */
 export function mcpResultToTextSummary(result: MCPCallToolResponse): string {
   if (!result || !result.content || !Array.isArray(result.content)) {
-    return JSON.stringify(result)
+    return capModelOutputText(JSON.stringify(result))
   }
 
   const parts: string[] = []
@@ -79,7 +118,7 @@ export function mcpResultToTextSummary(result: MCPCallToolResponse): string {
     }
   }
 
-  return parts.join('\n')
+  return capModelOutputText(parts.join('\n'))
 }
 
 /**

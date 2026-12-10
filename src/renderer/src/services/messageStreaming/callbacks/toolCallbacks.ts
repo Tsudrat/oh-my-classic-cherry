@@ -5,6 +5,7 @@ import {
   type WebResearchCitationSource
 } from '@renderer/aiCore/tools/WebResearchTools'
 import { BUILTIN_WEB_SEARCH_TOOL_NAME } from '@renderer/aiCore/tools/WebSearchTool'
+import { capMcpToolResponseForStorage } from '@renderer/aiCore/utils/mcp'
 import type { AppDispatch } from '@renderer/store'
 import store from '@renderer/store'
 import type { MCPToolResponse, NormalToolResponse } from '@renderer/types'
@@ -125,6 +126,9 @@ export const createToolCallbacks = (deps: ToolCallbacksDependencies) => {
         const existingBlock = state.messageBlocks.entities[existingBlockId] as ToolMessageBlock | undefined
 
         const existingResponse = existingBlock?.metadata?.rawMcpToolResponse
+        const storedResponse =
+          toolResponse.tool.type === 'mcp' ? capMcpToolResponseForStorage(toolResponse.response) : toolResponse.response
+        const responseForStorage = { ...toolResponse, response: storedResponse }
         // Merge order: toolResponse.arguments (base) -> existingResponse?.arguments
         const mergedArguments = Object.assign(
           {},
@@ -133,14 +137,14 @@ export const createToolCallbacks = (deps: ToolCallbacksDependencies) => {
         )
 
         const mergedToolResponse: MCPToolResponse | NormalToolResponse = {
-          ...(existingResponse ?? toolResponse),
-          ...toolResponse,
+          ...(existingResponse ?? responseForStorage),
+          ...responseForStorage,
           arguments: mergedArguments,
           partialArguments: undefined // Strip redundant streaming buffer to free memory
         }
 
         const changes: Partial<ToolMessageBlock> = {
-          content: toolResponse.response,
+          content: storedResponse,
           status: finalStatus,
           metadata: { rawMcpToolResponse: mergedToolResponse }
         }
@@ -148,7 +152,7 @@ export const createToolCallbacks = (deps: ToolCallbacksDependencies) => {
         if (finalStatus === MessageBlockStatus.ERROR) {
           changes.error = {
             message: `Tool execution failed/error`,
-            details: toolResponse.response,
+            details: storedResponse,
             name: null,
             stack: null
           }
