@@ -77,6 +77,7 @@ import {
 import storeSyncService from './services/StoreSyncService'
 import { themeService } from './services/ThemeService'
 import VertexAIService from './services/VertexAIService'
+import { fetchWebPageContent } from './services/WebContentService'
 import { setOpenLinkExternal } from './services/WebviewService'
 import { windowService } from './services/WindowService'
 import { calculateDirectorySize, getResourcePath } from './utils'
@@ -855,6 +856,13 @@ export async function registerIpc(mainWindow: BrowserWindow, app: Electron.App) 
   })
   ipcMain.handle(IpcChannel.SearchWindow_OpenUrl, async (_, uid: string, url: string) => {
     return await searchService.openUrlInSearchWindow(uid, url)
+  })
+
+  ipcMain.handle(IpcChannel.WebContent_Fetch, async (_, url: string) => {
+    if (typeof url !== 'string' || url.length > 2048) {
+      throw new Error('Invalid web content url')
+    }
+    return fetchWebPageContent(url)
   })
 
   // webview
