@@ -6,6 +6,7 @@
 
 import { loggerService } from '@logger'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import { WEB_RESEARCH_TOOL_NAMES } from '@renderer/aiCore/tools/webResearchToolNames'
 import { processKnowledgeReferences } from '@renderer/services/KnowledgeService'
 import type { BaseTool, MCPTool, MCPToolResponse, NormalToolResponse } from '@renderer/types'
 import type { Chunk } from '@renderer/types/chunk'
@@ -72,7 +73,7 @@ export class ToolCallChunkHandler {
    */
   private determineToolType(toolName: string, toolCallId: string): BaseTool {
     let mcpTool: MCPTool | undefined
-    if (toolName.startsWith('builtin_')) {
+    if (toolName.startsWith('builtin_') || WEB_RESEARCH_TOOL_NAMES.has(toolName)) {
       return {
         id: toolCallId,
         name: toolName,

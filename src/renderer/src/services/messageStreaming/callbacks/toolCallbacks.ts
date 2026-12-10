@@ -1,7 +1,7 @@
 import { loggerService } from '@logger'
+import { WEB_RESEARCH_TOOL_NAMES } from '@renderer/aiCore/tools/webResearchToolNames'
 import {
   extractWebResearchCitationSources,
-  WEB_RESEARCH_TOOL_NAMES,
   type WebResearchCitationSource
 } from '@renderer/aiCore/tools/WebResearchTools'
 import { BUILTIN_WEB_SEARCH_TOOL_NAME } from '@renderer/aiCore/tools/WebSearchTool'

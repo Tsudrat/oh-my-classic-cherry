@@ -36,7 +36,8 @@ vi.mock('../MessageMemorySearch', () => ({
 }))
 
 vi.mock('../MessageWebSearch', () => ({
-  MessageWebSearchToolTitle: () => <div data-testid="web-search-tool">Web search</div>
+  MessageWebSearchToolTitle: () => <div data-testid="web-search-tool">Web search</div>,
+  MessageWebResearchToolTitle: () => <div data-testid="web-research-tool">Web research</div>
 }))
 
 const createBlock = (name: string, type: NormalToolResponse['tool']['type']): ToolMessageBlock => {
@@ -161,6 +162,18 @@ describe('MessageTool', () => {
     const { container } = render(<MessageTool block={createBlock('builtin_web_search', 'provider')} />)
 
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('routes iterative web research tools to the lightweight web renderer', () => {
+    render(<MessageTool block={createBlock('web_search', 'builtin')} />)
+
+    expect(screen.getByTestId('web-research-tool')).toBeInTheDocument()
+  })
+
+  it('keeps provider-native web search on the generic provider path', () => {
+    render(<MessageTool block={createBlock('web_search', 'provider')} />)
+
+    expect(screen.getByTestId('agent-tool')).toHaveTextContent('Agent: web_search')
   })
 
   it('preserves builtin web search routing', () => {
