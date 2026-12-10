@@ -6,7 +6,14 @@
 import type { MCPTool } from '@renderer/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { convertMcpToolsToAiSdkTools, hasMultimodalContent, mcpResultToTextSummary, setupToolsConfig } from '../mcp'
+import {
+  capMcpToolResponseForStorage,
+  convertMcpToolsToAiSdkTools,
+  hasMultimodalContent,
+  MCP_TOOL_MODEL_OUTPUT_MAX_CHARS,
+  mcpResultToTextSummary,
+  setupToolsConfig
+} from '../mcp'
 
 // Mock dependencies
 vi.mock('@logger', () => ({
@@ -417,6 +424,45 @@ describe('mcp utils', () => {
 
     it('should handle empty text gracefully', () => {
       expect(mcpResultToTextSummary({ content: [{ type: 'text' }] })).toBe('')
+    })
+
+    it('should cap oversized text output sent back to the model', () => {
+      const oversizedText = 'x'.repeat(MCP_TOOL_MODEL_OUTPUT_MAX_CHARS + 2000)
+      const result = mcpResultToTextSummary({ content: [{ type: 'text', text: oversizedText }] })
+
+      expect(result.startsWith('x'.repeat(MCP_TOOL_MODEL_OUTPUT_MAX_CHARS))).toBe(true)
+      expect(result).toContain('Tool output truncated')
+      expect(result.length).toBeLessThan(oversizedText.length)
+    })
+
+    it('should cap oversized structured fallback output sent back to the model', () => {
+      const result = mcpResultToTextSummary({ data: 'x'.repeat(MCP_TOOL_MODEL_OUTPUT_MAX_CHARS + 100) } as any)
+
+      expect(result).toContain('Tool output truncated')
+      expect(result.length).toBeLessThan(MCP_TOOL_MODEL_OUTPUT_MAX_CHARS + 300)
+    })
+  })
+
+  describe('capMcpToolResponseForStorage', () => {
+    it('should cap oversized text content while preserving response shape', () => {
+      const response = {
+        content: [{ type: 'text' as const, text: 'x'.repeat(MCP_TOOL_MODEL_OUTPUT_MAX_CHARS + 2000) }],
+        isError: false
+      }
+
+      const capped = capMcpToolResponseForStorage(response) as typeof response
+
+      expect(capped.isError).toBe(false)
+      expect(capped.content[0].text).toContain('Tool output truncated')
+      expect(capped.content[0].text.length).toBeLessThan(response.content[0].text.length)
+    })
+
+    it('should preserve media data unchanged', () => {
+      const response = {
+        content: [{ type: 'image' as const, data: 'base64-image', mimeType: 'image/png' }]
+      }
+
+      expect(capMcpToolResponseForStorage(response)).toEqual(response)
     })
   })
 
