@@ -2,6 +2,7 @@ import type { LanguageModelV3Source } from '@ai-sdk/provider'
 import type { WebSearchResultBlock } from '@anthropic-ai/sdk/resources'
 import type OpenAI from '@cherrystudio/openai'
 import type { GenerateImagesConfig, GroundingMetadata, PersonGeneration } from '@google/genai'
+import type { WebAgentResource } from '@shared/webContent'
 
 export * from './file'
 export * from './note'
@@ -777,6 +778,9 @@ export type WebSearchProviderResult = {
   citationId?: string
   citationIds?: string[]
   artifactId?: string
+  contentUrl?: string
+  discovery?: string
+  agentResources?: WebAgentResource[]
   score?: number | string
   publishedAt?: string
 }
@@ -1040,6 +1044,9 @@ export interface Citation {
   citationId?: string
   citationIds?: string[]
   artifactId?: string
+  contentUrl?: string
+  discovery?: string
+  agentResources?: WebAgentResource[]
   showFavicon?: boolean
   type?: string
   metadata?: Record<string, any>

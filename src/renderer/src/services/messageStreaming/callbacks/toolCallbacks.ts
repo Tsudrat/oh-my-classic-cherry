@@ -184,6 +184,9 @@ export const createToolCallbacks = (deps: ToolCallbacksDependencies) => {
                 )
               ) as string[],
               artifactId: source.artifactId || existing?.artifactId,
+              contentUrl: source.contentUrl || existing?.contentUrl,
+              discovery: source.discovery || existing?.discovery,
+              agentResources: source.agentResources || existing?.agentResources,
               evidence:
                 source.evidence && source.evidence.length >= (existing?.evidence?.length ?? 0)
                   ? source.evidence
@@ -201,7 +204,10 @@ export const createToolCallbacks = (deps: ToolCallbacksDependencies) => {
               evidence: source.evidence,
               citationId: source.citationId,
               citationIds: source.citationIds,
-              artifactId: source.artifactId
+              artifactId: source.artifactId,
+              contentUrl: source.contentUrl,
+              discovery: source.discovery,
+              agentResources: source.agentResources
             }))
             const citationPayload = {
               response: {
