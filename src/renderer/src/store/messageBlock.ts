@@ -271,6 +271,9 @@ export const formatCitationsFromBlock = (block: CitationMessageBlock | undefined
             citationId: result.citationId,
             citationIds: result.citationIds,
             artifactId: result.artifactId,
+            contentUrl: result.contentUrl,
+            discovery: result.discovery,
+            agentResources: result.agentResources,
             showFavicon: true,
             type: 'websearch'
           })) || []

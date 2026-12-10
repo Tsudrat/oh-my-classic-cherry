@@ -72,7 +72,7 @@ export function chunkWebContent(content: string, targetChars = DEFAULT_CHUNK_CHA
   return chunks
 }
 
-function extractQueryTerms(question: string): { terms: string[]; phrase?: string } {
+export function extractQueryTerms(question: string): { terms: string[]; phrase?: string } {
   const normalized = question.toLowerCase().trim()
   const terms = new Set<string>()
 
@@ -97,7 +97,7 @@ function extractQueryTerms(question: string): { terms: string[]; phrase?: string
   }
 }
 
-function scoreChunk(text: string, terms: string[], phrase?: string): number {
+export function scoreChunk(text: string, terms: string[], phrase?: string): number {
   const lower = text.toLowerCase()
   let score = 0
 
