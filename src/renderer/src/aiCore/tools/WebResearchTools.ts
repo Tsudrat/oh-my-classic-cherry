@@ -31,9 +31,11 @@ function hostname(url: string): string {
 function artifactSource(artifact: WebArtifact, citationId: string, evidenceText = '') {
   return {
     citationId,
+    citationIds: Array.from(new Set([citationId, artifact.id])),
     artifactId: artifact.id,
     title: artifact.title,
     url: artifact.finalUrl,
+    requestedUrl: artifact.requestedUrl,
     hostname: hostname(artifact.finalUrl),
     displaySnippet: clip(evidenceText, SEARCH_DISPLAY_SNIPPET_MAX_CHARS),
     evidence: clip(evidenceText, SEARCH_RESULT_EVIDENCE_MAX_CHARS)
@@ -208,6 +210,7 @@ export const webReadMoreTool = () =>
         citationId: artifact.id,
         title: artifact.title,
         url: artifact.finalUrl,
+        requestedUrl: artifact.requestedUrl,
         evidence: [readArtifactRange(artifact, start, length)],
         contentLength: artifact.content.length
       }
@@ -241,6 +244,7 @@ export const webFindInPageTool = () =>
         citationId: artifact.id,
         title: artifact.title,
         url: artifact.finalUrl,
+        requestedUrl: artifact.requestedUrl,
         query,
         evidence: findInArtifact(artifact, query),
         contentLength: artifact.content.length
@@ -271,6 +275,7 @@ export type WebResearchCitationSource = {
   artifactId?: string
   title: string
   url: string
+  requestedUrl?: string
   hostname?: string
   displaySnippet?: string
   evidence?: string
@@ -287,9 +292,13 @@ function toCitationSource(value: unknown): WebResearchCitationSource | undefined
 
   return {
     citationId: value.citationId,
+    citationIds: Array.isArray(value.citationIds)
+      ? value.citationIds.filter((id): id is string => typeof id === 'string')
+      : undefined,
     artifactId: typeof value.artifactId === 'string' ? value.artifactId : undefined,
     title: typeof value.title === 'string' ? value.title : value.url,
     url: value.url,
+    requestedUrl: typeof value.requestedUrl === 'string' ? value.requestedUrl : undefined,
     hostname: typeof value.hostname === 'string' ? value.hostname : undefined,
     displaySnippet: typeof value.displaySnippet === 'string' ? value.displaySnippet : undefined,
     evidence: typeof value.evidence === 'string' ? value.evidence : undefined
@@ -319,6 +328,8 @@ export function extractWebResearchCitationSources(response: unknown): WebResearc
       ...directSource,
       artifactId:
         directSource.artifactId ?? (typeof response.artifactId === 'string' ? response.artifactId : undefined),
+      requestedUrl:
+        directSource.requestedUrl ?? (typeof response.requestedUrl === 'string' ? response.requestedUrl : undefined),
       evidence: directSource.evidence || evidenceText,
       displaySnippet: directSource.displaySnippet || evidenceText?.slice(0, SEARCH_DISPLAY_SNIPPET_MAX_CHARS)
     }
