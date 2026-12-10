@@ -1,5 +1,5 @@
 diff --git a/dist/index.js b/dist/index.js
-index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f3cc24f22 100644
+index d73573b..422501a 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -109,7 +109,7 @@ function getAudioFormat(mediaType) {
@@ -20,7 +20,16 @@ index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f
                toolCalls.push({
                  id: part.toolCallId,
                  type: "function",
-@@ -528,7 +528,7 @@ var OpenAICompatibleChatLanguageModel = class {
+@@ -405,6 +405,8 @@ function prepareTools({
+ }
+ 
+ // src/chat/openai-compatible-chat-language-model.ts
++var GOOGLE_THOUGHT_OPEN_TAG = "<thought>";
++var GOOGLE_THOUGHT_CLOSE_TAG = "</thought>";
+ var OpenAICompatibleChatLanguageModel = class {
+   // type inferred via constructor
+   constructor(modelId, config) {
+@@ -528,7 +530,7 @@ var OpenAICompatibleChatLanguageModel = class {
          reasoning_effort: compatibleOptions.reasoningEffort,
          verbosity: compatibleOptions.textVerbosity,
          // messages:
@@ -29,7 +38,34 @@ index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f
          // tools:
          tools: openaiTools,
          tool_choice: openaiToolChoice
-@@ -572,6 +572,17 @@ var OpenAICompatibleChatLanguageModel = class {
+@@ -562,8 +564,25 @@ var OpenAICompatibleChatLanguageModel = class {
+     const choice = responseBody.choices[0];
+     const content = [];
+     const text = choice.message.content;
++    const isGoogleThought = choice.message.extra_content?.google?.thought === true;
+     if (text != null && text.length > 0) {
+-      content.push({ type: "text", text });
++      if (isGoogleThought) {
++        let thoughtText = text.startsWith(GOOGLE_THOUGHT_OPEN_TAG) ? text.slice(GOOGLE_THOUGHT_OPEN_TAG.length) : text;
++        let visibleText = "";
++        const closeIndex = thoughtText.indexOf(GOOGLE_THOUGHT_CLOSE_TAG);
++        if (closeIndex >= 0) {
++          visibleText = thoughtText.slice(closeIndex + GOOGLE_THOUGHT_CLOSE_TAG.length);
++          thoughtText = thoughtText.slice(0, closeIndex);
++        }
++        if (thoughtText.length > 0) {
++          content.push({ type: "reasoning", text: thoughtText });
++        }
++        if (visibleText.length > 0) {
++          content.push({ type: "text", text: visibleText });
++        }
++      } else {
++        content.push({ type: "text", text });
++      }
+     }
+     const reasoning = (_a = choice.message.reasoning_content) != null ? _a : choice.message.reasoning;
+     if (reasoning != null && reasoning.length > 0) {
+@@ -572,6 +591,17 @@ var OpenAICompatibleChatLanguageModel = class {
          text: reasoning
        });
      }
@@ -47,8 +83,53 @@ index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f
      if (choice.message.tool_calls != null) {
        for (const toolCall of choice.message.tool_calls) {
          const thoughtSignature = (_c = (_b = toolCall.extra_content) == null ? void 0 : _b.google) == null ? void 0 : _c.thought_signature;
-@@ -732,6 +743,17 @@ var OpenAICompatibleChatLanguageModel = class {
-                 delta: delta.content
+@@ -652,6 +682,7 @@ var OpenAICompatibleChatLanguageModel = class {
+     const providerOptionsName = this.providerOptionsName;
+     let isActiveReasoning = false;
+     let isActiveText = false;
++    let isGeminiThought = false;
+     return {
+       stream: response.pipeThrough(
+         new TransformStream({
+@@ -699,7 +730,22 @@ var OpenAICompatibleChatLanguageModel = class {
+               return;
+             }
+             const delta = choice.delta;
+-            const reasoningContent = (_b = delta.reasoning_content) != null ? _b : delta.reasoning;
++            const isGoogleThoughtDelta = delta.extra_content?.google?.thought === true;
++            let textContent = delta.content;
++            let reasoningContent = (_b = delta.reasoning_content) != null ? _b : delta.reasoning;
++            if (isGoogleThoughtDelta) {
++              if (typeof textContent === "string" && textContent.length > 0) {
++                const thoughtText = !isGeminiThought && textContent.startsWith(GOOGLE_THOUGHT_OPEN_TAG) ? textContent.slice(GOOGLE_THOUGHT_OPEN_TAG.length) : textContent;
++                reasoningContent = reasoningContent != null ? reasoningContent + thoughtText : thoughtText;
++              }
++              textContent = void 0;
++              isGeminiThought = true;
++            } else {
++              if (isGeminiThought && typeof textContent === "string") {
++                textContent = textContent.startsWith(GOOGLE_THOUGHT_CLOSE_TAG) ? textContent.slice(GOOGLE_THOUGHT_CLOSE_TAG.length) : textContent;
++              }
++              isGeminiThought = false;
++            }
+             if (reasoningContent) {
+               if (!isActiveReasoning) {
+                 controller.enqueue({
+@@ -714,7 +760,7 @@ var OpenAICompatibleChatLanguageModel = class {
+                 delta: reasoningContent
+               });
+             }
+-            if (delta.content) {
++            if (textContent) {
+               if (isActiveReasoning) {
+                 controller.enqueue({
+                   type: "reasoning-end",
+@@ -729,9 +775,20 @@ var OpenAICompatibleChatLanguageModel = class {
+               controller.enqueue({
+                 type: "text-delta",
+                 id: "txt-0",
+-                delta: delta.content
++                delta: textContent
                });
              }
 +            if (delta.images) {
@@ -65,7 +146,19 @@ index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f
              if (delta.tool_calls != null) {
                if (isActiveReasoning) {
                  controller.enqueue({
-@@ -928,6 +950,14 @@ var OpenAICompatibleChatResponseSchema = import_v43.z.looseObject({
+@@ -914,6 +971,11 @@ var OpenAICompatibleChatResponseSchema = import_v43.z.looseObject({
+         content: import_v43.z.string().nullish(),
+         reasoning_content: import_v43.z.string().nullish(),
+         reasoning: import_v43.z.string().nullish(),
++        extra_content: import_v43.z.object({
++          google: import_v43.z.object({
++            thought: import_v43.z.boolean().nullish()
++          }).nullish()
++        }).nullish(),
+         tool_calls: import_v43.z.array(
+           import_v43.z.object({
+             id: import_v43.z.string().nullish(),
+@@ -928,6 +990,14 @@ var OpenAICompatibleChatResponseSchema = import_v43.z.looseObject({
                }).nullish()
              }).nullish()
            })
@@ -80,7 +173,19 @@ index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f
          ).nullish()
        }),
        finish_reason: import_v43.z.string().nullish()
-@@ -964,6 +994,14 @@ var chunkBaseSchema = import_v43.z.looseObject({
+@@ -948,6 +1018,11 @@ var chunkBaseSchema = import_v43.z.looseObject({
+         // providers serving `gpt-oss` set `reasoning`. See #7866
+         reasoning_content: import_v43.z.string().nullish(),
+         reasoning: import_v43.z.string().nullish(),
++        extra_content: import_v43.z.object({
++          google: import_v43.z.object({
++            thought: import_v43.z.boolean().nullish()
++          }).nullish()
++        }).nullish(),
+         tool_calls: import_v43.z.array(
+           import_v43.z.object({
+             index: import_v43.z.number().nullish(),
+@@ -964,6 +1039,14 @@ var chunkBaseSchema = import_v43.z.looseObject({
                }).nullish()
              }).nullish()
            })
@@ -95,7 +200,7 @@ index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f
          ).nullish()
        }).nullish(),
        finish_reason: import_v43.z.string().nullish()
-@@ -1529,6 +1567,16 @@ var openaiTextEmbeddingResponseSchema = import_v47.z.object({
+@@ -1529,6 +1612,16 @@ var openaiTextEmbeddingResponseSchema = import_v47.z.object({
  // src/image/openai-compatible-image-model.ts
  var import_provider_utils5 = require("@ai-sdk/provider-utils");
  var import_v48 = require("zod/v4");
@@ -112,7 +217,7 @@ index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f
  var OpenAICompatibleImageModel = class {
    constructor(modelId, config) {
      this.modelId = modelId;
-@@ -1625,7 +1673,7 @@ var OpenAICompatibleImageModel = class {
+@@ -1625,7 +1718,7 @@ var OpenAICompatibleImageModel = class {
          n,
          size,
          ...args,
@@ -122,7 +227,7 @@ index d73573b013e61903991cad2074187a3ade8921ab..3200b4cd44c67a9785eefba9b9b9fe3f
        failedResponseHandler: (0, import_provider_utils5.createJsonErrorResponseHandler)(
          (_e = this.config.errorStructure) != null ? _e : defaultOpenAICompatibleErrorStructure
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 237c9e209da9da2d4d557eb309e1adc2157c1426..afda58fa834eabf177f32d1052d9d5b3613db242 100644
+index 237c9e2..afd8970 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
 @@ -94,7 +94,7 @@ function getAudioFormat(mediaType) {
@@ -143,7 +248,16 @@ index 237c9e209da9da2d4d557eb309e1adc2157c1426..afda58fa834eabf177f32d1052d9d5b3
                toolCalls.push({
                  id: part.toolCallId,
                  type: "function",
-@@ -515,7 +515,7 @@ var OpenAICompatibleChatLanguageModel = class {
+@@ -392,6 +392,8 @@ function prepareTools({
+ }
+ 
+ // src/chat/openai-compatible-chat-language-model.ts
++var GOOGLE_THOUGHT_OPEN_TAG = "<thought>";
++var GOOGLE_THOUGHT_CLOSE_TAG = "</thought>";
+ var OpenAICompatibleChatLanguageModel = class {
+   // type inferred via constructor
+   constructor(modelId, config) {
+@@ -515,7 +517,7 @@ var OpenAICompatibleChatLanguageModel = class {
          reasoning_effort: compatibleOptions.reasoningEffort,
          verbosity: compatibleOptions.textVerbosity,
          // messages:
@@ -152,7 +266,34 @@ index 237c9e209da9da2d4d557eb309e1adc2157c1426..afda58fa834eabf177f32d1052d9d5b3
          // tools:
          tools: openaiTools,
          tool_choice: openaiToolChoice
-@@ -559,6 +559,17 @@ var OpenAICompatibleChatLanguageModel = class {
+@@ -549,8 +551,25 @@ var OpenAICompatibleChatLanguageModel = class {
+     const choice = responseBody.choices[0];
+     const content = [];
+     const text = choice.message.content;
++    const isGoogleThought = choice.message.extra_content?.google?.thought === true;
+     if (text != null && text.length > 0) {
+-      content.push({ type: "text", text });
++      if (isGoogleThought) {
++        let thoughtText = text.startsWith(GOOGLE_THOUGHT_OPEN_TAG) ? text.slice(GOOGLE_THOUGHT_OPEN_TAG.length) : text;
++        let visibleText = "";
++        const closeIndex = thoughtText.indexOf(GOOGLE_THOUGHT_CLOSE_TAG);
++        if (closeIndex >= 0) {
++          visibleText = thoughtText.slice(closeIndex + GOOGLE_THOUGHT_CLOSE_TAG.length);
++          thoughtText = thoughtText.slice(0, closeIndex);
++        }
++        if (thoughtText.length > 0) {
++          content.push({ type: "reasoning", text: thoughtText });
++        }
++        if (visibleText.length > 0) {
++          content.push({ type: "text", text: visibleText });
++        }
++      } else {
++        content.push({ type: "text", text });
++      }
+     }
+     const reasoning = (_a = choice.message.reasoning_content) != null ? _a : choice.message.reasoning;
+     if (reasoning != null && reasoning.length > 0) {
+@@ -559,6 +578,17 @@ var OpenAICompatibleChatLanguageModel = class {
          text: reasoning
        });
      }
@@ -170,8 +311,53 @@ index 237c9e209da9da2d4d557eb309e1adc2157c1426..afda58fa834eabf177f32d1052d9d5b3
      if (choice.message.tool_calls != null) {
        for (const toolCall of choice.message.tool_calls) {
          const thoughtSignature = (_c = (_b = toolCall.extra_content) == null ? void 0 : _b.google) == null ? void 0 : _c.thought_signature;
-@@ -719,6 +730,17 @@ var OpenAICompatibleChatLanguageModel = class {
-                 delta: delta.content
+@@ -639,6 +669,7 @@ var OpenAICompatibleChatLanguageModel = class {
+     const providerOptionsName = this.providerOptionsName;
+     let isActiveReasoning = false;
+     let isActiveText = false;
++    let isGeminiThought = false;
+     return {
+       stream: response.pipeThrough(
+         new TransformStream({
+@@ -686,7 +717,22 @@ var OpenAICompatibleChatLanguageModel = class {
+               return;
+             }
+             const delta = choice.delta;
+-            const reasoningContent = (_b = delta.reasoning_content) != null ? _b : delta.reasoning;
++            const isGoogleThoughtDelta = delta.extra_content?.google?.thought === true;
++            let textContent = delta.content;
++            let reasoningContent = (_b = delta.reasoning_content) != null ? _b : delta.reasoning;
++            if (isGoogleThoughtDelta) {
++              if (typeof textContent === "string" && textContent.length > 0) {
++                const thoughtText = !isGeminiThought && textContent.startsWith(GOOGLE_THOUGHT_OPEN_TAG) ? textContent.slice(GOOGLE_THOUGHT_OPEN_TAG.length) : textContent;
++                reasoningContent = reasoningContent != null ? reasoningContent + thoughtText : thoughtText;
++              }
++              textContent = void 0;
++              isGeminiThought = true;
++            } else {
++              if (isGeminiThought && typeof textContent === "string") {
++                textContent = textContent.startsWith(GOOGLE_THOUGHT_CLOSE_TAG) ? textContent.slice(GOOGLE_THOUGHT_CLOSE_TAG.length) : textContent;
++              }
++              isGeminiThought = false;
++            }
+             if (reasoningContent) {
+               if (!isActiveReasoning) {
+                 controller.enqueue({
+@@ -701,7 +747,7 @@ var OpenAICompatibleChatLanguageModel = class {
+                 delta: reasoningContent
+               });
+             }
+-            if (delta.content) {
++            if (textContent) {
+               if (isActiveReasoning) {
+                 controller.enqueue({
+                   type: "reasoning-end",
+@@ -716,9 +762,20 @@ var OpenAICompatibleChatLanguageModel = class {
+               controller.enqueue({
+                 type: "text-delta",
+                 id: "txt-0",
+-                delta: delta.content
++                delta: textContent
                });
              }
 +            if (delta.images) {
@@ -188,7 +374,19 @@ index 237c9e209da9da2d4d557eb309e1adc2157c1426..afda58fa834eabf177f32d1052d9d5b3
              if (delta.tool_calls != null) {
                if (isActiveReasoning) {
                  controller.enqueue({
-@@ -915,6 +937,14 @@ var OpenAICompatibleChatResponseSchema = z3.looseObject({
+@@ -901,6 +958,11 @@ var OpenAICompatibleChatResponseSchema = z3.looseObject({
+         content: z3.string().nullish(),
+         reasoning_content: z3.string().nullish(),
+         reasoning: z3.string().nullish(),
++        extra_content: z3.object({
++          google: z3.object({
++            thought: z3.boolean().nullish()
++          }).nullish()
++        }).nullish(),
+         tool_calls: z3.array(
+           z3.object({
+             id: z3.string().nullish(),
+@@ -915,6 +977,14 @@ var OpenAICompatibleChatResponseSchema = z3.looseObject({
                }).nullish()
              }).nullish()
            })
@@ -203,7 +401,19 @@ index 237c9e209da9da2d4d557eb309e1adc2157c1426..afda58fa834eabf177f32d1052d9d5b3
          ).nullish()
        }),
        finish_reason: z3.string().nullish()
-@@ -951,6 +981,14 @@ var chunkBaseSchema = z3.looseObject({
+@@ -935,6 +1005,11 @@ var chunkBaseSchema = z3.looseObject({
+         // providers serving `gpt-oss` set `reasoning`. See #7866
+         reasoning_content: z3.string().nullish(),
+         reasoning: z3.string().nullish(),
++        extra_content: z3.object({
++          google: z3.object({
++            thought: z3.boolean().nullish()
++          }).nullish()
++        }).nullish(),
+         tool_calls: z3.array(
+           z3.object({
+             index: z3.number().nullish(),
+@@ -951,6 +1026,14 @@ var chunkBaseSchema = z3.looseObject({
                }).nullish()
              }).nullish()
            })
@@ -218,7 +428,7 @@ index 237c9e209da9da2d4d557eb309e1adc2157c1426..afda58fa834eabf177f32d1052d9d5b3
          ).nullish()
        }).nullish(),
        finish_reason: z3.string().nullish()
-@@ -1543,6 +1581,16 @@ import {
+@@ -1543,6 +1626,16 @@ import {
    postJsonToApi as postJsonToApi4
  } from "@ai-sdk/provider-utils";
  import { z as z8 } from "zod/v4";
@@ -235,7 +445,7 @@ index 237c9e209da9da2d4d557eb309e1adc2157c1426..afda58fa834eabf177f32d1052d9d5b3
  var OpenAICompatibleImageModel = class {
    constructor(modelId, config) {
      this.modelId = modelId;
-@@ -1639,7 +1687,7 @@ var OpenAICompatibleImageModel = class {
+@@ -1639,7 +1732,7 @@ var OpenAICompatibleImageModel = class {
          n,
          size,
          ...args,
