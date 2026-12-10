@@ -265,7 +265,12 @@ export const formatCitationsFromBlock = (block: CitationMessageBlock | undefined
             number: index + 1,
             url: result.url,
             title: result.title,
-            content: result.content,
+            content: result.evidence || result.content,
+            displaySnippet: result.displaySnippet,
+            evidence: result.evidence,
+            citationId: result.citationId,
+            citationIds: result.citationIds,
+            artifactId: result.artifactId,
             showFavicon: true,
             type: 'websearch'
           })) || []

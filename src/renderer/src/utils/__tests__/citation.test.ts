@@ -436,6 +436,21 @@ Numbered list:
       expect(result).toContain('3</sup>](https://example3.com) citations')
     })
 
+    it('should convert stable citation ids using the id map', () => {
+      const content = 'Text with [cite:wa_0123456789abcdef] citation'
+      const citation: Citation = {
+        number: 1,
+        citationId: 'wa_0123456789abcdef',
+        url: 'https://example.com',
+        title: 'Stable citation'
+      }
+
+      const result = mapCitationMarksToTags(content, new Map(), new Map([[citation.citationId!, citation]]))
+
+      expect(result).toContain('1</sup>](https://example.com) citation')
+      expect(result).toContain('wa_0123456789abcdef')
+    })
+
     it('should preserve non-matching cite marks', () => {
       const content = 'Text with [cite:1] and [cite:3] citations'
       const citations: Citation[] = [{ number: 1, url: 'https://example1.com', title: 'Test 1' }]

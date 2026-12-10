@@ -1,49 +1,35 @@
 import type { WebSearchProvider } from '@renderer/types'
 
 import type BaseWebSearchProvider from './BaseWebSearchProvider'
-import BochaProvider from './BochaProvider'
 import DeepSeekProvider from './DeepSeekProvider'
-import DefaultProvider from './DefaultProvider'
-import ExaMcpProvider from './ExaMcpProvider'
 import ExaProvider from './ExaProvider'
 import JinaProvider from './JinaProvider'
-import LocalBaiduProvider from './LocalBaiduProvider'
-import LocalBingProvider from './LocalBingProvider'
-import LocalGoogleProvider from './LocalGoogleProvider'
-import QueritProvider from './QueritProvider'
-import SearxngProvider from './SearxngProvider'
 import TavilyProvider from './TavilyProvider'
 import ZhipuProvider from './ZhipuProvider'
 
+const SUPPORTED_PROVIDER_IDS = new Set(['zhipu', 'tavily', 'exa', 'deepseek', 'jina'])
+
 export default class WebSearchProviderFactory {
   static create(provider: WebSearchProvider): BaseWebSearchProvider {
+    if (!SUPPORTED_PROVIDER_IDS.has(provider.id)) {
+      throw new Error(
+        `Web search provider "${provider.id}" is no longer supported. Choose Tavily, Exa, DeepSeek, Jina, or Zhipu instead.`
+      )
+    }
+
     switch (provider.id) {
       case 'zhipu':
         return new ZhipuProvider(provider)
       case 'tavily':
         return new TavilyProvider(provider)
-      case 'bocha':
-        return new BochaProvider(provider)
-      case 'searxng':
-        return new SearxngProvider(provider)
       case 'exa':
         return new ExaProvider(provider)
-      case 'exa-mcp':
-        return new ExaMcpProvider(provider)
-      case 'querit':
-        return new QueritProvider(provider)
       case 'deepseek':
         return new DeepSeekProvider(provider)
       case 'jina':
         return new JinaProvider(provider)
-      case 'local-google':
-        return new LocalGoogleProvider(provider)
-      case 'local-baidu':
-        return new LocalBaiduProvider(provider)
-      case 'local-bing':
-        return new LocalBingProvider(provider)
       default:
-        return new DefaultProvider(provider)
+        throw new Error(`Web search provider "${provider.id}" is not supported`)
     }
   }
 }

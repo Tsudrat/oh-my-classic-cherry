@@ -277,11 +277,6 @@ export enum IpcChannel {
 
   ReduxStoreReady = 'redux-store-ready',
 
-  // Search Window
-  SearchWindow_Open = 'search-window:open',
-  SearchWindow_Close = 'search-window:close',
-  SearchWindow_OpenUrl = 'search-window:open-url',
-
   // Web Content
   WebContent_Fetch = 'web-content:fetch',
 

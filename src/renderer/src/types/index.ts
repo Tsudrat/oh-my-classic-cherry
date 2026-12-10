@@ -772,6 +772,13 @@ export type WebSearchProviderResult = {
   title: string
   content: string
   url: string
+  displaySnippet?: string
+  evidence?: string
+  citationId?: string
+  citationIds?: string[]
+  artifactId?: string
+  score?: number | string
+  publishedAt?: string
 }
 
 export type WebSearchProviderResponse = {
@@ -1028,6 +1035,11 @@ export interface Citation {
   title?: string
   hostname?: string
   content?: string
+  displaySnippet?: string
+  evidence?: string
+  citationId?: string
+  citationIds?: string[]
+  artifactId?: string
   showFavicon?: boolean
   type?: string
   metadata?: Record<string, any>

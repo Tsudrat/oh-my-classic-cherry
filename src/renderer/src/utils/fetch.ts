@@ -1,14 +1,10 @@
 import { loggerService } from '@logger'
-import { Readability } from '@mozilla/readability'
-import { nanoid } from '@reduxjs/toolkit'
 import type { WebSearchProviderResult } from '@renderer/types'
 import { createAbortPromise } from '@renderer/utils/abortController'
 import { isAbortError } from '@renderer/utils/error'
-import TurndownService from 'turndown'
 
 const logger = loggerService.withContext('Utils:fetch')
 
-const turndownService = new TurndownService()
 export const noContent = 'No content found'
 
 type ResponseFormat = 'markdown' | 'html' | 'text'
@@ -53,68 +49,24 @@ export async function fetchWebContent(
   httpOptions: RequestInit = {}
 ): Promise<WebSearchProviderResult> {
   try {
-    // Validate URL before attempting to fetch
     if (!isValidUrl(url)) {
       throw new Error(`Invalid URL format: ${url}`)
     }
 
-    let html: string
-    if (usingBrowser) {
-      const windowApiPromise = window.api.searchService.openUrlInSearchWindow(`search-window-${nanoid()}`, url)
+    void format
+    void usingBrowser
 
-      const promisesToRace: [Promise<string>] = [windowApiPromise]
+    const fetchPromise = window.api.webContent.fetch(url)
+    const result = httpOptions.signal
+      ? await Promise.race([fetchPromise, createAbortPromise(httpOptions.signal, fetchPromise)])
+      : await fetchPromise
 
-      if (httpOptions?.signal) {
-        const signal = httpOptions.signal
-        const abortPromise = createAbortPromise(signal, windowApiPromise)
-        promisesToRace.push(abortPromise)
-      }
-
-      html = await Promise.race(promisesToRace)
-    } else {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-        },
-        ...httpOptions,
-        signal: httpOptions?.signal
-          ? AbortSignal.any([httpOptions.signal, AbortSignal.timeout(30000)])
-          : AbortSignal.timeout(30000)
-      })
-      if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`)
-      }
-      html = await response.text()
-    }
-
-    // clearTimeout(timeoutId) // Clear the timeout if fetch completes successfully
-    const parser = new DOMParser()
-    const doc = parser.parseFromString(html, 'text/html')
-    const article = new Readability(doc).parse()
-    // Logger.log('Parsed article:', article)
-
-    switch (format) {
-      case 'markdown': {
-        const markdown = turndownService.turndown(article?.content || '')
-        return {
-          title: article?.title || url,
-          url: url,
-          content: markdown || noContent
-        }
-      }
-      case 'html':
-        return {
-          title: article?.title || url,
-          url: url,
-          content: article?.content || noContent
-        }
-      case 'text':
-        return {
-          title: article?.title || url,
-          url: url,
-          content: article?.textContent || noContent
-        }
+    return {
+      title: result.title || url,
+      url: result.finalUrl || url,
+      content: result.content || noContent,
+      displaySnippet: result.content?.slice(0, 240),
+      evidence: result.content
     }
   } catch (e: unknown) {
     if (isAbortError(e)) {

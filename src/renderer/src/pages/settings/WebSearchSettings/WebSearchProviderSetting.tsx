@@ -175,10 +175,9 @@ const WebSearchProviderSetting: FC<Props> = ({ providerId }) => {
 
   const isLocalProvider = provider.id.startsWith('local')
 
-  const openLocalProviderSettings = async () => {
+  const openLocalProviderSettings = () => {
     if (officialWebsite) {
-      await window.api.searchService.openSearchWindow(provider.id, true)
-      await window.api.searchService.openUrlInSearchWindow(provider.id, officialWebsite)
+      window.open(officialWebsite, '_blank', 'noopener,noreferrer')
     }
   }
 

@@ -39,10 +39,16 @@ export function withCitationTags(content: string, citations: Citation[], sourceT
   }))
 
   const citationMap = new Map(formattedCitations.map((c) => [c.number, c]))
+  const citationIdMap = new Map(
+    formattedCitations.flatMap((citation) => {
+      const ids = [citation.citationId, ...(citation.citationIds ?? [])].filter(Boolean) as string[]
+      return ids.map((id) => [id, citation] as const)
+    })
+  )
 
   const normalizedContent = normalizeCitationMarks(content, citationMap, sourceType)
 
-  return mapCitationMarksToTags(normalizedContent, citationMap)
+  return mapCitationMarksToTags(normalizedContent, citationMap, citationIdMap)
 }
 
 /**
@@ -195,11 +201,15 @@ export function normalizeCitationMarks(
  * @param citationMap 引用映射表
  * @returns 处理后的文本内容
  */
-export function mapCitationMarksToTags(content: string, citationMap: Map<number, Citation>): string {
-  // 统一替换所有 [cite:N] 标记
-  return content.replace(/\[cite:(\d+)\]/g, (match, num) => {
-    const citationNum = parseInt(num, 10)
-    const citation = citationMap.get(citationNum)
+export function mapCitationMarksToTags(
+  content: string,
+  citationMap: Map<number, Citation>,
+  citationIdMap: Map<string, Citation> = new Map()
+): string {
+  // 统一替换所有 [cite:N] / [cite:stable-id] 标记
+  return content.replace(/\[cite:([A-Za-z0-9_-]+)\]/g, (match, id) => {
+    const citationNum = /^\d+$/.test(id) ? parseInt(id, 10) : undefined
+    const citation = citationNum !== undefined ? citationMap.get(citationNum) : citationIdMap.get(id)
 
     if (citation) {
       return generateCitationTag(citation)
@@ -217,7 +227,7 @@ export function mapCitationMarksToTags(content: string, citationMap: Map<number,
  */
 export function generateCitationTag(citation: Citation): string {
   const supData = {
-    id: citation.number,
+    id: citation.citationId || citation.number,
     url: citation.url,
     title: citation.title || citation.hostname || '',
     content: citation.content?.substring(0, 200)

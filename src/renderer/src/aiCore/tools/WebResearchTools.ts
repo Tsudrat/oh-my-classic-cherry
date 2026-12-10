@@ -1,0 +1,335 @@
+import WebSearchService from '@renderer/services/WebSearchService'
+import type { WebArtifact } from '@renderer/types/webArtifact'
+import { type InferToolInput, type InferToolOutput, tool } from 'ai'
+import * as z from 'zod'
+
+export const WEB_SEARCH_TOOL_NAME = 'web_search'
+export const WEB_OPEN_TOOL_NAME = 'web_open'
+export const WEB_READ_MORE_TOOL_NAME = 'web_read_more'
+export const WEB_FIND_IN_PAGE_TOOL_NAME = 'web_find_in_page'
+
+export const WEB_RESEARCH_TOOL_NAMES = new Set([
+  WEB_SEARCH_TOOL_NAME,
+  WEB_OPEN_TOOL_NAME,
+  WEB_READ_MORE_TOOL_NAME,
+  WEB_FIND_IN_PAGE_TOOL_NAME
+])
+
+const SEARCH_RESULT_EVIDENCE_MAX_CHARS = 800
+const SEARCH_TOTAL_EVIDENCE_MAX_CHARS = 3600
+const SEARCH_DISPLAY_SNIPPET_MAX_CHARS = 220
+const SEARCH_MAX_RETURNED_RESULTS = 10
+
+function clip(text: string | undefined, maxChars: number): string {
+  if (!text) return ''
+  return text.length <= maxChars ? text : `${text.slice(0, maxChars).trimEnd()}…`
+}
+
+function hostname(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return url
+  }
+}
+
+function artifactSource(artifact: WebArtifact, citationId: string, evidenceText = '') {
+  return {
+    citationId,
+    artifactId: artifact.id,
+    title: artifact.title,
+    url: artifact.finalUrl,
+    hostname: hostname(artifact.finalUrl),
+    displaySnippet: clip(evidenceText, SEARCH_DISPLAY_SNIPPET_MAX_CHARS),
+    evidence: clip(evidenceText, SEARCH_RESULT_EVIDENCE_MAX_CHARS)
+  }
+}
+
+function asModelText(text: string) {
+  return {
+    type: 'content' as const,
+    value: [{ type: 'text' as const, text }]
+  }
+}
+
+function formatEvidence(evidence: Array<{ text: string; start: number; end: number }>): string {
+  return evidence
+    .map((item) => `<evidence start="${item.start}" end="${item.end}">\n${item.text}\n</evidence>`)
+    .join('\n\n')
+}
+
+function citationInstruction(citationId: string): string {
+  return `When using information from this source, cite it exactly as [cite:${citationId}]. Do not convert this id to a number.`
+}
+
+type WebResearchSearchResult = {
+  citationId: string
+  title: string
+  url: string
+  hostname: string
+  displaySnippet: string
+  evidence: string
+  score?: number | string
+  publishedAt?: string
+}
+
+async function buildSearchResults(
+  topicId: string,
+  results: Array<{
+    title: string
+    url: string
+    content: string
+    displaySnippet?: string
+    evidence?: string
+    score?: number | string
+    publishedAt?: string
+  }>
+): Promise<WebResearchSearchResult[]> {
+  const { createWebArtifactId } = await import('@renderer/services/WebArtifactService')
+  const output: WebResearchSearchResult[] = []
+  let evidenceChars = 0
+
+  for (const result of results.filter((result) => result.url).slice(0, SEARCH_MAX_RETURNED_RESULTS)) {
+    const rawEvidence = result.evidence || result.content || ''
+    const remainingEvidenceChars = Math.max(0, SEARCH_TOTAL_EVIDENCE_MAX_CHARS - evidenceChars)
+    const evidence = clip(rawEvidence, Math.min(SEARCH_RESULT_EVIDENCE_MAX_CHARS, remainingEvidenceChars))
+    evidenceChars += evidence.length
+
+    output.push({
+      citationId: await createWebArtifactId(topicId, result.url),
+      title: result.title || hostname(result.url),
+      url: result.url,
+      hostname: hostname(result.url),
+      displaySnippet: clip(result.displaySnippet || rawEvidence, SEARCH_DISPLAY_SNIPPET_MAX_CHARS),
+      evidence,
+      score: result.score,
+      publishedAt: result.publishedAt
+    })
+  }
+
+  return output
+}
+
+export const webSearchTool = (webSearchProviderId: string, topicId: string) =>
+  tool({
+    description: `Search the web for current or external information. You may call this multiple times with refined or complementary queries. Results are compact candidates with query-relevant evidence, not full pages. Use web_open for pages that need deeper reading. Cite sources using the exact [cite:id] markers returned by the tool.`,
+
+    inputSchema: z.object({
+      query: z.string().min(1).describe('A complete, self-contained web search query')
+    }),
+
+    execute: async ({ query }) => {
+      const provider = WebSearchService.getWebSearchProvider(webSearchProviderId)
+      if (!provider) {
+        throw new Error(`Web search provider not found: ${webSearchProviderId}`)
+      }
+      if (!WebSearchService.isWebSearchEnabled(provider.id)) {
+        throw new Error(`Web search provider is not configured: ${provider.name}`)
+      }
+
+      const response = await WebSearchService.search(provider, query)
+      const results = await buildSearchResults(topicId, response.results)
+
+      return {
+        query,
+        providerId: provider.id,
+        results,
+        omittedResultCount: Math.max(0, response.results.length - results.length)
+      }
+    },
+
+    toModelOutput: ({ output }) => {
+      if (output.results.length === 0) {
+        return asModelText(`No web results found for "${output.query}".`)
+      }
+
+      const sources = output.results
+        .map((result, index) => {
+          const evidence = result.evidence ? `\nEvidence: ${result.evidence}` : ''
+          return `${index + 1}. [cite:${result.citationId}] ${result.title}\nURL: ${result.url}${evidence}`
+        })
+        .join('\n\n')
+
+      return asModelText(
+        `Web search results for "${output.query}". These are compact search evidence snippets, not full pages. Use web_open when a source needs deeper verification or more detail. Cite sources using their exact [cite:id] markers; never invent or renumber ids.\n\n${sources}`
+      )
+    }
+  })
+
+export const webOpenTool = (topicId: string) =>
+  tool({
+    description: `Open a web page safely, extract its readable content into a local artifact, and return evidence relevant to the given question. Use this after web_search when snippets are insufficient, when exact details need verification, or when the user provides a URL.`,
+
+    inputSchema: z.object({
+      url: z.url().describe('The http(s) URL to open'),
+      question: z.string().min(1).describe('What you want to verify or learn from this page')
+    }),
+
+    execute: async ({ url, question }) => {
+      const { createWebArtifactId, fetchAndSaveWebArtifact, selectArtifactEvidence } =
+        await import('@renderer/services/WebArtifactService')
+      const artifact = await fetchAndSaveWebArtifact(topicId, url)
+      const citationId = await createWebArtifactId(topicId, url)
+      const evidence = selectArtifactEvidence(artifact, question)
+      const firstEvidence = evidence[0]?.text || artifact.content.slice(0, SEARCH_RESULT_EVIDENCE_MAX_CHARS)
+
+      return {
+        citationId,
+        artifactId: artifact.id,
+        question,
+        source: artifactSource(artifact, citationId, firstEvidence),
+        evidence,
+        contentLength: artifact.content.length,
+        discovery: artifact.discovery
+      }
+    },
+
+    toModelOutput: ({ output }) => {
+      return asModelText(
+        `Opened "${output.source.title}".\nURL: ${output.source.url}\nArtifact: ${output.artifactId}\n${citationInstruction(output.citationId)}\nUse web_read_more with the artifact id and start offset for adjacent content, or web_find_in_page to locate exact terms.\n\n${formatEvidence(output.evidence)}`
+      )
+    }
+  })
+
+export const webReadMoreTool = () =>
+  tool({
+    description: `Read another bounded range from a previously opened web artifact. Use the start/end offsets returned by web_open or web_find_in_page.`,
+
+    inputSchema: z.object({
+      artifactId: z.string().min(1),
+      start: z.number().int().min(0).describe('Character offset in the artifact content'),
+      length: z.number().int().min(200).max(6000).optional().describe('How many characters to read, up to 6000')
+    }),
+
+    execute: async ({ artifactId, start, length }) => {
+      const { getWebArtifact, readArtifactRange } = await import('@renderer/services/WebArtifactService')
+      const artifact = await getWebArtifact(artifactId)
+      if (!artifact) {
+        throw new Error('Artifact not found. Open the URL again with web_open.')
+      }
+
+      return {
+        artifactId,
+        citationId: artifact.id,
+        title: artifact.title,
+        url: artifact.finalUrl,
+        evidence: [readArtifactRange(artifact, start, length)],
+        contentLength: artifact.content.length
+      }
+    },
+
+    toModelOutput: ({ output }) => {
+      return asModelText(
+        `Artifact excerpt from "${output.title}". ${citationInstruction(output.citationId)}\n\n${formatEvidence(output.evidence)}`
+      )
+    }
+  })
+
+export const webFindInPageTool = () =>
+  tool({
+    description: `Find exact terms or relevant passages inside a previously opened web artifact without rereading the whole page.`,
+
+    inputSchema: z.object({
+      artifactId: z.string().min(1),
+      query: z.string().min(1).describe('Exact term or short phrase to find')
+    }),
+
+    execute: async ({ artifactId, query }) => {
+      const { findInArtifact, getWebArtifact } = await import('@renderer/services/WebArtifactService')
+      const artifact = await getWebArtifact(artifactId)
+      if (!artifact) {
+        throw new Error('Artifact not found. Open the URL again with web_open.')
+      }
+
+      return {
+        artifactId,
+        citationId: artifact.id,
+        title: artifact.title,
+        url: artifact.finalUrl,
+        query,
+        evidence: findInArtifact(artifact, query),
+        contentLength: artifact.content.length
+      }
+    },
+
+    toModelOutput: ({ output }) => {
+      if (output.evidence.length === 0) {
+        return asModelText(`No matches for "${output.query}" in "${output.title}".`)
+      }
+
+      return asModelText(
+        `Matches for "${output.query}" in "${output.title}". ${citationInstruction(output.citationId)}\n\n${formatEvidence(output.evidence)}`
+      )
+    }
+  })
+
+export const createWebResearchTools = (webSearchProviderId: string, topicId: string) => ({
+  [WEB_SEARCH_TOOL_NAME]: webSearchTool(webSearchProviderId, topicId),
+  [WEB_OPEN_TOOL_NAME]: webOpenTool(topicId),
+  [WEB_READ_MORE_TOOL_NAME]: webReadMoreTool(),
+  [WEB_FIND_IN_PAGE_TOOL_NAME]: webFindInPageTool()
+})
+
+export type WebResearchCitationSource = {
+  citationId: string
+  citationIds?: string[]
+  artifactId?: string
+  title: string
+  url: string
+  hostname?: string
+  displaySnippet?: string
+  evidence?: string
+}
+
+function isRecord(value: unknown): value is Record<string, any> {
+  return typeof value === 'object' && value !== null
+}
+
+function toCitationSource(value: unknown): WebResearchCitationSource | undefined {
+  if (!isRecord(value) || typeof value.citationId !== 'string' || typeof value.url !== 'string') {
+    return undefined
+  }
+
+  return {
+    citationId: value.citationId,
+    artifactId: typeof value.artifactId === 'string' ? value.artifactId : undefined,
+    title: typeof value.title === 'string' ? value.title : value.url,
+    url: value.url,
+    hostname: typeof value.hostname === 'string' ? value.hostname : undefined,
+    displaySnippet: typeof value.displaySnippet === 'string' ? value.displaySnippet : undefined,
+    evidence: typeof value.evidence === 'string' ? value.evidence : undefined
+  }
+}
+
+/** Extract citation-bearing sources from any web research tool output. */
+export function extractWebResearchCitationSources(response: unknown): WebResearchCitationSource[] {
+  if (!isRecord(response)) return []
+
+  if (Array.isArray(response.results)) {
+    return response.results.map(toCitationSource).filter((source) => source !== undefined)
+  }
+
+  const directSource = toCitationSource(response.source) ?? toCitationSource(response)
+  if (!directSource) return []
+
+  const evidenceText = Array.isArray(response.evidence)
+    ? response.evidence
+        .map((item) => (isRecord(item) && typeof item.text === 'string' ? item.text : ''))
+        .filter(Boolean)
+        .join('\n')
+    : undefined
+
+  return [
+    {
+      ...directSource,
+      artifactId:
+        directSource.artifactId ?? (typeof response.artifactId === 'string' ? response.artifactId : undefined),
+      evidence: directSource.evidence || evidenceText,
+      displaySnippet: directSource.displaySnippet || evidenceText?.slice(0, SEARCH_DISPLAY_SNIPPET_MAX_CHARS)
+    }
+  ]
+}
+
+export type WebSearchToolOutput = InferToolOutput<ReturnType<typeof webSearchTool>>
+export type WebSearchToolInput = InferToolInput<ReturnType<typeof webSearchTool>>
+export type WebOpenToolOutput = InferToolOutput<ReturnType<typeof webOpenTool>>

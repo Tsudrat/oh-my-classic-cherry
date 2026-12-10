@@ -30,16 +30,25 @@ export default class ExaProvider extends BaseWebSearchProvider {
         query,
         numResults: Math.max(1, websearch.maxResults),
         contents: {
-          text: true
+          highlights: {
+            query,
+            numSentences: 2,
+            highlightsPerUrl: 2
+          }
         }
       })
 
       return {
         query: response.autopromptString,
         results: response.results.slice(0, websearch.maxResults).map((result) => {
+          const evidence = result.highlights?.filter(Boolean).join('\n') || ''
           return {
             title: result.title || 'No title',
-            content: result.text || '',
+            content: evidence,
+            displaySnippet: result.highlights?.[0]?.slice(0, 240) || '',
+            evidence,
+            score: result.score,
+            publishedAt: result.publishedDate,
             url: result.url || ''
           }
         })
