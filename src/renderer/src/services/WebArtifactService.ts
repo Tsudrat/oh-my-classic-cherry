@@ -8,6 +8,8 @@ import {
 } from '@renderer/utils/webEvidence'
 import type { FetchedWebContent } from '@shared/webContent'
 
+import { fetchJinaReaderWebContent } from './JinaReaderService'
+
 async function sha256Hex(input: string): Promise<string> {
   const subtle = globalThis.crypto?.subtle
   if (subtle) {
@@ -54,8 +56,47 @@ export async function saveFetchedWebArtifact(topicId: string, fetched: FetchedWe
   return artifact
 }
 
+function canFallbackToJina(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return !/unsafe|invalid url|private|local/i.test(message)
+}
+
+async function getConfiguredJinaApiKey(): Promise<string | undefined> {
+  const { default: store } = await import('@renderer/store')
+  const provider = store.getState().websearch.providers.find((provider) => provider.id === 'jina')
+  return provider?.apiKey?.trim() || undefined
+}
+
+async function fetchWithJinaFallback(url: string): Promise<FetchedWebContent | undefined> {
+  const apiKey = await getConfiguredJinaApiKey()
+  if (!apiKey) return undefined
+  return fetchJinaReaderWebContent(url, apiKey)
+}
+
 export async function fetchAndSaveWebArtifact(topicId: string, url: string): Promise<WebArtifact> {
-  const fetched = await window.api.webContent.fetch(url)
+  let fetched: FetchedWebContent
+
+  try {
+    fetched = await window.api.webContent.fetch(url)
+  } catch (error) {
+    if (!canFallbackToJina(error)) throw error
+    try {
+      const fallback = await fetchWithJinaFallback(url)
+      if (!fallback) throw error
+      fetched = fallback
+    } catch {
+      throw error
+    }
+  }
+
+  if (fetched.content.length < 120) {
+    try {
+      fetched = (await fetchWithJinaFallback(url)) ?? fetched
+    } catch {
+      // Keep the direct extraction when the fallback is unavailable.
+    }
+  }
+
   return saveFetchedWebArtifact(topicId, fetched)
 }
 
