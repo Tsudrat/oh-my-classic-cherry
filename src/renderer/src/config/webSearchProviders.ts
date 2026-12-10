@@ -1,5 +1,13 @@
 import type { WebSearchProvider, WebSearchProviderId } from '@renderer/types'
 
+export const SUPPORTED_WEB_SEARCH_PROVIDER_IDS = new Set<WebSearchProviderId>([
+  'zhipu',
+  'tavily',
+  'exa',
+  'deepseek',
+  'jina'
+])
+
 type WebSearchProviderConfig = {
   websites: {
     official: string

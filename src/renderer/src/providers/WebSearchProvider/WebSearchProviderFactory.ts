@@ -1,3 +1,4 @@
+import { SUPPORTED_WEB_SEARCH_PROVIDER_IDS } from '@renderer/config/webSearchProviders'
 import type { WebSearchProvider } from '@renderer/types'
 
 import type BaseWebSearchProvider from './BaseWebSearchProvider'
@@ -7,11 +8,9 @@ import JinaProvider from './JinaProvider'
 import TavilyProvider from './TavilyProvider'
 import ZhipuProvider from './ZhipuProvider'
 
-const SUPPORTED_PROVIDER_IDS = new Set(['zhipu', 'tavily', 'exa', 'deepseek', 'jina'])
-
 export default class WebSearchProviderFactory {
   static create(provider: WebSearchProvider): BaseWebSearchProvider {
-    if (!SUPPORTED_PROVIDER_IDS.has(provider.id)) {
+    if (!SUPPORTED_WEB_SEARCH_PROVIDER_IDS.has(provider.id)) {
       throw new Error(
         `Web search provider "${provider.id}" is no longer supported. Choose Tavily, Exa, DeepSeek, Jina, or Zhipu instead.`
       )

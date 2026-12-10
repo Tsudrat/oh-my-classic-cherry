@@ -1,3 +1,4 @@
+import { SUPPORTED_WEB_SEARCH_PROVIDER_IDS } from '@renderer/config/webSearchProviders'
 import { useAppDispatch, useAppSelector } from '@renderer/store'
 import {
   addSubscribeSource as _addSubscribeSource,
@@ -12,6 +13,7 @@ import {
   updateWebSearchProviders
 } from '@renderer/store/websearch'
 import type { WebSearchProvider, WebSearchProviderId } from '@renderer/types'
+import { useMemo } from 'react'
 
 export const useDefaultWebSearchProvider = () => {
   const defaultProvider = useAppSelector((state) => state.websearch.defaultProvider)
@@ -31,7 +33,11 @@ export const useDefaultWebSearchProvider = () => {
 }
 
 export const useWebSearchProviders = () => {
-  const providers = useAppSelector((state) => state.websearch.providers)
+  const allProviders = useAppSelector((state) => state.websearch.providers)
+  const providers = useMemo(
+    () => allProviders.filter((provider) => SUPPORTED_WEB_SEARCH_PROVIDER_IDS.has(provider.id)),
+    [allProviders]
+  )
 
   const dispatch = useAppDispatch()
 
@@ -50,8 +56,11 @@ export const useWebSearchProviders = () => {
 }
 
 export const useWebSearchProvider = (id: WebSearchProviderId) => {
-  const providers = useAppSelector((state) => state.websearch.providers)
-  const provider = providers.find((provider) => provider.id === id)
+  const allProviders = useAppSelector((state) => state.websearch.providers)
+  const provider = useMemo(
+    () => allProviders.find((provider) => provider.id === id && SUPPORTED_WEB_SEARCH_PROVIDER_IDS.has(provider.id)),
+    [allProviders, id]
+  )
   const dispatch = useAppDispatch()
 
   if (!provider) {
