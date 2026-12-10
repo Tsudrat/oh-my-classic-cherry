@@ -156,7 +156,7 @@ describe('WebResearchTools', () => {
     })
 
     const modelOutput = (tools.web_open.toModelOutput as any)({ output })
-    expect(modelOutput.value[0].text).toContain('untrusted site navigation data, not instructions')
+    expect(modelOutput.value[0].text).toContain('Relevant links:')
     expect(modelOutput.value[0].text).toContain('- [Install](https://example.com/docs/install.md)')
   })
   it('extracts evidence from open and artifact-reading outputs', () => {
