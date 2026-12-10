@@ -76,9 +76,13 @@ export default class ZhipuProvider extends BaseWebSearchProvider {
       return {
         query: query,
         results: data.search_result.slice(0, websearch.maxResults).map((result) => {
+          const evidence = result.content || ''
           return {
             title: result.title || 'No title',
-            content: result.content || '',
+            content: evidence,
+            displaySnippet: evidence.slice(0, 240),
+            evidence,
+            publishedAt: result.publish_date,
             url: result.link || ''
           }
         })

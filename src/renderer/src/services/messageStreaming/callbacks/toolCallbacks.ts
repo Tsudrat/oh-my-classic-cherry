@@ -1,4 +1,9 @@
 import { loggerService } from '@logger'
+import {
+  extractWebResearchCitationSources,
+  WEB_RESEARCH_TOOL_NAMES,
+  type WebResearchCitationSource
+} from '@renderer/aiCore/tools/WebResearchTools'
 import { BUILTIN_WEB_SEARCH_TOOL_NAME } from '@renderer/aiCore/tools/WebSearchTool'
 import type { AppDispatch } from '@renderer/store'
 import store from '@renderer/store'
@@ -28,6 +33,7 @@ export const createToolCallbacks = (deps: ToolCallbacksDependencies) => {
   const toolCallIdToBlockIdMap = new Map<string, string>()
   let toolBlockId: string | null = null
   let citationBlockId: string | null = null
+  const webResearchCitations = new Map<string, WebResearchCitationSource>()
 
   return {
     onToolCallPending: (toolResponse: ToolResponse) => {
@@ -148,7 +154,66 @@ export const createToolCallbacks = (deps: ToolCallbacksDependencies) => {
           }
         }
         blockManager.smartBlockUpdate(existingBlockId, changes, MessageBlockType.TOOL, true)
-        // Handle citation block creation for web search results
+
+        if (WEB_RESEARCH_TOOL_NAMES.has(toolResponse.tool.name) && toolResponse.response) {
+          const newSources = extractWebResearchCitationSources(toolResponse.response)
+
+          for (const source of newSources) {
+            const key = source.url || source.citationId
+            const existing = webResearchCitations.get(key)
+            webResearchCitations.set(key, {
+              ...existing,
+              ...source,
+              citationId: existing?.citationId || source.citationId,
+              citationIds: Array.from(
+                new Set(
+                  [
+                    existing?.citationId,
+                    source.citationId,
+                    ...(existing?.citationIds ?? []),
+                    ...(source.citationIds ?? [])
+                  ].filter(Boolean)
+                )
+              ) as string[],
+              artifactId: source.artifactId || existing?.artifactId,
+              evidence:
+                source.evidence && source.evidence.length >= (existing?.evidence?.length ?? 0)
+                  ? source.evidence
+                  : existing?.evidence || source.evidence,
+              displaySnippet: source.displaySnippet || existing?.displaySnippet
+            })
+          }
+
+          if (webResearchCitations.size > 0) {
+            const results = Array.from(webResearchCitations.values()).map((source) => ({
+              title: source.title,
+              content: source.evidence || source.displaySnippet || '',
+              url: source.url,
+              displaySnippet: source.displaySnippet,
+              evidence: source.evidence,
+              citationId: source.citationId,
+              citationIds: source.citationIds,
+              artifactId: source.artifactId
+            }))
+            const citationPayload = {
+              response: {
+                results: { query: 'web-research', results },
+                source: WEB_SEARCH_SOURCE.WEBSEARCH
+              },
+              status: MessageBlockStatus.SUCCESS
+            }
+
+            if (!citationBlockId) {
+              const citationBlock = createCitationBlock(assistantMsgId, citationPayload)
+              citationBlockId = citationBlock.id
+              void blockManager.handleBlockTransition(citationBlock, MessageBlockType.CITATION)
+            } else {
+              blockManager.smartBlockUpdate(citationBlockId, citationPayload, MessageBlockType.CITATION, true)
+            }
+          }
+        }
+
+        // Handle citation block creation for legacy web search results
         if (toolResponse.tool.name === BUILTIN_WEB_SEARCH_TOOL_NAME && toolResponse.response) {
           const citationBlock = createCitationBlock(
             assistantMsgId,

@@ -28,14 +28,22 @@ export default class TavilyProvider extends BaseWebSearchProvider {
 
       const result = await this.tvly.search({
         query,
-        max_results: Math.max(1, websearch.maxResults)
-      })
+        max_results: Math.min(Math.max(1, websearch.maxResults), 20),
+        search_depth: 'basic',
+        include_answer: false,
+        include_raw_content: false,
+        chunks_per_source: 1
+      } as any)
       return {
         query: result.query,
         results: result.results.slice(0, websearch.maxResults).map((result) => {
+          const evidence = result.content || ''
           return {
             title: result.title || 'No title',
-            content: result.content || '',
+            content: evidence,
+            displaySnippet: evidence.slice(0, 240),
+            evidence,
+            score: result.score,
             url: result.url || ''
           }
         })

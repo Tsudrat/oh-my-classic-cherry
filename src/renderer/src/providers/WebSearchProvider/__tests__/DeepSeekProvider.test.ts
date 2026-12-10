@@ -75,22 +75,24 @@ describe('DeepSeekProvider', () => {
     const result = await provider.search('test', defaultWebsearch)
 
     expect(result.results).toHaveLength(2)
-    expect(result.results[0]).toEqual({
+    expect(result.results[0]).toMatchObject({
       title: 'First Result',
       url: 'https://example.com/first',
-      content: 'Full page content fetched server-side.'
+      content: 'A longer summary meant for model consumption.',
+      displaySnippet: 'A short snippet.',
+      evidence: 'A longer summary meant for model consumption.'
     })
     expect(result.results[1].content).toBe('Summary for second result.')
   })
 
-  it('requests server-side content and clamps count to the API maximum', async () => {
+  it('does not request full page content and clamps count to the API maximum', async () => {
     const fetchSpy = mockSearchResponse()
 
     await provider.search('test', { maxResults: 100, excludeDomains: [] } as any)
 
     const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string)
     expect(body.count).toBe(50)
-    expect(body.need_content).toBe(true)
+    expect(body.need_content).toBe(false)
   })
 
   it('maps excludeDomains to -site: operators', async () => {

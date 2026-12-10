@@ -3,10 +3,10 @@ import Favicon from '@renderer/components/Icons/FallbackFavicon'
 import Scrollbar from '@renderer/components/Scrollbar'
 import { useTemporaryValue } from '@renderer/hooks/useTemporaryValue'
 import type { Citation } from '@renderer/types'
-import { fetchWebContent, fetchXOEmbed, isXPostUrl } from '@renderer/utils/fetch'
+import { fetchXOEmbed, isXPostUrl } from '@renderer/utils/fetch'
 import { cleanMarkdownContent } from '@renderer/utils/formats'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { Button, message, Popover, Skeleton } from 'antd'
+import { Button, message, Popover } from 'antd'
 import { Check, Copy, FileSearch } from 'lucide-react'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -139,24 +139,6 @@ const CopyButton: React.FC<{ content: string }> = ({ content }) => {
 const WebSearchCitation: React.FC<{ citation: Citation }> = ({ citation }) => {
   const isXPost = Boolean(citation.url && isXPostUrl(citation.url))
 
-  const { data: fetchedContent, isLoading } = useQuery({
-    queryKey: ['webContent', citation.url],
-    queryFn: async () => {
-      if (!citation.url) return ''
-      if (isXPost) {
-        const oembed = await fetchXOEmbed(citation.url)
-        if (oembed) {
-          return `@${oembed.author}: ${oembed.text}`
-        }
-        return ''
-      }
-      const res = await fetchWebContent(citation.url, 'markdown')
-      return cleanMarkdownContent(res.content)
-    },
-    enabled: Boolean(citation.url),
-    select: (content) => truncateText(content, 100)
-  })
-
   const { data: oembedData } = useQuery({
     queryKey: ['xOembed', citation.url],
     queryFn: () => fetchXOEmbed(citation.url),
@@ -165,6 +147,11 @@ const WebSearchCitation: React.FC<{ citation: Citation }> = ({ citation }) => {
   })
 
   const displayTitle = isXPost && oembedData?.author ? `@${oembedData.author}` : citation.title
+  const xPostPreview = isXPost && oembedData ? `@${oembedData.author}: ${oembedData.text}` : ''
+  const previewContent = truncateText(
+    cleanMarkdownContent(xPostPreview || citation.evidence || citation.content || citation.displaySnippet || ''),
+    100
+  )
 
   return (
     <ContextMenu>
@@ -178,13 +165,9 @@ const WebSearchCitation: React.FC<{ citation: Citation }> = ({ citation }) => {
           </CitationLink>
 
           <CitationIndex>{citation.number}</CitationIndex>
-          {fetchedContent && <CopyButton content={fetchedContent} />}
+          {previewContent && <CopyButton content={previewContent} />}
         </WebSearchCardHeader>
-        {isLoading ? (
-          <Skeleton active paragraph={{ rows: 1 }} title={false} />
-        ) : (
-          <WebSearchCardContent className="selectable-text">{fetchedContent}</WebSearchCardContent>
-        )}
+        <WebSearchCardContent className="selectable-text">{previewContent}</WebSearchCardContent>
       </WebSearchCard>
     </ContextMenu>
   )

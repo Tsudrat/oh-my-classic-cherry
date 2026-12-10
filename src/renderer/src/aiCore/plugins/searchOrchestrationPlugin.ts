@@ -33,7 +33,7 @@ import { isEmpty } from 'lodash'
 import { MemoryProcessor } from '../../services/MemoryProcessor'
 import { knowledgeSearchTool } from '../tools/KnowledgeSearchTool'
 import { memorySearchTool } from '../tools/MemorySearchTool'
-import { BUILTIN_WEB_SEARCH_TOOL_NAME, webSearchToolWithPreExtractedKeywords } from '../tools/WebSearchTool'
+import { createWebResearchTools } from '../tools/WebResearchTools'
 
 const logger = loggerService.withContext('SearchOrchestrationPlugin')
 
@@ -286,14 +286,13 @@ export const searchOrchestrationPlugin = (
         const hasKnowledgeBase = !isEmpty(knowledgeBaseIds)
         const knowledgeRecognition = assistant.knowledgeRecognition || 'off'
         const globalMemoryEnabled = selectGlobalMemoryEnabled(store.getState())
-        const shouldWebSearch = !!assistant.webSearchProviderId
         const shouldKnowledgeSearch = hasKnowledgeBase && knowledgeRecognition === 'on'
         const shouldMemorySearch = globalMemoryEnabled && assistant.enableMemory
 
         // 执行意图分析
-        if (shouldWebSearch || shouldKnowledgeSearch) {
+        if (shouldKnowledgeSearch) {
           const analysisResult = await analyzeSearchIntent(lastUserMessage, assistant, {
-            shouldWebSearch,
+            shouldWebSearch: false,
             shouldKnowledgeSearch,
             shouldMemorySearch,
             lastAnswer: lastAssistantMessage,
@@ -331,36 +330,8 @@ export const searchOrchestrationPlugin = (
         }
 
         // 🌐 网络搜索工具配置
-        if (analysisResult?.websearch && assistant.webSearchProviderId) {
-          const needsSearch = analysisResult.websearch.question && analysisResult.websearch.question[0] !== 'not_needed'
-
-          if (needsSearch) {
-            // onChunk({ type: ChunkType.EXTERNEL_TOOL_IN_PROGRESS })
-            // logger.info('🌐 Adding web search tool with pre-extracted keywords')
-            params.tools[BUILTIN_WEB_SEARCH_TOOL_NAME] = webSearchToolWithPreExtractedKeywords(
-              assistant.webSearchProviderId,
-              analysisResult.websearch,
-              context.requestId
-            )
-
-            const prepareStep = params.prepareStep
-            params.prepareStep = async (options) => {
-              const stepConfig = await prepareStep?.(options)
-              const hasWebSearchCall = options.steps.some((step) =>
-                step.toolCalls.some((toolCall) => toolCall.toolName === BUILTIN_WEB_SEARCH_TOOL_NAME)
-              )
-
-              if (!hasWebSearchCall) return stepConfig
-              const filteredTools = (stepConfig?.activeTools ?? Object.keys(params.tools!)).filter(
-                (toolName) => toolName !== BUILTIN_WEB_SEARCH_TOOL_NAME
-              )
-              // When web search is the only tool, don't set activeTools to [] — Anthropic
-              // rejects empty tools arrays. The tool's internal cache (cachedSearchResultsPromise)
-              // already prevents actual re-searching.
-              if (filteredTools.length === 0) return stepConfig
-              return { ...stepConfig, activeTools: filteredTools }
-            }
-          }
+        if (assistant.webSearchProviderId) {
+          Object.assign(params.tools, createWebResearchTools(assistant.webSearchProviderId, topicId))
         }
 
         // 📚 知识库搜索工具配置

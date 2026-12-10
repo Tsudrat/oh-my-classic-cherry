@@ -56,9 +56,7 @@ export default class DeepSeekProvider extends BaseWebSearchProvider {
         body: JSON.stringify({
           query: formattedQuery,
           count: Math.min(Math.max(1, websearch.maxResults), DEEPSEEK_MAX_COUNT),
-          // Server-side page extraction: content carries the fetched page
-          // text, so results don't need a second crawl step downstream.
-          need_content: true
+          need_content: false
         })
       })
 
@@ -73,9 +71,13 @@ export default class DeepSeekProvider extends BaseWebSearchProvider {
       return {
         query: query,
         results: (data.results ?? []).slice(0, websearch.maxResults).map((result) => {
+          const displaySnippet = result.snippet || ''
+          const evidence = result.summary || result.snippet || ''
           return {
             title: result.title || 'No title',
-            content: result.content || result.summary || result.snippet || '',
+            content: evidence,
+            displaySnippet,
+            evidence,
             url: result.url || ''
           }
         })

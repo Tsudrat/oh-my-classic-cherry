@@ -69,16 +69,18 @@ describe('JinaProvider', () => {
     )
   })
 
-  it('maps data entries to title/content/url, falling back to description', async () => {
+  it('maps data entries to compact title/evidence/url results', async () => {
     mockSearchResponse()
 
     const result = await provider.search('test', defaultWebsearch)
 
     expect(result.results).toHaveLength(2)
-    expect(result.results[0]).toEqual({
+    expect(result.results[0]).toMatchObject({
       title: 'First Result',
       url: 'https://example.com/first',
-      content: 'Full page content fetched server-side.'
+      content: 'A short description.',
+      displaySnippet: 'A short description.',
+      evidence: 'A short description.'
     })
     expect(result.results[1].content).toBe('Description only.')
   })

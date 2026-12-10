@@ -72,9 +72,13 @@ export default class JinaProvider extends BaseWebSearchProvider {
       return {
         query: query,
         results: (data.data ?? []).slice(0, websearch.maxResults).map((result) => {
+          const displaySnippet = result.description || ''
+          const evidence = result.description || result.content?.slice(0, 1000) || ''
           return {
             title: result.title || 'No title',
-            content: result.content || result.description || '',
+            content: evidence,
+            displaySnippet,
+            evidence,
             url: result.url || ''
           }
         })

@@ -20,8 +20,7 @@ import { useAppDispatch } from '@renderer/store'
 import { setMaxResult, setSearchWithTime } from '@renderer/store/websearch'
 import type { WebSearchProvider, WebSearchProviderId } from '@renderer/types'
 import { hasObjectKey } from '@renderer/utils'
-import { Slider, Switch, Tooltip } from 'antd'
-import { Info } from 'lucide-react'
+import { Slider, Switch } from 'antd'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
@@ -64,7 +63,7 @@ const BasicSettings: FC = () => {
   const { t } = useTranslation()
   const { providers } = useWebSearchProviders()
   const { provider: defaultProvider, setDefaultProvider } = useDefaultWebSearchProvider()
-  const { searchWithTime, maxResults, compressionConfig } = useWebSearchSettings()
+  const { searchWithTime, maxResults } = useWebSearchSettings()
   const navigate = useNavigate()
 
   const dispatch = useAppDispatch()
@@ -153,19 +152,14 @@ const BasicSettings: FC = () => {
         <SettingRow style={{ height: 40 }}>
           <SettingRowTitle style={{ minWidth: 120 }}>
             {t('settings.tool.websearch.search_max_result.label')}
-            {maxResults > 20 && compressionConfig?.method === 'none' && (
-              <Tooltip title={t('settings.tool.websearch.search_max_result.tooltip')} placement="top">
-                <Info size={16} color="var(--color-icon)" style={{ marginLeft: 5, cursor: 'pointer' }} />
-              </Tooltip>
-            )}
           </SettingRowTitle>
           <Slider
             defaultValue={maxResults}
             style={{ width: '100%' }}
             min={1}
-            max={100}
+            max={20}
             step={1}
-            marks={{ 1: '1', 5: '5', 20: '20', 50: '50', 100: '100' }}
+            marks={{ 1: '1', 5: '5', 10: '10', 20: '20' }}
             onChangeComplete={(value) => dispatch(setMaxResult(value))}
           />
         </SettingRow>

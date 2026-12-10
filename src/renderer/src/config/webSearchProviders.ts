@@ -91,48 +91,9 @@ export const WEB_SEARCH_PROVIDERS: WebSearchProvider[] = [
     apiKey: ''
   },
   {
-    id: 'searxng',
-    name: 'Searxng',
-    apiHost: '',
-    basicAuthUsername: '',
-    basicAuthPassword: ''
-  },
-  {
     id: 'exa',
     name: 'Exa',
     apiHost: 'https://api.exa.ai',
-    apiKey: ''
-  },
-  {
-    id: 'exa-mcp',
-    name: 'ExaMCP',
-    apiHost: 'https://mcp.exa.ai/mcp'
-  },
-  {
-    id: 'bocha',
-    name: 'Bocha',
-    apiHost: 'https://api.bochaai.com',
-    apiKey: ''
-  },
-  {
-    id: 'local-google',
-    name: 'Google',
-    url: 'https://www.google.com/search?q=%s'
-  },
-  {
-    id: 'local-bing',
-    name: 'Bing',
-    url: 'https://cn.bing.com/search?q=%s&ensearch=1'
-  },
-  {
-    id: 'local-baidu',
-    name: 'Baidu',
-    url: 'https://www.baidu.com/s?wd=%s'
-  },
-  {
-    id: 'querit',
-    name: 'Querit',
-    apiHost: 'https://api.querit.ai',
     apiKey: ''
   },
   {
