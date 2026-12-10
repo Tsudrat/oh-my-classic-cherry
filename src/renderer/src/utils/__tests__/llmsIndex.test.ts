@@ -60,4 +60,38 @@ describe('llmsIndex', () => {
 
     expect(entries).toHaveLength(1)
   })
+
+  it('balances rare terms, curated order, and duplicate titles', () => {
+    const workersIndex = `# Workers
+
+## Getting started
+- [Dashboard](workers/get-started/dashboard/index.md): Create and deploy a Cloudflare Worker using the dashboard
+- [CLI](workers/get-started/guide/index.md): Set up and deploy your first Cloudflare Worker using Wrangler
+
+## Static assets
+- [Worker script](workers/static-assets/routing/worker-script/index.md): How a Worker script influences asset routing
+- [Migrate from Vercel](workers/static-assets/migration-guides/vercel-to-workers/index.md): Move Vercel KV and apps to Cloudflare Workers
+
+## Deployments
+- [Deployments and version skew](workers/versions-and-deployments/version-skew/index.md): Understand asset mismatches during deployment changes
+- [Deployment management](workers/versions-and-deployments/deployment-management/index.md): Control how versions are deployed
+
+## Runtime APIs
+- [KV](kv/api/index.md): Global key-value data storage
+
+## Testing
+- [KV](workers/testing/miniflare/storage/kv/index.md)
+
+## Wrangler
+- [KV](workers/wrangler/commands/kv/index.md): Wrangler commands for managing Workers KV namespaces
+`
+
+    const entries = selectLlmsIndexEntries(workersIndex, 'https://example.com/workers/llms.txt', 'deploy worker kv')
+    const titles = entries.map((entry) => entry.title)
+
+    expect(titles).toContain('CLI')
+    expect(titles).toContain('Dashboard')
+    expect(titles).toContain('KV')
+    expect(titles.filter((title) => title === 'KV').length).toBeLessThanOrEqual(2)
+  })
 })
