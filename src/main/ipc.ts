@@ -846,11 +846,14 @@ export async function registerIpc(mainWindow: BrowserWindow, app: Electron.App) 
     NutstoreService.getDirectoryContents(token, path)
   )
 
-  ipcMain.handle(IpcChannel.WebContent_Fetch, async (_, url: string) => {
+  ipcMain.handle(IpcChannel.WebContent_Fetch, async (_, url: string, representation?: unknown) => {
     if (typeof url !== 'string' || url.length > 2048) {
       throw new Error('Invalid web content url')
     }
-    return fetchWebPageContent(url)
+    if (representation !== undefined && representation !== 'auto' && representation !== 'original') {
+      throw new Error('Invalid web content representation')
+    }
+    return fetchWebPageContent(url, { representation })
   })
 
   // webview
