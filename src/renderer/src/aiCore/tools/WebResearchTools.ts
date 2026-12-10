@@ -64,21 +64,41 @@ function citationInstruction(citationId: string): string {
   return `Cite this source as [cite:${citationId}].`
 }
 
-function representationNote(output: { discovery: string; source: { url: string; contentUrl?: string } }): string {
+function representationNote(output: {
+  discovery: string
+  representationMode?: string
+  source: { url: string; contentUrl?: string }
+}): string {
   const contentUrl = output.source.contentUrl
-  if (!contentUrl || contentUrl === output.source.url) {
-    return output.discovery === 'content-negotiation'
-      ? '\nRepresentation: official Markdown served at the original URL.'
-      : ''
+  if (contentUrl && contentUrl !== output.source.url) {
+    const label =
+      output.discovery === 'md-variant'
+        ? 'official Markdown variant'
+        : output.discovery === 'alternate-markdown'
+          ? 'official Markdown alternate'
+          : 'agent-friendly Markdown representation'
+    return `\nRepresentation: ${label} at ${contentUrl}. Citations still point to the original page.`
   }
 
-  const label =
-    output.discovery === 'md-variant'
-      ? 'official Markdown variant'
-      : output.discovery === 'alternate-markdown'
-        ? 'official Markdown alternate'
-        : 'agent-friendly Markdown representation'
-  return `\nRepresentation: ${label} at ${contentUrl}. Citations still point to the original page.`
+  if (output.representationMode === 'original') {
+    return '\nRepresentation: original HTML extraction.'
+  }
+  if (output.discovery === 'content-negotiation') {
+    return '\nRepresentation: official Markdown served at the original URL.'
+  }
+  if (output.discovery === 'direct-markdown') {
+    return '\nRepresentation: Markdown.'
+  }
+  if (output.discovery === 'html-readability') {
+    return '\nRepresentation: HTML extraction.'
+  }
+  if (output.discovery === 'plain-text') {
+    return '\nRepresentation: plain text.'
+  }
+  if (output.discovery === 'jina-reader') {
+    return '\nRepresentation: Jina Reader extraction.'
+  }
+  return ''
 }
 
 function agentResourcesNote(resources: Array<{ type: string; url: string }> | undefined): string {
@@ -197,7 +217,10 @@ export const webOpenTool = (topicId: string) =>
 
     inputSchema: z.object({
       url: z.url().describe('The http(s) URL to open'),
-      question: z.string().min(1).describe('What you want to verify or learn from this page'),
+      question: z
+        .string()
+        .min(1)
+        .describe("What you want to verify or learn from this page; use key terms in the page's language when known"),
       representation: z
         .enum(['auto', 'original'])
         .optional()
