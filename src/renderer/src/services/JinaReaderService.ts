@@ -1,5 +1,5 @@
 import { loggerService } from '@logger'
-import type { FetchedWebContent } from '@shared/webContent'
+import type { FetchedWebContent, WebRepresentationMode } from '@shared/webContent'
 
 const logger = loggerService.withContext('JinaReaderService')
 
@@ -16,7 +16,11 @@ function extractTitle(markdown: string, fallback: string): string {
 }
 
 /** Fetch a page through Jina Reader. This is only used as an explicit provider-configured fallback. */
-export async function fetchJinaReaderWebContent(url: string, apiKey: string): Promise<FetchedWebContent> {
+export async function fetchJinaReaderWebContent(
+  url: string,
+  apiKey: string,
+  representationMode: WebRepresentationMode = 'auto'
+): Promise<FetchedWebContent> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), JINA_READER_TIMEOUT_MS)
 
@@ -40,12 +44,14 @@ export async function fetchJinaReaderWebContent(url: string, apiKey: string): Pr
 
     return {
       requestedUrl: url,
-      finalUrl: url,
+      pageUrl: url,
+      contentUrl: url,
       title: extractTitle(content, url),
       content,
       contentFormat: 'markdown',
       fetchedAt: Date.now(),
-      discovery: 'jina-reader'
+      discovery: 'jina-reader',
+      representationMode
     }
   } catch (error) {
     logger.warn('Jina Reader fallback failed', { url, error: error instanceof Error ? error.message : String(error) })

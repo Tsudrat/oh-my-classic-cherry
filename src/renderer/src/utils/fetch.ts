@@ -63,7 +63,7 @@ export async function fetchWebContent(
 
     return {
       title: result.title || url,
-      url: result.finalUrl || url,
+      url: result.pageUrl || url,
       content: result.content || noContent,
       displaySnippet: result.content?.slice(0, 240),
       evidence: result.content
