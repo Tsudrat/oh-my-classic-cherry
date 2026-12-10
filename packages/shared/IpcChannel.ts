@@ -282,6 +282,9 @@ export enum IpcChannel {
   SearchWindow_Close = 'search-window:close',
   SearchWindow_OpenUrl = 'search-window:open-url',
 
+  // Web Content
+  WebContent_Fetch = 'web-content:fetch',
+
   //Store Sync
   StoreSync_Subscribe = 'store-sync:subscribe',
   StoreSync_Unsubscribe = 'store-sync:unsubscribe',
