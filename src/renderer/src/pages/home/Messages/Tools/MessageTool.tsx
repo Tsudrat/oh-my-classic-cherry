@@ -1,3 +1,4 @@
+import { WEB_RESEARCH_TOOL_NAMES } from '@renderer/aiCore/tools/webResearchToolNames'
 import type { NormalToolResponse } from '@renderer/types'
 import type { ToolMessageBlock } from '@renderer/types/newMessage'
 
@@ -5,7 +6,7 @@ import { MessageAgentTools } from './MessageAgentTools'
 import { AgentToolsType } from './MessageAgentTools/types'
 import { MessageKnowledgeSearchToolTitle } from './MessageKnowledgeSearch'
 import { MessageMemorySearchToolTitle } from './MessageMemorySearch'
-import { MessageWebSearchToolTitle } from './MessageWebSearch'
+import { MessageWebResearchToolTitle, MessageWebSearchToolTitle } from './MessageWebSearch'
 
 interface Props {
   block: ToolMessageBlock
@@ -24,6 +25,9 @@ const isAgentTool = (toolName: AgentToolsType) => {
 const ChooseTool = (toolResponse: NormalToolResponse): React.ReactNode | null => {
   let toolName = toolResponse.tool.name
   const toolType = toolResponse.tool.type
+  if (WEB_RESEARCH_TOOL_NAMES.has(toolName) && toolType !== 'provider') {
+    return <MessageWebResearchToolTitle toolResponse={toolResponse} />
+  }
   if (toolName.startsWith(builtinToolsPrefix)) {
     toolName = toolName.slice(builtinToolsPrefix.length)
     switch (toolName) {
