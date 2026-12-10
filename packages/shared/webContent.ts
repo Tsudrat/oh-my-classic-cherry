@@ -7,5 +7,5 @@ export type FetchedWebContent = {
   content: string
   contentFormat: WebContentFormat
   fetchedAt: number
-  discovery: 'direct-markdown' | 'alternate-markdown' | 'html-readability' | 'plain-text'
+  discovery: 'direct-markdown' | 'alternate-markdown' | 'html-readability' | 'plain-text' | 'jina-reader'
 }
