@@ -1,10 +1,11 @@
+import { WEB_RESEARCH_TOOL_NAMES } from '@renderer/aiCore/tools/webResearchToolNames'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import type { MCPToolResponseStatus } from '@renderer/types'
 import type { Message, MessageBlock, ToolMessageBlock } from '@renderer/types/newMessage'
 import { MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage'
 import { isToolPending } from '@renderer/utils/userConfirmation'
 import { Collapse, type CollapseProps } from 'antd'
-import { ChevronRight, Wrench } from 'lucide-react'
+import { ChevronRight, Search, Wrench } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -225,6 +226,29 @@ const WaitingToolHeader = React.memo(({ block }: WaitingToolHeaderProps) => {
 })
 WaitingToolHeader.displayName = 'WaitingToolHeader'
 
+function countWebResearchSources(toolBlocks: ToolMessageBlock[]): number {
+  const urls = new Set<string>()
+
+  for (const block of toolBlocks) {
+    const response = block.metadata?.rawMcpToolResponse?.response
+    if (!response || typeof response !== 'object') continue
+
+    const output = response as {
+      results?: Array<{ url?: unknown }>
+      source?: { url?: unknown }
+      url?: unknown
+    }
+
+    for (const result of Array.isArray(output.results) ? output.results : []) {
+      if (typeof result.url === 'string' && result.url) urls.add(result.url)
+    }
+    if (typeof output.source?.url === 'string' && output.source.url) urls.add(output.source.url)
+    if (typeof output.url === 'string' && output.url) urls.add(output.url)
+  }
+
+  return urls.size
+}
+
 interface GroupHeaderContentProps {
   blocks: MessageBlock[]
   allCompleted: boolean
@@ -235,8 +259,19 @@ const GroupHeaderContent = React.memo(({ blocks, allCompleted }: GroupHeaderCont
   const toolBlocks = blocks.filter((block): block is ToolMessageBlock => block.type === MessageBlockType.TOOL)
   const thinkingBlockCount = blocks.filter((block) => block.type === MessageBlockType.THINKING).length
   const messageBlockCount = blocks.filter((block) => block.type === MessageBlockType.MAIN_TEXT).length
+  const isWebResearchGroup =
+    toolBlocks.length > 0 &&
+    toolBlocks.every((block) => {
+      const toolName = block.metadata?.rawMcpToolResponse?.tool.name
+      return !!toolName && WEB_RESEARCH_TOOL_NAMES.has(toolName)
+    })
+  const webResearchSourceCount = isWebResearchGroup ? countWebResearchSources(toolBlocks) : 0
   const groupHeaderParts = [
-    toolBlocks.length > 0 ? t('message.tools.groupHeader', { count: toolBlocks.length }) : null,
+    toolBlocks.length > 0
+      ? isWebResearchGroup && webResearchSourceCount > 0
+        ? t('message.websearch.research_complete', { count: webResearchSourceCount })
+        : t('message.tools.groupHeader', { count: toolBlocks.length })
+      : null,
     thinkingBlockCount > 0 ? t('message.tools.groupHeaderThinking', { count: thinkingBlockCount }) : null,
     messageBlockCount > 0 ? t('message.tools.groupHeaderMessages', { count: messageBlockCount }) : null
   ].filter(Boolean)
@@ -254,7 +289,7 @@ const GroupHeaderContent = React.memo(({ blocks, allCompleted }: GroupHeaderCont
   if (allCompleted) {
     return (
       <GroupHeader>
-        <Wrench size={14} className="tool-icon" />
+        {isWebResearchGroup ? <Search size={14} className="tool-icon" /> : <Wrench size={14} className="tool-icon" />}
         <span className="tool-count">{groupHeader}</span>
       </GroupHeader>
     )
@@ -306,7 +341,7 @@ const GroupHeaderContent = React.memo(({ blocks, allCompleted }: GroupHeaderCont
   // Fallback
   return (
     <GroupHeader>
-      <Wrench size={14} className="tool-icon" />
+      {isWebResearchGroup ? <Search size={14} className="tool-icon" /> : <Wrench size={14} className="tool-icon" />}
       <span className="tool-count">{groupHeader}</span>
     </GroupHeader>
   )

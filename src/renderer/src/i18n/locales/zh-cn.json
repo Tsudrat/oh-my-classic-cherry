@@ -1870,6 +1870,7 @@
       "fetch_complete": "{{count}} 个搜索结果",
       "searching_query": "正在搜索网络：{{query}}",
       "search_complete": "已搜索网络 · {{count}} 个结果",
+      "research_complete": "已搜索网络 · {{count}} 个来源",
       "opening_page": "正在阅读 {{target}}",
       "open_complete": "已阅读页面",
       "reading_more": "正在继续阅读",

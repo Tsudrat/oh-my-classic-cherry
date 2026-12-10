@@ -1,3 +1,4 @@
+import { WEB_OPEN_TOOL_NAME, WEB_SEARCH_TOOL_NAME } from '@renderer/aiCore/tools/webResearchToolNames'
 import type { MCPTool, MCPToolResponse, NormalToolResponse } from '@renderer/types'
 import type { ToolMessageBlock } from '@renderer/types/newMessage'
 import { isToolAutoApproved } from '@renderer/utils/mcp-tools'
@@ -67,6 +68,8 @@ const getAgentToolIcon = (toolName: string): ReactNode => {
       return <FileText size={14} />
     case AgentToolsType.WebSearch:
     case AgentToolsType.WebFetch:
+    case WEB_SEARCH_TOOL_NAME:
+    case WEB_OPEN_TOOL_NAME:
       return <Globe size={14} />
     case AgentToolsType.NotebookEdit:
       return <NotebookPen size={14} />
@@ -106,8 +109,10 @@ const getAgentToolLabel = (toolName: string, t: (key: string) => string): string
     case AgentToolsType.MultiEdit:
       return t('message.tools.labels.multiEdit')
     case AgentToolsType.WebSearch:
+    case WEB_SEARCH_TOOL_NAME:
       return t('message.tools.labels.webSearch')
     case AgentToolsType.WebFetch:
+    case WEB_OPEN_TOOL_NAME:
       return t('message.tools.labels.webFetch')
     case AgentToolsType.NotebookEdit:
       return t('message.tools.labels.notebookEdit')

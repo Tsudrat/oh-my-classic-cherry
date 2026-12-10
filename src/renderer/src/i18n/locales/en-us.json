@@ -1870,6 +1870,7 @@
       "fetch_complete": "{{count}} search result(s)",
       "searching_query": "Searching the web: {{query}}",
       "search_complete": "Searched the web · {{count}} results",
+      "research_complete": "Searched the web · {{count}} sources",
       "opening_page": "Reading {{target}}",
       "open_complete": "Read page",
       "reading_more": "Reading more",
