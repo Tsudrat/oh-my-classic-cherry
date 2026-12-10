@@ -1870,6 +1870,7 @@
       "fetch_complete": "{{count}} 個搜尋結果",
       "searching_query": "正在搜尋網路：{{query}}",
       "search_complete": "已搜尋網路 · {{count}} 個結果",
+      "research_complete": "已搜尋網路 · {{count}} 個來源",
       "opening_page": "正在閱讀 {{target}}",
       "open_complete": "已閱讀頁面",
       "reading_more": "正在繼續閱讀",
