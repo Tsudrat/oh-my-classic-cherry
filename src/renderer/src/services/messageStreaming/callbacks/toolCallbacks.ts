@@ -155,11 +155,15 @@ export const createToolCallbacks = (deps: ToolCallbacksDependencies) => {
         }
         blockManager.smartBlockUpdate(existingBlockId, changes, MessageBlockType.TOOL, true)
 
-        if (WEB_RESEARCH_TOOL_NAMES.has(toolResponse.tool.name) && toolResponse.response) {
+        if (
+          WEB_RESEARCH_TOOL_NAMES.has(toolResponse.tool.name) &&
+          toolResponse.tool.type !== 'provider' &&
+          toolResponse.response
+        ) {
           const newSources = extractWebResearchCitationSources(toolResponse.response)
 
           for (const source of newSources) {
-            const key = source.url || source.citationId
+            const key = source.requestedUrl || source.url || source.citationId
             const existing = webResearchCitations.get(key)
             webResearchCitations.set(key, {
               ...existing,

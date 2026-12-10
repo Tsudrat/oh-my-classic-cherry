@@ -451,6 +451,22 @@ Numbered list:
       expect(result).toContain('wa_0123456789abcdef')
     })
 
+    it('should resolve stable citation id aliases', () => {
+      const content = 'Text with [cite:wa_alias] citation'
+      const citation: Citation = {
+        number: 1,
+        citationId: 'wa_primary',
+        citationIds: ['wa_alias'],
+        url: 'https://example.com',
+        title: 'Test'
+      }
+
+      const result = withCitationTags(content, [citation])
+
+      expect(result).toContain('1</sup>](https://example.com)')
+      expect(result).not.toContain('[cite:wa_alias]')
+    })
+
     it('should preserve non-matching cite marks', () => {
       const content = 'Text with [cite:1] and [cite:3] citations'
       const citations: Citation[] = [{ number: 1, url: 'https://example1.com', title: 'Test 1' }]
