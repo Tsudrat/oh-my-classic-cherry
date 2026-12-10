@@ -16,7 +16,7 @@ import type {
 import type { MCPServerLogEntry } from '@shared/config/types'
 import type { ExternalAppInfo } from '@shared/externalApp/types'
 import { IpcChannel } from '@shared/IpcChannel'
-import type { FetchedWebContent } from '@shared/webContent'
+import type { FetchedWebContent, WebRepresentationMode } from '@shared/webContent'
 import type { Notification } from '@types'
 import type {
   AddMemoryOptions,
@@ -464,7 +464,8 @@ const api = {
       ipcRenderer.invoke(IpcChannel.Nutstore_GetDirectoryContents, token, path)
   },
   webContent: {
-    fetch: (url: string): Promise<FetchedWebContent> => ipcRenderer.invoke(IpcChannel.WebContent_Fetch, url)
+    fetch: (url: string, representation?: WebRepresentationMode): Promise<FetchedWebContent> =>
+      ipcRenderer.invoke(IpcChannel.WebContent_Fetch, url, representation)
   },
   webview: {
     setOpenLinkExternal: (webviewId: number, isExternal: boolean) =>

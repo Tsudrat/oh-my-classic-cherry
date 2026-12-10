@@ -11,6 +11,7 @@ export const DEFAULT_REMOTE_FETCH_MAX_BYTES = 1024 * 1024
 export type RemoteTextResponse = {
   readonly url: string
   readonly contentType?: string
+  readonly headers: Record<string, string>
   readonly text: string
 }
 
@@ -84,6 +85,15 @@ function getHeaderValue(headers: IncomingHttpHeaders, name: string): string | un
   }
 
   return value
+}
+
+function normalizeHeaders(headers: IncomingHttpHeaders): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).flatMap(([name, value]) => {
+      if (value === undefined) return []
+      return [[name, Array.isArray(value) ? value.join(', ') : value]]
+    })
+  )
 }
 
 function parseContentLength(headers: IncomingHttpHeaders): number | undefined {
@@ -210,6 +220,7 @@ async function fetchRemoteTextFromUrl(
         resolve({
           url: target.url,
           contentType: getHeaderValue(response.headers, 'content-type'),
+          headers: normalizeHeaders(response.headers),
           text: Buffer.concat(chunks).toString('utf8')
         })
       })
