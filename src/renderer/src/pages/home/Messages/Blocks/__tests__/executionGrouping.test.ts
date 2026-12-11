@@ -85,4 +85,14 @@ describe('groupExecutionBlocks', () => {
     expect(grouped).toHaveLength(1)
     expect((grouped[0] as MessageBlock[]).map((item) => item.id)).toEqual(['tool-1', 'empty-text'])
   })
+
+  it('keeps an inter-step unknown placeholder inside the active execution activity', () => {
+    const tool = block('tool-1', MessageBlockType.TOOL)
+    const placeholder = block('next-step-placeholder', MessageBlockType.UNKNOWN)
+
+    const grouped = groupExecutionBlocks([tool, placeholder])
+
+    expect(grouped).toHaveLength(1)
+    expect((grouped[0] as MessageBlock[]).map((item) => item.id)).toEqual(['tool-1', 'next-step-placeholder'])
+  })
 })
