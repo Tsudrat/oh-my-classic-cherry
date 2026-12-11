@@ -4,6 +4,7 @@ import {
   WEB_READ_MORE_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME
 } from '@renderer/aiCore/tools/webResearchToolNames'
+import { useSettings } from '@renderer/hooks/useSettings'
 import type { MCPToolResponseStatus } from '@renderer/types'
 import type {
   CitationMessageBlock,
@@ -29,7 +30,7 @@ import {
   Wrench,
   X
 } from 'lucide-react'
-import React, { useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import styled, { keyframes } from 'styled-components'
 
@@ -445,25 +446,66 @@ function thinkingPreview(block: ThinkingMessageBlock): string {
   return block.status === MessageBlockStatus.STREAMING ? lines[lines.length - 1] : lines[0]
 }
 
+const THINKING_AUTO_COLLAPSE_DELAY_MS = 1000
+
 const CompactThinkingRow: React.FC<{ block: ThinkingMessageBlock; defaultExpanded?: boolean }> = ({
   block,
   defaultExpanded = false
 }) => {
-  const [expanded, setExpanded] = useState(defaultExpanded)
+  const { thoughtAutoCollapse } = useSettings()
+  const isStreaming = block.status === MessageBlockStatus.STREAMING
+  const [expanded, setExpanded] = useState(defaultExpanded || isStreaming)
+  const wasStreamingRef = useRef(false)
+  const autoExpandedRef = useRef(false)
+  const autoCollapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const preview = thinkingPreview(block)
 
+  const clearAutoCollapseTimer = useCallback(() => {
+    if (autoCollapseTimerRef.current !== null) {
+      clearTimeout(autoCollapseTimerRef.current)
+      autoCollapseTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (isStreaming && !wasStreamingRef.current) {
+      clearAutoCollapseTimer()
+      autoExpandedRef.current = true
+      setExpanded(true)
+    }
+
+    if (!isStreaming && wasStreamingRef.current) {
+      if (autoExpandedRef.current && thoughtAutoCollapse) {
+        autoCollapseTimerRef.current = setTimeout(() => {
+          autoExpandedRef.current = false
+          autoCollapseTimerRef.current = null
+          setExpanded(false)
+        }, THINKING_AUTO_COLLAPSE_DELAY_MS)
+      } else {
+        autoExpandedRef.current = false
+      }
+    }
+
+    wasStreamingRef.current = isStreaming
+  }, [clearAutoCollapseTimer, isStreaming, thoughtAutoCollapse])
+
+  useEffect(() => clearAutoCollapseTimer, [clearAutoCollapseTimer])
+
+  const toggleExpanded = () => {
+    clearAutoCollapseTimer()
+    autoExpandedRef.current = false
+    setExpanded((value) => !value)
+  }
+
   return (
-    <TimelineItem>
-      <TimelineIcon $active={block.status === MessageBlockStatus.STREAMING}>
+    <TimelineItem data-block-id={block.id}>
+      <TimelineIcon $active={isStreaming}>
         <Brain size={13} />
       </TimelineIcon>
       <TimelineBody>
-        <ExpandableRow type="button" onClick={() => setExpanded((value) => !value)} $expanded={expanded}>
+        <ExpandableRow type="button" onClick={toggleExpanded} $expanded={expanded}>
           <TimelineTitle>
-            <ThinkingTimeSeconds
-              blockThinkingTime={block.thinking_millsec}
-              isThinking={block.status === MessageBlockStatus.STREAMING}
-            />
+            <ThinkingTimeSeconds blockThinkingTime={block.thinking_millsec} isThinking={isStreaming} />
           </TimelineTitle>
           <ChevronRight size={13} className="timeline-chevron" />
         </ExpandableRow>

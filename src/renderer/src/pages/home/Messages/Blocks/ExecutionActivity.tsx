@@ -110,9 +110,7 @@ const GroupHeader = styled.div`
   }
 `
 
-const ScrollableTimeline = styled.div<{ $isComplete: boolean }>`
-  max-height: ${(props) => (props.$isComplete ? 'none' : '320px')};
-  overflow-y: ${(props) => (props.$isComplete ? 'visible' : 'auto')};
+const TimelineContainer = styled.div`
   width: 100%;
 `
 
@@ -444,9 +442,9 @@ const ExecutionActivity: React.FC<Props> = ({ blocks, isComplete }) => {
         key: 'execution-activity',
         label: <ExecutionHeaderContent blocks={blocks} isComplete={isComplete} />,
         children: (
-          <ScrollableTimeline ref={scrollRef} $isComplete={isComplete}>
+          <TimelineContainer ref={scrollRef}>
             <ExecutionTimeline blocks={blocks} expandThinkingContent={hasOnlyThinking && !thoughtAutoCollapse} />
-          </ScrollableTimeline>
+          </TimelineContainer>
         )
       }
     ]
