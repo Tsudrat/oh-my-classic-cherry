@@ -1681,6 +1681,7 @@
       "action_write_error": "編輯 {{target}} 失敗",
       "action_write_running": "正在編輯 {{target}}",
       "brief_thoughts": "{{count}} 次簡短思考",
+      "brief_thoughts_one": "{{count}} 次簡短思考",
       "citations": "{{count}} 個來源",
       "citations_one": "{{count}} 個來源",
       "summary_empty": "已完成工作",
