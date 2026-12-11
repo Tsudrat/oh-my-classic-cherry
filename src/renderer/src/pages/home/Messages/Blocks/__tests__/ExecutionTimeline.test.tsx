@@ -124,12 +124,22 @@ describe('ExecutionTimeline', () => {
       }
     )
 
+    const commentaryBlock = {
+      id: 'commentary-1',
+      messageId: 'message-1',
+      type: MessageBlockType.MAIN_TEXT,
+      status: MessageBlockStatus.SUCCESS,
+      createdAt: new Date().toISOString(),
+      content: 'I will verify the official docs.'
+    } as any
+
     render(
       <ExecutionTimeline
         blocks={[
           searchBlock,
           createThinkingBlock('thought-1', 100),
           createThinkingBlock('thought-2', 200),
+          commentaryBlock,
           openBlock,
           findBlock
         ]}
@@ -143,6 +153,9 @@ describe('ExecutionTimeline', () => {
     expect(screen.getAllByText(/developers\.cloudflare\.com/).length).toBeGreaterThan(0)
     expect(screen.getByText('Found “KV binding” in Cloudflare Workers')).toBeInTheDocument()
     expect(screen.getByText(/7 matches/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('I will verify the official docs.'))
+    expect(screen.getByTestId('mock-markdown')).toHaveTextContent('I will verify the official docs.')
 
     fireEvent.click(screen.getByText('Searched “cloudflare kv binding”'))
     expect(screen.getByText('KV')).toBeInTheDocument()
