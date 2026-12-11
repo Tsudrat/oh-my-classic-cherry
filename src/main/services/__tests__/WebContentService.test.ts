@@ -9,6 +9,7 @@ vi.mock('../../utils/remoteFetch', () => ({
 }))
 
 import { fetchWebPageContent } from '../WebContentService'
+import { componentHeavyDocumentHtml } from './fixtures/componentHeavyDocument'
 
 function response(url: string, text: string, contentType: string, headers: Record<string, string> = {}) {
   return { url, text, contentType, headers }
@@ -227,6 +228,22 @@ Actual document body.`,
 
     expect(result.content).toContain('Main documentation introduction')
     expect(result.content).not.toContain('Site colors and font settings')
+  })
+
+  it('falls back to semantic main content when readability drops component sections', async () => {
+    const fixture = componentHeavyDocumentHtml
+    mockPages({
+      'https://components.example/docs/': response('https://components.example/docs/', fixture, 'text/html')
+    })
+
+    const result = await fetchWebPageContent('https://components.example/docs/', { representation: 'original' })
+
+    expect(result.content).toContain('Front-end applications')
+    expect(result.content).toContain('Background jobs')
+    expect(result.content).toContain('Durable Objects')
+    expect(result.content).toContain('Browser Run')
+    expect(result.content).not.toContain('Was this helpful?')
+    expect(result.content).toContain('https://components.example/workers/static-assets/')
   })
 
   it('discovers markdown and llms resources from HTTP Link headers', async () => {
