@@ -127,7 +127,7 @@ const MessageBlockRenderer: React.FC<Props> = ({ blocks, message }) => {
           if (block.some(isExecutionDetailBlock)) {
             return (
               <AnimatedBlockWrapper
-                key={`execution-group-${block[0].id}`}
+                key={`execution-group-${message.id}-${groupIndex}`}
                 enableAnimation={message.status.includes('ing')}>
                 <ExecutionActivity blocks={block} isComplete={!isProcessing || groupIndex < groupedBlocks.length - 1} />
               </AnimatedBlockWrapper>
