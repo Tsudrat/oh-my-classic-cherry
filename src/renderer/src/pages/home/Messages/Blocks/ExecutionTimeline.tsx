@@ -54,6 +54,19 @@ function compactText(value: unknown, maxLength = 96): string {
   return normalized.length > maxLength ? `${normalized.slice(0, maxLength).trimEnd()}…` : normalized
 }
 
+function plainText(value: string): string {
+  return value
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^[#>*+\-\s]+/gm, '')
+    .replace(/[`*_~]/g, '')
+}
+
+function compactPlainText(value: unknown, maxLength = 96): string {
+  return typeof value === 'string' ? compactText(plainText(value), maxLength) : ''
+}
+
 function hostnameOf(value: unknown): string {
   if (typeof value !== 'string' || !value) return ''
   try {
@@ -66,7 +79,7 @@ function hostnameOf(value: unknown): string {
 function firstEvidenceText(output: Record<string, any>): string {
   if (!Array.isArray(output.evidence)) return ''
   const first = output.evidence.find((item) => isRecord(item) && typeof item.text === 'string' && item.text.trim())
-  return compactText(first?.text, 150)
+  return compactPlainText(first?.text, 150)
 }
 
 function resultHosts(output: Record<string, any>): string[] {
@@ -160,7 +173,7 @@ function describeWebResearchActivity(
     const host = compactText(source.hostname, 40) || hostnameOf(source.url) || hostnameOf(input.url)
     const entries = indexEntryTitles(output)
     const entryCount = Array.isArray(output.indexEntries) ? output.indexEntries.length : 0
-    const preview = firstEvidenceText(output) || compactText(source.displaySnippet, 150)
+    const preview = firstEvidenceText(output) || compactPlainText(source.displaySnippet, 150)
 
     return {
       category: 'read',
@@ -483,7 +496,7 @@ function evidenceDetailItems(output: Record<string, any>): Array<{ id: string; t
     .slice(0, 4)
     .map((item, index) => ({
       id: `evidence-${index}`,
-      text: compactText(item.text, 420)
+      text: compactPlainText(item.text, 420)
     }))
 }
 
@@ -500,7 +513,7 @@ const WebResearchToolDetail: React.FC<{ block: ToolMessageBlock }> = ({ block })
             if (!isRecord(result)) return null
             const title = compactText(result.title, 110)
             const host = compactText(result.hostname, 48) || hostnameOf(result.url)
-            const snippet = compactText(result.displaySnippet || result.evidence, 240)
+            const snippet = compactPlainText(result.displaySnippet || result.evidence, 240)
             return (
               <DetailItem key={`${result.url ?? index}`}>
                 <DetailItemTitle>{title || host}</DetailItemTitle>
@@ -521,7 +534,7 @@ const WebResearchToolDetail: React.FC<{ block: ToolMessageBlock }> = ({ block })
           {output.indexEntries.slice(0, 8).map((entry, index) => {
             if (!isRecord(entry)) return null
             const title = compactText(entry.title, 110)
-            const description = compactText(entry.description, 220)
+            const description = compactPlainText(entry.description, 220)
             const url = compactText(entry.url, 120)
             return (
               <DetailItem key={`${entry.url ?? index}`}>
