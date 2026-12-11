@@ -306,7 +306,8 @@ function describeGenericToolActivity(block: ToolMessageBlock, t: TFunction): Act
   const target = targetForTool(input, toolName)
   const serverName = compactText((toolResponse?.tool as { serverName?: unknown } | undefined)?.serverName, 40)
   const fallbackToolLabel = serverName ? `${serverName}: ${normalizedName}` : normalizedName
-  const isDone = toolResponse?.status === 'done'
+  const status = toolResponse?.status
+  const isDone = status === 'done'
 
   const displayTarget = target || (category === 'tool' ? fallbackToolLabel : normalizedName)
   const actionParams = {
@@ -315,29 +316,35 @@ function describeGenericToolActivity(block: ToolMessageBlock, t: TFunction): Act
   }
   let title: string
   if (category === 'search') {
-    title = isDone
-      ? t('message.execution.action_search_done', actionParams)
-      : t('message.execution.action_search_running', actionParams)
+    if (status === 'error') title = t('message.execution.action_search_error', actionParams)
+    else if (status === 'cancelled') title = t('message.execution.action_search_cancelled', actionParams)
+    else if (isDone) title = t('message.execution.action_search_done', actionParams)
+    else title = t('message.execution.action_search_running', actionParams)
   } else if (category === 'read') {
-    title = isDone
-      ? t('message.execution.action_read_done', actionParams)
-      : t('message.execution.action_read_running', actionParams)
+    if (status === 'error') title = t('message.execution.action_read_error', actionParams)
+    else if (status === 'cancelled') title = t('message.execution.action_read_cancelled', actionParams)
+    else if (isDone) title = t('message.execution.action_read_done', actionParams)
+    else title = t('message.execution.action_read_running', actionParams)
   } else if (category === 'run') {
-    title = isDone
-      ? t('message.execution.action_run_done', actionParams)
-      : t('message.execution.action_run_running', actionParams)
+    if (status === 'error') title = t('message.execution.action_run_error', actionParams)
+    else if (status === 'cancelled') title = t('message.execution.action_run_cancelled', actionParams)
+    else if (isDone) title = t('message.execution.action_run_done', actionParams)
+    else title = t('message.execution.action_run_running', actionParams)
   } else if (category === 'write') {
-    title = isDone
-      ? t('message.execution.action_write_done', actionParams)
-      : t('message.execution.action_write_running', actionParams)
+    if (status === 'error') title = t('message.execution.action_write_error', actionParams)
+    else if (status === 'cancelled') title = t('message.execution.action_write_cancelled', actionParams)
+    else if (isDone) title = t('message.execution.action_write_done', actionParams)
+    else title = t('message.execution.action_write_running', actionParams)
   } else if (category === 'fetch') {
-    title = isDone
-      ? t('message.execution.action_fetch_done', actionParams)
-      : t('message.execution.action_fetch_running', actionParams)
+    if (status === 'error') title = t('message.execution.action_fetch_error', actionParams)
+    else if (status === 'cancelled') title = t('message.execution.action_fetch_cancelled', actionParams)
+    else if (isDone) title = t('message.execution.action_fetch_done', actionParams)
+    else title = t('message.execution.action_fetch_running', actionParams)
   } else {
-    title = isDone
-      ? t('message.execution.action_tool_done', actionParams)
-      : t('message.execution.action_tool_running', actionParams)
+    if (status === 'error') title = t('message.execution.action_tool_error', actionParams)
+    else if (status === 'cancelled') title = t('message.execution.action_tool_cancelled', actionParams)
+    else if (isDone) title = t('message.execution.action_tool_done', actionParams)
+    else title = t('message.execution.action_tool_running', actionParams)
   }
 
   const resultCount = Array.isArray(output.results) ? output.results.length : 0
@@ -361,6 +368,11 @@ export function describeExecutionToolActivity(
   artifactTitles: Map<string, string>,
   t: TFunction
 ): ActivityDescription {
+  const status = block.metadata?.rawMcpToolResponse?.status
+  if (status === 'error' || status === 'cancelled') {
+    return describeGenericToolActivity(block, t)
+  }
+
   return describeWebResearchActivity(block, artifactTitles, t) ?? describeGenericToolActivity(block, t)
 }
 
