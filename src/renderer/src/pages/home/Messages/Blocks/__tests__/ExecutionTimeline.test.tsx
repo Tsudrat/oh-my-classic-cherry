@@ -3,9 +3,10 @@ import { MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { WebResearchRunningHeader, WebResearchTimeline } from '../WebResearchTimeline'
+import { ExecutionRunningHeader, ExecutionTimeline } from '../ExecutionTimeline'
 
 vi.mock('react-i18next', () => ({
+  initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({
     t: (key: string, params: Record<string, unknown> = {}) => {
       const templates: Record<string, string> = {
@@ -34,6 +35,11 @@ vi.mock('react-i18next', () => ({
 vi.mock('@renderer/pages/home/Markdown/Markdown', () => ({
   __esModule: true,
   default: ({ block }: any) => <div data-testid="mock-markdown">{block.content}</div>
+}))
+
+vi.mock('../CitationBlock', () => ({
+  __esModule: true,
+  default: () => <div data-testid="mock-citation-block" />
 }))
 
 function createToolBlock(
@@ -73,7 +79,7 @@ function createThinkingBlock(id: string, thinkingMillsec: number): ThinkingMessa
   }
 }
 
-describe('WebResearchTimeline', () => {
+describe('ExecutionTimeline', () => {
   it('renders semantic search, open, find, and aggregated brief-thinking rows', () => {
     const searchBlock = createToolBlock(
       'web_search',
@@ -112,7 +118,7 @@ describe('WebResearchTimeline', () => {
     )
 
     render(
-      <WebResearchTimeline
+      <ExecutionTimeline
         blocks={[
           searchBlock,
           createThinkingBlock('thought-1', 100),
@@ -140,7 +146,7 @@ describe('WebResearchTimeline', () => {
       'invoking'
     )
 
-    render(<WebResearchRunningHeader block={openBlock} blocks={[openBlock]} />)
+    render(<ExecutionRunningHeader block={openBlock} blocks={[openBlock]} />)
 
     expect(screen.getByText('Opening developers.cloudflare.com')).toBeInTheDocument()
   })
