@@ -10,7 +10,8 @@ function block(id: string, type: MessageBlockType): MessageBlock {
     messageId: 'message-1',
     type,
     status: MessageBlockStatus.SUCCESS,
-    createdAt: new Date().toISOString()
+    createdAt: new Date().toISOString(),
+    ...(type === MessageBlockType.MAIN_TEXT ? { content: id } : {})
   } as MessageBlock
 }
 
@@ -57,5 +58,31 @@ describe('groupExecutionBlocks', () => {
     expect((grouped[0] as MessageBlock[]).map((item) => item.id)).toEqual(['tool-1'])
     expect(grouped[1]).toBe(image)
     expect((grouped[2] as MessageBlock[]).map((item) => item.id)).toEqual(['tool-2'])
+  })
+
+  it('splits execution activities at substantive progress text', () => {
+    const tool1 = block('tool-1', MessageBlockType.TOOL)
+    const progress = block('progress-update', MessageBlockType.MAIN_TEXT)
+    const tool2 = block('tool-2', MessageBlockType.TOOL)
+
+    const grouped = groupExecutionBlocks([tool1, progress, tool2])
+
+    expect(grouped).toHaveLength(3)
+    expect((grouped[0] as MessageBlock[]).map((item) => item.id)).toEqual(['tool-1'])
+    expect(grouped[1]).toBe(progress)
+    expect((grouped[2] as MessageBlock[]).map((item) => item.id)).toEqual(['tool-2'])
+  })
+
+  it('does not split execution activities for an empty streaming text block', () => {
+    const tool = block('tool-1', MessageBlockType.TOOL)
+    const emptyText = {
+      ...block('empty-text', MessageBlockType.MAIN_TEXT),
+      content: ''
+    } as MessageBlock
+
+    const grouped = groupExecutionBlocks([tool, emptyText])
+
+    expect(grouped).toHaveLength(1)
+    expect((grouped[0] as MessageBlock[]).map((item) => item.id)).toEqual(['tool-1', 'empty-text'])
   })
 })

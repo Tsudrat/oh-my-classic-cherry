@@ -110,9 +110,9 @@ const GroupHeader = styled.div`
   }
 `
 
-const ScrollableTimeline = styled.div<{ $allCompleted: boolean }>`
-  max-height: ${(props) => (props.$allCompleted ? 'none' : '320px')};
-  overflow-y: ${(props) => (props.$allCompleted ? 'visible' : 'auto')};
+const ScrollableTimeline = styled.div<{ $isComplete: boolean }>`
+  max-height: ${(props) => (props.$isComplete ? 'none' : '320px')};
+  overflow-y: ${(props) => (props.$isComplete ? 'visible' : 'auto')};
   width: 100%;
 `
 
@@ -161,6 +161,7 @@ const ExpandIcon = styled(ChevronRight)<{ $isActive?: boolean }>`
 
 interface Props {
   blocks: MessageBlock[]
+  isComplete: boolean
 }
 
 function isCompletedStatus(status: MCPToolResponseStatus | undefined): boolean {
@@ -318,10 +319,10 @@ WaitingExecutionHeader.displayName = 'WaitingExecutionHeader'
 
 interface ExecutionHeaderContentProps {
   blocks: MessageBlock[]
-  allCompleted: boolean
+  isComplete: boolean
 }
 
-const ExecutionHeaderContent = React.memo(({ blocks, allCompleted }: ExecutionHeaderContentProps) => {
+const ExecutionHeaderContent = React.memo(({ blocks, isComplete }: ExecutionHeaderContentProps) => {
   const { t } = useTranslation()
   const toolBlocks = blocks.filter((block): block is ToolMessageBlock => block.type === MessageBlockType.TOOL)
   const thinkingBlocks = blocks.filter(
@@ -330,7 +331,7 @@ const ExecutionHeaderContent = React.memo(({ blocks, allCompleted }: ExecutionHe
   const summary = useExecutionSummary(blocks)
   const webResearchGroup = toolBlocks.length > 0 && toolBlocks.every(isWebResearchTool)
 
-  if (allCompleted) {
+  if (isComplete) {
     const Icon = toolBlocks.length === 0 ? Brain : webResearchGroup ? Search : Wrench
     return (
       <GroupHeader>
@@ -386,17 +387,16 @@ const ExecutionHeaderContent = React.memo(({ blocks, allCompleted }: ExecutionHe
     )
   }
 
-  const Icon = toolBlocks.length === 0 ? Brain : webResearchGroup ? Search : Wrench
   return (
-    <GroupHeader>
-      <Icon size={14} className="tool-icon" />
-      <span className="tool-count">{summary}</span>
-    </GroupHeader>
+    <HeaderStatusLine>
+      <Brain size={14} />
+      <span>{t('message.execution.working')}</span>
+    </HeaderStatusLine>
   )
 })
 ExecutionHeaderContent.displayName = 'ExecutionHeaderContent'
 
-const ExecutionActivity: React.FC<Props> = ({ blocks }) => {
+const ExecutionActivity: React.FC<Props> = ({ blocks, isComplete }) => {
   const { thoughtAutoCollapse } = useSettings()
   const [, forcePendingUpdate] = useReducer((value: number) => value + 1, 0)
 
@@ -412,15 +412,7 @@ const ExecutionActivity: React.FC<Props> = ({ blocks }) => {
     hasOnlyThinking && !thoughtAutoCollapse ? ['execution-activity'] : []
   )
   const scrollRef = useRef<HTMLDivElement>(null)
-  const wasAllCompletedRef = useRef(false)
-
-  const allCompleted = useMemo(() => {
-    const toolsCompleted = toolBlocks.every(isCompletedExecutionToolBlock)
-    const thinkingCompleted = blocks.every(
-      (block) => block.type !== MessageBlockType.THINKING || isCompletedBlockStatus(block.status)
-    )
-    return toolsCompleted && thinkingCompleted
-  }, [blocks, toolBlocks])
+  const wasCompleteRef = useRef(false)
 
   const currentRunningBlock = useMemo(() => {
     return toolBlocks.find((block) => !isCompletedExecutionToolBlock(block))
@@ -434,12 +426,12 @@ const ExecutionActivity: React.FC<Props> = ({ blocks }) => {
   }, [activeKey, currentRunningBlock])
 
   useEffect(() => {
-    if (allCompleted && !wasAllCompletedRef.current && !hasOnlyThinking) {
+    if (isComplete && !wasCompleteRef.current && !hasOnlyThinking) {
       setActiveKey([])
     }
 
-    wasAllCompletedRef.current = allCompleted
-  }, [allCompleted, hasOnlyThinking])
+    wasCompleteRef.current = isComplete
+  }, [isComplete, hasOnlyThinking])
 
   const handleChange = (keys: string | string[]) => {
     const keyArray = Array.isArray(keys) ? keys : [keys]
@@ -450,15 +442,15 @@ const ExecutionActivity: React.FC<Props> = ({ blocks }) => {
     return [
       {
         key: 'execution-activity',
-        label: <ExecutionHeaderContent blocks={blocks} allCompleted={allCompleted} />,
+        label: <ExecutionHeaderContent blocks={blocks} isComplete={isComplete} />,
         children: (
-          <ScrollableTimeline ref={scrollRef} $allCompleted={allCompleted}>
+          <ScrollableTimeline ref={scrollRef} $isComplete={isComplete}>
             <ExecutionTimeline blocks={blocks} expandThinkingContent={hasOnlyThinking && !thoughtAutoCollapse} />
           </ScrollableTimeline>
         )
       }
     ]
-  }, [blocks, allCompleted, hasOnlyThinking, thoughtAutoCollapse])
+  }, [blocks, isComplete, hasOnlyThinking, thoughtAutoCollapse])
 
   return (
     <Container>

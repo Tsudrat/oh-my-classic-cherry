@@ -22,7 +22,6 @@ import {
   Globe,
   Link2,
   LoaderCircle,
-  MessageSquare,
   Search,
   Terminal,
   TextSearch,
@@ -734,29 +733,6 @@ const CitationTimelineRow: React.FC<{ block: CitationMessageBlock }> = ({ block 
   )
 }
 
-const CommentaryRow: React.FC<{ block: Extract<MessageBlock, { type: MessageBlockType.MAIN_TEXT }> }> = ({ block }) => {
-  const [expanded, setExpanded] = useState(false)
-
-  return (
-    <TimelineItem>
-      <TimelineIcon>
-        <MessageSquare size={13} />
-      </TimelineIcon>
-      <TimelineBody>
-        <ExpandableRow type="button" onClick={() => setExpanded((value) => !value)} $expanded={expanded}>
-          <TimelineTitle>{compactText(block.content, 140)}</TimelineTitle>
-          <ChevronRight size={13} className="timeline-chevron" />
-        </ExpandableRow>
-        {expanded && (
-          <InlineDetail>
-            <Markdown block={block} />
-          </InlineDetail>
-        )}
-      </TimelineBody>
-    </TimelineItem>
-  )
-}
-
 type TimelineEntry =
   | { type: 'tool'; block: ToolMessageBlock }
   | { type: 'thinking'; block: ThinkingMessageBlock }
@@ -827,8 +803,7 @@ export const ExecutionTimeline: React.FC<{ blocks: MessageBlock[]; expandThinkin
         }
 
         if (entry.type === 'other') {
-          if (entry.block.type !== MessageBlockType.MAIN_TEXT || !entry.block.content.trim()) return null
-          return <CommentaryRow key={entry.block.id} block={entry.block} />
+          return null
         }
 
         return <ExecutionToolRow key={entry.block.id} block={entry.block} artifactTitles={artifactTitles} />

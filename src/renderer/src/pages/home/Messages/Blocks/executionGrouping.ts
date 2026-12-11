@@ -6,6 +6,10 @@ export const isExecutionDetailBlock = (block: MessageBlock): block is ThinkingMe
 }
 
 const isHardBoundaryBlock = (block: MessageBlock): boolean => {
+  if (block.type === MessageBlockType.MAIN_TEXT) {
+    return block.content.trim().length > 0
+  }
+
   return (
     block.type === MessageBlockType.IMAGE ||
     block.type === MessageBlockType.FILE ||
@@ -18,6 +22,10 @@ const isHardBoundaryBlock = (block: MessageBlock): boolean => {
   )
 }
 
+const isEmptyMainTextBlock = (block: MessageBlock): boolean => {
+  return block.type === MessageBlockType.MAIN_TEXT && block.content.trim().length === 0
+}
+
 function groupExecutionSegment(segment: MessageBlock[]): (MessageBlock[] | MessageBlock)[] {
   const firstExecutionIndex = segment.findIndex(isExecutionDetailBlock)
   const lastExecutionIndex = segment.findLastIndex(isExecutionDetailBlock)
@@ -27,7 +35,10 @@ function groupExecutionSegment(segment: MessageBlock[]): (MessageBlock[] | Messa
   }
 
   let executionEndIndex = lastExecutionIndex + 1
-  while (executionEndIndex < segment.length && segment[executionEndIndex].type === MessageBlockType.CITATION) {
+  while (
+    executionEndIndex < segment.length &&
+    (segment[executionEndIndex].type === MessageBlockType.CITATION || isEmptyMainTextBlock(segment[executionEndIndex]))
+  ) {
     executionEndIndex += 1
   }
 
@@ -41,9 +52,9 @@ function groupExecutionSegment(segment: MessageBlock[]): (MessageBlock[] | Messa
 /**
  * Group one assistant turn's execution details as early as they appear.
  *
- * Thinking/tool blocks form the activity backbone. Main text and citation blocks
- * between two execution details are commentary/sources inside that activity;
- * substantive output blocks remain outside as answer artifacts.
+ * Thinking/tool blocks form the activity backbone. Citation blocks remain
+ * attached to that activity, while substantive text and artifact output form
+ * boundaries outside it.
  */
 export const groupExecutionBlocks = (blocks: MessageBlock[]): (MessageBlock[] | MessageBlock)[] => {
   const result: (MessageBlock[] | MessageBlock)[] = []
