@@ -17,8 +17,7 @@ const isHardBoundaryBlock = (block: MessageBlock): boolean => {
     block.type === MessageBlockType.ERROR ||
     block.type === MessageBlockType.TRANSLATION ||
     block.type === MessageBlockType.COMPACT ||
-    block.type === MessageBlockType.CODE ||
-    block.type === MessageBlockType.UNKNOWN
+    block.type === MessageBlockType.CODE
   )
 }
 
@@ -37,7 +36,9 @@ function groupExecutionSegment(segment: MessageBlock[]): (MessageBlock[] | Messa
   let executionEndIndex = lastExecutionIndex + 1
   while (
     executionEndIndex < segment.length &&
-    (segment[executionEndIndex].type === MessageBlockType.CITATION || isEmptyMainTextBlock(segment[executionEndIndex]))
+    (segment[executionEndIndex].type === MessageBlockType.CITATION ||
+      segment[executionEndIndex].type === MessageBlockType.UNKNOWN ||
+      isEmptyMainTextBlock(segment[executionEndIndex]))
   ) {
     executionEndIndex += 1
   }
@@ -52,9 +53,9 @@ function groupExecutionSegment(segment: MessageBlock[]): (MessageBlock[] | Messa
 /**
  * Group one assistant turn's execution details as early as they appear.
  *
- * Thinking/tool blocks form the activity backbone. Citation blocks remain
- * attached to that activity, while substantive text and artifact output form
- * boundaries outside it.
+ * Thinking/tool blocks form the activity backbone. Citation blocks and transient
+ * unknown placeholders remain attached to that activity, while substantive text
+ * and artifact output form boundaries outside it.
  */
 export const groupExecutionBlocks = (blocks: MessageBlock[]): (MessageBlock[] | MessageBlock)[] => {
   const result: (MessageBlock[] | MessageBlock)[] = []
