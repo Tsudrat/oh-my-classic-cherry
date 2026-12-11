@@ -1680,6 +1680,7 @@
       "action_write_done": "Edited {{target}}",
       "action_write_error": "Failed to edit {{target}}",
       "action_write_running": "Editing {{target}}",
+      "brief_thoughts": "{{count}} brief thoughts",
       "citations": "{{count}} sources",
       "citations_one": "{{count}} source",
       "summary_empty": "Worked",

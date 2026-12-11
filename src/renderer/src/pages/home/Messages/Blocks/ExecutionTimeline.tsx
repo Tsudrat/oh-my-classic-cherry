@@ -34,10 +34,8 @@ import { useTranslation } from 'react-i18next'
 import styled, { keyframes } from 'styled-components'
 
 import Markdown from '../../Markdown/Markdown'
-import { type ToolApprovalActions, type ToolApprovalState, useToolApproval } from '../Tools/hooks/useToolApproval'
 import { ToolArgsTable } from '../Tools/shared/ArgsTable'
 import { truncateOutput } from '../Tools/shared/truncateOutput'
-import ToolApprovalActionsComponent from '../Tools/ToolApprovalActions'
 import CitationBlock from './CitationBlock'
 import { ThinkingTimeSeconds } from './thinkingTime'
 
@@ -108,7 +106,7 @@ type ActivityDescription = {
 
 export type ExecutionToolCategory = 'search' | 'read' | 'run' | 'write' | 'fetch' | 'tool'
 
-function artifactTitlesFrom(blocks: MessageBlock[]): Map<string, string> {
+export function artifactTitlesFrom(blocks: MessageBlock[]): Map<string, string> {
   const titles = new Map<string, string>()
 
   for (const block of blocks) {
@@ -247,14 +245,15 @@ export function executionToolCategory(toolName: string): ExecutionToolCategory {
     normalized === WEB_OPEN_TOOL_NAME ||
     normalized === WEB_READ_MORE_TOOL_NAME ||
     normalized === WEB_FIND_IN_PAGE_TOOL_NAME ||
-    normalized === 'Read' ||
-    normalized === 'NotebookEdit'
+    normalized === 'Read'
   ) {
     return 'read'
   }
   if (normalized === 'WebFetch' || normalized === 'web_fetch' || normalized === 'fetch') return 'fetch'
   if (normalized === 'Bash' || normalized === 'PowerShell' || normalized === 'BashOutput') return 'run'
-  if (normalized === 'Write' || normalized === 'Edit' || normalized === 'MultiEdit') return 'write'
+  if (normalized === 'Write' || normalized === 'Edit' || normalized === 'MultiEdit' || normalized === 'NotebookEdit') {
+    return 'write'
+  }
   return 'tool'
 }
 
@@ -275,8 +274,10 @@ function categoryIcon(category: ExecutionToolCategory): React.ReactNode {
   }
 }
 
-function targetForTool(input: Record<string, any>, toolName: string): string {
-  const explicitTarget = firstString(input, [
+function targetForTool(input: unknown, toolName: string): string {
+  if (typeof input === 'string') return compactText(input, 96)
+
+  const explicitTarget = firstString(asRecord(input), [
     'query',
     'url',
     'file_path',
@@ -290,7 +291,7 @@ function targetForTool(input: Record<string, any>, toolName: string): string {
   if (explicitTarget) return explicitTarget
 
   if (normalizeBuiltinToolName(toolName) === 'Task') {
-    return firstString(input, ['subagent_type'])
+    return firstString(asRecord(input), ['subagent_type'])
   }
 
   return ''
@@ -300,7 +301,7 @@ function describeGenericToolActivity(block: ToolMessageBlock, t: TFunction): Act
   const toolResponse = block.metadata?.rawMcpToolResponse
   const toolName = toolResponse?.tool.name || block.toolName || 'tool'
   const normalizedName = normalizeBuiltinToolName(toolName)
-  const input = asRecord(toolResponse?.arguments ?? block.arguments)
+  const input = toolResponse?.arguments ?? block.arguments
   const output = asRecord(toolResponse?.response)
   const category = executionToolCategory(toolName)
   const target = targetForTool(input, toolName)
@@ -436,7 +437,7 @@ const TrivialThinkingRow: React.FC<{ blocks: ThinkingMessageBlock[]; defaultExpa
       </TimelineIcon>
       <TimelineBody>
         <ExpandableRow type="button" onClick={() => setExpanded((value) => !value)} $expanded={expanded}>
-          <TimelineTitle>{t('message.websearch.timeline_brief_thoughts', { count: blocks.length })}</TimelineTitle>
+          <TimelineTitle>{t('message.execution.brief_thoughts', { count: blocks.length })}</TimelineTitle>
           <ChevronRight size={13} className="timeline-chevron" />
         </ExpandableRow>
         {expanded && (
@@ -475,6 +476,85 @@ function responseText(response: unknown): string {
   }
 }
 
+function evidenceDetailItems(output: Record<string, any>): Array<{ id: string; text: string; meta?: string }> {
+  if (!Array.isArray(output.evidence)) return []
+  return output.evidence
+    .filter((item) => isRecord(item) && typeof item.text === 'string' && item.text.trim())
+    .slice(0, 4)
+    .map((item, index) => ({
+      id: `evidence-${index}`,
+      text: compactText(item.text, 420)
+    }))
+}
+
+const WebResearchToolDetail: React.FC<{ block: ToolMessageBlock }> = ({ block }) => {
+  const toolResponse = block.metadata?.rawMcpToolResponse
+  const output = asRecord(toolResponse?.response)
+  const toolName = toolResponse?.tool.name
+
+  if (toolName === WEB_SEARCH_TOOL_NAME && Array.isArray(output.results)) {
+    return (
+      <InlineDetail>
+        <DetailList>
+          {output.results.slice(0, 8).map((result, index) => {
+            if (!isRecord(result)) return null
+            const title = compactText(result.title, 110)
+            const host = compactText(result.hostname, 48) || hostnameOf(result.url)
+            const snippet = compactText(result.displaySnippet || result.evidence, 240)
+            return (
+              <DetailItem key={`${result.url ?? index}`}>
+                <DetailItemTitle>{title || host}</DetailItemTitle>
+                {host && <DetailItemMeta>{host}</DetailItemMeta>}
+                {snippet && <DetailItemText>{snippet}</DetailItemText>}
+              </DetailItem>
+            )
+          })}
+        </DetailList>
+      </InlineDetail>
+    )
+  }
+
+  if (toolName === WEB_OPEN_TOOL_NAME && Array.isArray(output.indexEntries) && output.indexEntries.length > 0) {
+    return (
+      <InlineDetail>
+        <DetailList>
+          {output.indexEntries.slice(0, 8).map((entry, index) => {
+            if (!isRecord(entry)) return null
+            const title = compactText(entry.title, 110)
+            const description = compactText(entry.description, 220)
+            const url = compactText(entry.url, 120)
+            return (
+              <DetailItem key={`${entry.url ?? index}`}>
+                <DetailItemTitle>{title || url}</DetailItemTitle>
+                {url && <DetailItemMeta>{url}</DetailItemMeta>}
+                {description && <DetailItemText>{description}</DetailItemText>}
+              </DetailItem>
+            )
+          })}
+        </DetailList>
+      </InlineDetail>
+    )
+  }
+
+  const evidenceItems = evidenceDetailItems(output)
+  if (evidenceItems.length > 0) {
+    return (
+      <InlineDetail>
+        <DetailList>
+          {evidenceItems.map((item) => (
+            <DetailItem key={item.id}>
+              {item.meta && <DetailItemMeta>{item.meta}</DetailItemMeta>}
+              <DetailItemText>{item.text}</DetailItemText>
+            </DetailItem>
+          ))}
+        </DetailList>
+      </InlineDetail>
+    )
+  }
+
+  return null
+}
+
 const ToolExecutionDetail: React.FC<{ block: ToolMessageBlock }> = ({ block }) => {
   const { t } = useTranslation()
   const toolResponse = block.metadata?.rawMcpToolResponse
@@ -483,6 +563,17 @@ const ToolExecutionDetail: React.FC<{ block: ToolMessageBlock }> = ({ block }) =
     toolResponse?.status === 'done' || toolResponse?.status === 'error' ? toolResponse.response : undefined
   const outputText = responseText(rawOutput)
   const truncated = truncateOutput(outputText, 12000)
+  const toolName = toolResponse?.tool.name
+  const isWebResearchDetail =
+    toolResponse?.status === 'done' &&
+    (toolName === WEB_SEARCH_TOOL_NAME ||
+      toolName === WEB_OPEN_TOOL_NAME ||
+      toolName === WEB_READ_MORE_TOOL_NAME ||
+      toolName === WEB_FIND_IN_PAGE_TOOL_NAME)
+
+  if (isWebResearchDetail) {
+    return <WebResearchToolDetail block={block} />
+  }
 
   return (
     <InlineDetail>
@@ -512,19 +603,10 @@ function toolStatusIcon(block: ToolMessageBlock, fallback: React.ReactNode): Rea
   return fallback
 }
 
-const noopApproval: ToolApprovalState & ToolApprovalActions = {
-  isWaiting: false,
-  isExecuting: false,
-  isSubmitting: false,
-  confirm: () => undefined,
-  cancel: () => undefined
-}
-
-const ExecutionToolRowContent: React.FC<{
-  block: ToolMessageBlock
-  artifactTitles: Map<string, string>
-  approval: ToolApprovalState & ToolApprovalActions
-}> = ({ block, artifactTitles, approval }) => {
+const ExecutionToolRow: React.FC<{ block: ToolMessageBlock; artifactTitles: Map<string, string> }> = ({
+  block,
+  artifactTitles
+}) => {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const activity = describeExecutionToolActivity(block, artifactTitles, t)
@@ -537,7 +619,7 @@ const ExecutionToolRowContent: React.FC<{
 
   return (
     <TimelineItem data-block-id={block.id}>
-      <TimelineIcon $active={status === 'streaming' || status === 'pending'} $error={isError}>
+      <TimelineIcon $active={status === 'streaming' || status === 'pending' || status === 'invoking'} $error={isError}>
         {toolStatusIcon(block, activity.icon)}
       </TimelineIcon>
       <TimelineBody>
@@ -550,34 +632,10 @@ const ExecutionToolRowContent: React.FC<{
           {hasDetail && <ChevronRight size={13} className="timeline-chevron" />}
         </ExpandableRow>
         {activity.meta && <TimelineMeta>{activity.meta}</TimelineMeta>}
-        {(approval.isWaiting || approval.isExecuting) && (
-          <ApprovalRow onClick={(event) => event.stopPropagation()}>
-            <ToolApprovalActionsComponent {...approval} compact />
-          </ApprovalRow>
-        )}
         {expanded && <ToolExecutionDetail block={block} />}
       </TimelineBody>
     </TimelineItem>
   )
-}
-
-const ExecutionToolRowWithApproval: React.FC<{ block: ToolMessageBlock; artifactTitles: Map<string, string> }> = ({
-  block,
-  artifactTitles
-}) => {
-  const approval = useToolApproval(block)
-  return <ExecutionToolRowContent block={block} artifactTitles={artifactTitles} approval={approval} />
-}
-
-const ExecutionToolRow: React.FC<{ block: ToolMessageBlock; artifactTitles: Map<string, string> }> = ({
-  block,
-  artifactTitles
-}) => {
-  if (block.metadata?.rawMcpToolResponse?.tool.type === 'mcp') {
-    return <ExecutionToolRowWithApproval block={block} artifactTitles={artifactTitles} />
-  }
-
-  return <ExecutionToolRowContent block={block} artifactTitles={artifactTitles} approval={noopApproval} />
 }
 
 function citationCount(block: CitationMessageBlock): number {
@@ -786,7 +844,7 @@ const TimelineBody = styled.div`
   padding: 2px 0 8px;
 `
 
-const TimelineTitle = styled.div<{ $error?: boolean }>`
+const TimelineTitle = styled.span<{ $error?: boolean }>`
   color: ${({ $error }) => ($error ? 'var(--color-status-warning, #faad14)' : 'var(--color-text-1)')};
   font-size: 13px;
   line-height: 20px;
@@ -844,6 +902,40 @@ const InlineDetail = styled.div`
   }
 `
 
+const DetailList = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 12px 4px 0;
+`
+
+const DetailItem = styled.div`
+  min-width: 0;
+`
+
+const DetailItemTitle = styled.div`
+  color: var(--color-text-1);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+`
+
+const DetailItemMeta = styled.div`
+  color: var(--color-text-3);
+  font-size: 12px;
+  line-height: 17px;
+  margin-top: 1px;
+  overflow-wrap: anywhere;
+`
+
+const DetailItemText = styled.div`
+  color: var(--color-text-2);
+  font-size: 12px;
+  line-height: 18px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+`
+
 const DetailSection = styled.div`
   border-top: 1px solid var(--color-border-soft);
   padding: 8px 12px 4px;
@@ -867,10 +959,6 @@ const DetailPre = styled.pre`
   font-family: var(--font-family-mono, monospace);
   font-size: 12px;
   line-height: 1.5;
-`
-
-const ApprovalRow = styled.div`
-  margin-top: 6px;
 `
 
 const CitationDetail = styled.div`
