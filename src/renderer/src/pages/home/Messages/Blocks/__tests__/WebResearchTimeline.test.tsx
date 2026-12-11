@@ -1,0 +1,147 @@
+import type { ThinkingMessageBlock, ToolMessageBlock } from '@renderer/types/newMessage'
+import { MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage'
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import { WebResearchRunningHeader, WebResearchTimeline } from '../WebResearchTimeline'
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, params: Record<string, unknown> = {}) => {
+      const templates: Record<string, string> = {
+        'message.websearch.timeline_brief_thoughts': '{{count}} brief thoughts',
+        'message.websearch.timeline_find_done': 'Found “{{query}}” in {{target}}',
+        'message.websearch.timeline_find_running': 'Finding “{{query}}” in {{target}}',
+        'message.websearch.timeline_link_count': '{{count}} links',
+        'message.websearch.timeline_match_count': '{{count}} matches',
+        'message.websearch.timeline_open_done': 'Read {{target}}',
+        'message.websearch.timeline_open_running': 'Opening {{target}}',
+        'message.websearch.timeline_read_done': 'Read more from {{target}}',
+        'message.websearch.timeline_read_running': 'Reading more from {{target}}',
+        'message.websearch.timeline_result_count': '{{count}} results',
+        'message.websearch.timeline_search_done': 'Searched “{{query}}”',
+        'message.websearch.timeline_search_running': 'Searching “{{query}}”',
+        'message.websearch.timeline_thinking': 'Thinking for {{seconds}}s',
+        'message.websearch.timeline_thought': 'Thought for {{seconds}}s',
+        'message.websearch.timeline_unknown_page': 'this page',
+        'message.websearch.researching': 'Researching…'
+      }
+      return (templates[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name) => String(params[name] ?? ''))
+    }
+  })
+}))
+
+vi.mock('@renderer/pages/home/Markdown/Markdown', () => ({
+  __esModule: true,
+  default: ({ block }: any) => <div data-testid="mock-markdown">{block.content}</div>
+}))
+
+function createToolBlock(
+  toolName: string,
+  args: Record<string, unknown>,
+  response: Record<string, unknown>,
+  status: 'done' | 'invoking' = 'done'
+): ToolMessageBlock {
+  return {
+    id: `${toolName}-test`,
+    messageId: 'message-1',
+    type: MessageBlockType.TOOL,
+    toolId: toolName,
+    status: status === 'done' ? MessageBlockStatus.SUCCESS : MessageBlockStatus.STREAMING,
+    createdAt: new Date().toISOString(),
+    metadata: {
+      rawMcpToolResponse: {
+        id: `${toolName}-response`,
+        tool: { name: toolName },
+        arguments: args,
+        status,
+        response
+      } as any
+    }
+  }
+}
+
+function createThinkingBlock(id: string, thinkingMillsec: number): ThinkingMessageBlock {
+  return {
+    id,
+    messageId: 'message-1',
+    type: MessageBlockType.THINKING,
+    status: MessageBlockStatus.SUCCESS,
+    createdAt: new Date().toISOString(),
+    content: 'short thought',
+    thinking_millsec: thinkingMillsec
+  }
+}
+
+describe('WebResearchTimeline', () => {
+  it('renders semantic search, open, find, and aggregated brief-thinking rows', () => {
+    const searchBlock = createToolBlock(
+      'web_search',
+      { query: 'cloudflare kv binding' },
+      {
+        results: [
+          { title: 'KV', url: 'https://developers.cloudflare.com/kv/', hostname: 'developers.cloudflare.com' },
+          { title: 'Workers', url: 'https://developers.cloudflare.com/workers/', hostname: 'developers.cloudflare.com' }
+        ]
+      }
+    )
+    const openBlock = createToolBlock(
+      'web_open',
+      { url: 'https://developers.cloudflare.com/workers/', question: 'How do I bind KV?' },
+      {
+        artifactId: 'artifact-1',
+        source: {
+          title: 'Cloudflare Workers',
+          url: 'https://developers.cloudflare.com/workers/',
+          hostname: 'developers.cloudflare.com'
+        },
+        evidence: [{ text: 'A serverless platform for building applications.', start: 0, end: 52 }]
+      }
+    )
+    const findBlock = createToolBlock(
+      'web_find_in_page',
+      { artifactId: 'artifact-1', query: 'KV binding' },
+      {
+        title: 'Cloudflare Workers',
+        exactMatchCount: 7,
+        evidence: [
+          { text: 'To bind a KV namespace…', start: 100, end: 124 },
+          { text: 'Another KV binding mention…', start: 200, end: 228 }
+        ]
+      }
+    )
+
+    render(
+      <WebResearchTimeline
+        blocks={[
+          searchBlock,
+          createThinkingBlock('thought-1', 100),
+          createThinkingBlock('thought-2', 200),
+          openBlock,
+          findBlock
+        ]}
+      />
+    )
+
+    expect(screen.getByText('Searched “cloudflare kv binding”')).toBeInTheDocument()
+    expect(screen.getByText(/2 results/)).toBeInTheDocument()
+    expect(screen.getByText('2 brief thoughts')).toBeInTheDocument()
+    expect(screen.getByText('Read Cloudflare Workers')).toBeInTheDocument()
+    expect(screen.getAllByText(/developers\.cloudflare\.com/).length).toBeGreaterThan(0)
+    expect(screen.getByText('Found “KV binding” in Cloudflare Workers')).toBeInTheDocument()
+    expect(screen.getByText(/7 matches/)).toBeInTheDocument()
+  })
+
+  it('describes the current running research action in the compact header', () => {
+    const openBlock = createToolBlock(
+      'web_open',
+      { url: 'https://developers.cloudflare.com/workers/llms.txt', question: 'How do I bind KV?' },
+      {},
+      'invoking'
+    )
+
+    render(<WebResearchRunningHeader block={openBlock} blocks={[openBlock]} />)
+
+    expect(screen.getByText('Opening developers.cloudflare.com')).toBeInTheDocument()
+  })
+})

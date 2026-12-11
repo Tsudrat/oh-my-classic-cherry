@@ -167,15 +167,15 @@ function describeWebResearchActivity(
 
   if (toolResponse.tool.name === WEB_FIND_IN_PAGE_TOOL_NAME) {
     const query = compactText(input.query, 72)
-    const matchCount = Array.isArray(output.evidence) ? output.evidence.length : 0
+    const exactMatchCount = typeof output.exactMatchCount === 'number' ? output.exactMatchCount : 0
+    const matchSummary =
+      exactMatchCount > 0 ? formatCount(t, 'message.websearch.timeline_match_count', exactMatchCount) : undefined
     return {
       icon: <TextSearch size={13} />,
       title: isDone
         ? t('message.websearch.timeline_find_done', { query, target })
         : t('message.websearch.timeline_find_running', { query, target }),
-      meta: isDone
-        ? joinMeta([formatCount(t, 'message.websearch.timeline_match_count', matchCount), firstEvidenceText(output)])
-        : undefined
+      meta: isDone ? joinMeta([matchSummary, firstEvidenceText(output)]) : undefined
     }
   }
 
