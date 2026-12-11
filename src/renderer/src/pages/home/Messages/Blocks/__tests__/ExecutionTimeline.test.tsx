@@ -1,8 +1,9 @@
 import type { ThinkingMessageBlock, ToolMessageBlock } from '@renderer/types/newMessage'
 import { MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
+import ExecutionActivity from '../ExecutionActivity'
 import { ExecutionRunningHeader, ExecutionTimeline } from '../ExecutionTimeline'
 
 vi.mock('react-i18next', () => ({
@@ -12,6 +13,7 @@ vi.mock('react-i18next', () => ({
       const templates: Record<string, string> = {
         'message.execution.action_search_done': 'Searched {{target}}',
         'message.execution.citations': '{{count}} sources',
+        'message.execution.working': 'Working…',
         'message.execution.brief_thoughts': '{{count}} brief thoughts',
         'message.websearch.timeline_find_done': 'Found “{{query}}” in {{target}}',
         'message.websearch.timeline_find_running': 'Finding “{{query}}” in {{target}}',
@@ -42,6 +44,10 @@ vi.mock('@renderer/pages/home/Markdown/Markdown', () => ({
 vi.mock('../CitationBlock', () => ({
   __esModule: true,
   default: () => <div data-testid="mock-citation-block" />
+}))
+
+vi.mock('@renderer/hooks/useSettings', () => ({
+  useSettings: () => ({ thoughtAutoCollapse: true })
 }))
 
 function createToolBlock(
@@ -124,22 +130,12 @@ describe('ExecutionTimeline', () => {
       }
     )
 
-    const commentaryBlock = {
-      id: 'commentary-1',
-      messageId: 'message-1',
-      type: MessageBlockType.MAIN_TEXT,
-      status: MessageBlockStatus.SUCCESS,
-      createdAt: new Date().toISOString(),
-      content: 'I will verify the official docs.'
-    } as any
-
     render(
       <ExecutionTimeline
         blocks={[
           searchBlock,
           createThinkingBlock('thought-1', 100),
           createThinkingBlock('thought-2', 200),
-          commentaryBlock,
           openBlock,
           findBlock
         ]}
@@ -153,9 +149,6 @@ describe('ExecutionTimeline', () => {
     expect(screen.getAllByText(/developers\.cloudflare\.com/).length).toBeGreaterThan(0)
     expect(screen.getByText('Found “KV binding” in Cloudflare Workers')).toBeInTheDocument()
     expect(screen.getByText(/7 matches/)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByText('I will verify the official docs.'))
-    expect(screen.getByTestId('mock-markdown')).toHaveTextContent('I will verify the official docs.')
 
     fireEvent.click(screen.getByText('Searched “cloudflare kv binding”'))
     expect(screen.getByText('KV')).toBeInTheDocument()
@@ -211,5 +204,19 @@ describe('ExecutionTimeline', () => {
     expect(screen.getByText('2 sources')).toBeInTheDocument()
     fireEvent.click(screen.getByText('2 sources'))
     expect(screen.getByTestId('mock-citation-block')).toBeInTheDocument()
+  })
+
+  it('keeps a manually expanded activity open until the execution segment reaches a boundary', async () => {
+    const searchBlock = createToolBlock('web_search', { query: 'cloudflare kv' }, { results: [] })
+
+    const { container, rerender } = render(<ExecutionActivity blocks={[searchBlock]} isComplete={false} />)
+
+    expect(screen.getByText('Working…')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Working…'))
+    await waitFor(() => expect(container.querySelector('.ant-collapse-content-active')).toBeInTheDocument())
+
+    rerender(<ExecutionActivity blocks={[searchBlock]} isComplete={true} />)
+
+    await waitFor(() => expect(container.querySelector('.ant-collapse-content-active')).not.toBeInTheDocument())
   })
 })

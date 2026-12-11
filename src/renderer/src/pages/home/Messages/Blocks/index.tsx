@@ -120,7 +120,7 @@ const MessageBlockRenderer: React.FC<Props> = ({ blocks, message }) => {
 
   return (
     <AnimatePresence mode="sync">
-      {groupedBlocks.map((block) => {
+      {groupedBlocks.map((block, groupIndex) => {
         if (Array.isArray(block)) {
           const groupKey = block.map((b) => b.id).join('-')
 
@@ -129,7 +129,7 @@ const MessageBlockRenderer: React.FC<Props> = ({ blocks, message }) => {
               <AnimatedBlockWrapper
                 key={`execution-group-${block[0].id}`}
                 enableAnimation={message.status.includes('ing')}>
-                <ExecutionActivity blocks={block} />
+                <ExecutionActivity blocks={block} isComplete={!isProcessing || groupIndex < groupedBlocks.length - 1} />
               </AnimatedBlockWrapper>
             )
           }
