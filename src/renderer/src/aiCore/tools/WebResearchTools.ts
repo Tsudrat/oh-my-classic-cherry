@@ -30,10 +30,10 @@ function hostname(url: string): string {
   }
 }
 
-function artifactSource(artifact: WebArtifact, citationId: string, evidenceText = '') {
+function artifactSource(artifact: WebArtifact, citationId: string, evidenceText = '', citationAliases: string[] = []) {
   return {
     citationId,
-    citationIds: Array.from(new Set([citationId, artifact.id])),
+    citationIds: Array.from(new Set([citationId, artifact.id, ...citationAliases])),
     artifactId: artifact.id,
     title: artifact.title,
     url: artifact.pageUrl,
@@ -61,7 +61,7 @@ function formatEvidence(evidence: Array<{ text: string; start: number; end: numb
 }
 
 function citationInstruction(citationId: string): string {
-  return `Cite this source as [cite:${citationId}].`
+  return `Citation: [cite:${citationId}].`
 }
 
 function representationNote(output: {
@@ -206,7 +206,7 @@ export const webSearchTool = (webSearchProviderId: string, topicId: string) =>
         .join('\n\n')
 
       return asModelText(
-        `Web search results for "${output.query}". These are compact evidence snippets, not full pages. Use web_open when a source needs deeper verification or more detail. Cite sources with their [cite:id] markers.\n\n${sources}`
+        `Web search results for "${output.query}" (compact evidence, not full pages). Use web_open for deeper verification.\n\n${sources}`
       )
     }
   })
@@ -233,7 +233,8 @@ export const webOpenTool = (topicId: string) =>
       const { createWebArtifactId, fetchAndSaveWebArtifact, selectArtifactEvidence } =
         await import('@renderer/services/WebArtifactService')
       const artifact = await fetchAndSaveWebArtifact(topicId, url, representation ?? 'auto')
-      const citationId = await createWebArtifactId(topicId, url)
+      const urlCitationId = await createWebArtifactId(topicId, url)
+      const citationId = artifact.id
       const evidence = selectArtifactEvidence(artifact, question)
       const firstEvidence = evidence[0]?.text || artifact.content.slice(0, SEARCH_RESULT_EVIDENCE_MAX_CHARS)
       const indexEntries =
@@ -243,7 +244,7 @@ export const webOpenTool = (topicId: string) =>
         citationId,
         artifactId: artifact.id,
         question,
-        source: artifactSource(artifact, citationId, firstEvidence),
+        source: artifactSource(artifact, citationId, firstEvidence, [urlCitationId]),
         evidence,
         contentLength: artifact.content.length,
         discovery: artifact.discovery,
@@ -264,7 +265,7 @@ export const webOpenTool = (topicId: string) =>
       }
 
       return asModelText(
-        `Opened "${output.source.title}".\nURL: ${output.source.url}\nArtifact: ${output.artifactId}\n${citationInstruction(output.citationId)}${metadata}\nUse web_read_more with the artifact id and start offset for adjacent content, or web_find_in_page to locate exact terms.\n\n${formatEvidence(output.evidence)}`
+        `Opened "${output.source.title}".\nURL: ${output.source.url}\nArtifact: ${output.artifactId}\n${citationInstruction(output.citationId)}${metadata}\nContent length: ${output.contentLength} chars. Evidence tags include character offsets; use web_read_more for adjacent ranges or web_find_in_page for exact terms.\n\n${formatEvidence(output.evidence)}`
       )
     }
   })
@@ -286,20 +287,30 @@ export const webReadMoreTool = () =>
         throw new Error('Artifact not found. Open the URL again with web_open.')
       }
 
+      const excerpt = readArtifactRange(artifact, start, length)
+      const contentLength = artifact.content.length
+
       return {
         artifactId,
         citationId: artifact.id,
         title: artifact.title,
         url: artifact.pageUrl,
         requestedUrl: artifact.requestedUrl,
-        evidence: [readArtifactRange(artifact, start, length)],
-        contentLength: artifact.content.length
+        evidence: [excerpt],
+        contentLength,
+        start: excerpt.start,
+        end: excerpt.end,
+        nextStart: excerpt.end,
+        hasMore: excerpt.end < contentLength
       }
     },
 
     toModelOutput: ({ output }) => {
+      const continuation = output.hasMore
+        ? `More content is available; call web_read_more with start=${output.nextStart}.`
+        : 'End of artifact reached.'
       return asModelText(
-        `Artifact excerpt from "${output.title}". ${citationInstruction(output.citationId)}\n\n${formatEvidence(output.evidence)}`
+        `Artifact excerpt from "${output.title}" (${output.start}-${output.end} of ${output.contentLength} chars). ${citationInstruction(output.citationId)} ${continuation}\n\n${formatEvidence(output.evidence)}`
       )
     }
   })
@@ -320,6 +331,16 @@ export const webFindInPageTool = () =>
         throw new Error('Artifact not found. Open the URL again with web_open.')
       }
 
+      const evidence = findInArtifact(artifact, query)
+      const needle = query.trim().toLowerCase()
+      const lowerContent = artifact.content.toLowerCase()
+      let exactMatchCount = 0
+      let matchIndex = needle ? lowerContent.indexOf(needle) : -1
+      while (matchIndex !== -1) {
+        exactMatchCount += 1
+        matchIndex = lowerContent.indexOf(needle, matchIndex + needle.length)
+      }
+
       return {
         artifactId,
         citationId: artifact.id,
@@ -327,19 +348,28 @@ export const webFindInPageTool = () =>
         url: artifact.pageUrl,
         requestedUrl: artifact.requestedUrl,
         query,
-        evidence: findInArtifact(artifact, query),
-        contentLength: artifact.content.length
+        evidence,
+        contentLength: artifact.content.length,
+        exactMatchCount,
+        shownEvidenceCount: evidence.length,
+        matchesTruncated: exactMatchCount > evidence.length,
+        usedRelevantPassages: exactMatchCount === 0 && evidence.length > 0
       }
     },
 
     toModelOutput: ({ output }) => {
       if (output.evidence.length === 0) {
-        return asModelText(`No matches for "${output.query}" in "${output.title}".`)
+        return asModelText(`No matches or relevant passages for "${output.query}" in "${output.title}".`)
       }
 
-      return asModelText(
-        `Matches for "${output.query}" in "${output.title}". ${citationInstruction(output.citationId)}\n\n${formatEvidence(output.evidence)}`
-      )
+      const summary =
+        output.exactMatchCount > 0
+          ? output.matchesTruncated
+            ? `Found ${output.exactMatchCount} matches for "${output.query}" in "${output.title}"; showing ${output.shownEvidenceCount}.`
+            : `Found ${output.exactMatchCount} matches for "${output.query}" in "${output.title}".`
+          : `No exact matches for "${output.query}" in "${output.title}"; showing relevant passages.`
+
+      return asModelText(`${summary} ${citationInstruction(output.citationId)}\n\n${formatEvidence(output.evidence)}`)
     }
   })
 

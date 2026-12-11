@@ -6,14 +6,20 @@ const {
   mockIsWebSearchEnabled,
   mockCreateWebArtifactId,
   mockFetchAndSaveWebArtifact,
-  mockSelectArtifactEvidence
+  mockSelectArtifactEvidence,
+  mockGetWebArtifact,
+  mockReadArtifactRange,
+  mockFindInArtifact
 } = vi.hoisted(() => ({
   mockSearch: vi.fn(),
   mockGetWebSearchProvider: vi.fn(),
   mockIsWebSearchEnabled: vi.fn(),
   mockCreateWebArtifactId: vi.fn(),
   mockFetchAndSaveWebArtifact: vi.fn(),
-  mockSelectArtifactEvidence: vi.fn()
+  mockSelectArtifactEvidence: vi.fn(),
+  mockGetWebArtifact: vi.fn(),
+  mockReadArtifactRange: vi.fn(),
+  mockFindInArtifact: vi.fn()
 }))
 
 vi.mock('@renderer/services/WebSearchService', () => ({
@@ -27,7 +33,10 @@ vi.mock('@renderer/services/WebSearchService', () => ({
 vi.mock('@renderer/services/WebArtifactService', () => ({
   createWebArtifactId: mockCreateWebArtifactId,
   fetchAndSaveWebArtifact: mockFetchAndSaveWebArtifact,
-  selectArtifactEvidence: mockSelectArtifactEvidence
+  selectArtifactEvidence: mockSelectArtifactEvidence,
+  getWebArtifact: mockGetWebArtifact,
+  readArtifactRange: mockReadArtifactRange,
+  findInArtifact: mockFindInArtifact
 }))
 
 import { createWebResearchTools, extractWebResearchCitationSources } from '../WebResearchTools'
@@ -107,11 +116,14 @@ describe('WebResearchTools', () => {
       'https://example.com/docs/page.html',
       'original'
     )
+    expect(output.citationId).toBe('artifact-1')
     expect(output.source).toMatchObject({
+      citationId: 'artifact-1',
       url: 'https://example.com/docs/page.html',
       contentUrl: 'https://example.com/docs/page.md',
       discovery: 'md-variant'
     })
+    expect(output.source.citationIds).toEqual(expect.arrayContaining(['artifact-1', 'wa_34']))
     expect(extractWebResearchCitationSources(output)).toEqual([
       expect.objectContaining({
         url: 'https://example.com/docs/page.html',
@@ -159,6 +171,62 @@ describe('WebResearchTools', () => {
     expect(modelOutput.value[0].text).toContain('Relevant links:')
     expect(modelOutput.value[0].text).toContain('- [Install](https://example.com/docs/install.md)')
   })
+
+  it('returns navigation metadata for artifact ranges', async () => {
+    mockGetWebArtifact.mockResolvedValue({
+      id: 'artifact-1',
+      title: 'Page',
+      pageUrl: 'https://example.com/page',
+      requestedUrl: 'https://example.com/page',
+      content: 'x'.repeat(1000)
+    })
+    mockReadArtifactRange.mockReturnValue({ text: 'excerpt', start: 100, end: 300, score: 0 })
+
+    const tools = createWebResearchTools('tavily', 'topic-1')
+    const output = await (tools.web_read_more.execute as any)({ artifactId: 'artifact-1', start: 100, length: 200 })
+
+    expect(output).toMatchObject({
+      citationId: 'artifact-1',
+      start: 100,
+      end: 300,
+      nextStart: 300,
+      hasMore: true,
+      contentLength: 1000
+    })
+
+    const modelOutput = (tools.web_read_more.toModelOutput as any)({ output })
+    expect(modelOutput.value[0].text).toContain('100-300 of 1000 chars')
+    expect(modelOutput.value[0].text).toContain('start=300')
+  })
+
+  it('reports exact find counts and truncation separately from fallback passages', async () => {
+    mockGetWebArtifact.mockResolvedValue({
+      id: 'artifact-1',
+      title: 'Page',
+      pageUrl: 'https://example.com/page',
+      requestedUrl: 'https://example.com/page',
+      content: 'alpha one alpha two alpha three'
+    })
+    mockFindInArtifact.mockReturnValue([
+      { text: 'alpha one', start: 0, end: 9, score: 1 },
+      { text: 'alpha two', start: 10, end: 19, score: 1 }
+    ])
+
+    const tools = createWebResearchTools('tavily', 'topic-1')
+    const output = await (tools.web_find_in_page.execute as any)({ artifactId: 'artifact-1', query: 'alpha' })
+
+    expect(output).toMatchObject({
+      exactMatchCount: 3,
+      shownEvidenceCount: 2,
+      matchesTruncated: true,
+      usedRelevantPassages: false
+    })
+
+    const modelOutput = (tools.web_find_in_page.toModelOutput as any)({ output })
+    expect(modelOutput.value[0].text).toContain('Found 3 matches')
+    expect(modelOutput.value[0].text).toContain('showing 2')
+  })
+
   it('extracts evidence from open and artifact-reading outputs', () => {
     expect(
       extractWebResearchCitationSources({
