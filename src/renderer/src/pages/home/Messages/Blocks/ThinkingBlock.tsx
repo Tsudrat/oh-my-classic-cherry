@@ -112,35 +112,42 @@ const splitThinkingLabel = (label: string) => {
 const ThinkingTimeSeconds = memo(
   ({ blockThinkingTime, isThinking }: { blockThinkingTime: number; isThinking: boolean }) => {
     const { t } = useTranslation()
-    // Initialize to 0 so the local timer always starts fresh when thinking begins.
-    // The actual blockThinkingTime is only applied once thinking completes (isThinking = false),
-    // which prevents a race condition from inflating the initial display value.
-    const [displayTime, setDisplayTime] = useState(isThinking ? 0 : normalizeThinkingTime(blockThinkingTime))
-
-    const timer = useRef<NodeJS.Timeout | null>(null)
+    const [displayTime, setDisplayTime] = useState(() => normalizeThinkingTime(blockThinkingTime))
+    const latestThinkingTimeRef = useRef(normalizeThinkingTime(blockThinkingTime))
+    const timerBaseRef = useRef<{ elapsed: number; startedAt: number } | null>(null)
 
     useEffect(() => {
-      if (isThinking) {
-        if (!timer.current) {
-          timer.current = setInterval(() => {
-            setDisplayTime((prev) => prev + 100)
-          }, 100)
-        }
-      } else {
-        if (timer.current) {
-          clearInterval(timer.current)
-          timer.current = null
-        }
-        setDisplayTime(normalizeThinkingTime(blockThinkingTime))
+      latestThinkingTimeRef.current = normalizeThinkingTime(blockThinkingTime)
+    }, [blockThinkingTime])
+
+    useEffect(() => {
+      if (!isThinking) {
+        timerBaseRef.current = null
+        setDisplayTime(latestThinkingTimeRef.current)
+        return
       }
 
-      return () => {
-        if (timer.current) {
-          clearInterval(timer.current)
-          timer.current = null
+      if (!timerBaseRef.current) {
+        const elapsed = latestThinkingTimeRef.current
+        timerBaseRef.current = {
+          elapsed,
+          startedAt: performance.now()
         }
       }
-    }, [isThinking, blockThinkingTime])
+
+      const updateDisplayTime = () => {
+        const base = timerBaseRef.current
+        if (!base) return
+        setDisplayTime(base.elapsed + performance.now() - base.startedAt)
+      }
+
+      updateDisplayTime()
+      const timer = window.setInterval(updateDisplayTime, 100)
+
+      return () => {
+        window.clearInterval(timer)
+      }
+    }, [isThinking])
 
     const thinkingTimeSeconds = useMemo(() => {
       const safeTime = normalizeThinkingTime(displayTime)

@@ -236,6 +236,18 @@ describe('ThinkingBlock', () => {
 
       const activeTimeText = getThinkingTimeText()
       expect(activeTimeText).toHaveTextContent('Thinking...')
+      expect(activeTimeText).toHaveTextContent('1.0s')
+    })
+
+    it('should resume an active timer from the persisted elapsed time', () => {
+      const thinkingBlock = createThinkingBlock({
+        thinking_millsec: 3500,
+        status: MessageBlockStatus.STREAMING
+      })
+
+      renderThinkingBlock(thinkingBlock)
+
+      expect(getThinkingTimeText()).toHaveTextContent('3.5s')
     })
 
     it('should handle extreme thinking times correctly', () => {
