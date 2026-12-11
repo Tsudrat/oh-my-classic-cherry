@@ -1,4 +1,4 @@
-import { WEB_RESEARCH_TOOL_NAMES } from '@renderer/aiCore/tools/webResearchToolNames'
+import { WEB_RESEARCH_TOOL_NAMES, WEB_SEARCH_TOOL_NAME } from '@renderer/aiCore/tools/webResearchToolNames'
 import { ErrorBoundary } from '@renderer/components/ErrorBoundary'
 import type { MCPToolResponseStatus } from '@renderer/types'
 import type { Message, MessageBlock, ToolMessageBlock } from '@renderer/types/newMessage'
@@ -19,6 +19,7 @@ import ToolHeader from '../Tools/ToolHeader'
 import BlockErrorFallback from './BlockErrorFallback'
 import MainTextBlock from './MainTextBlock'
 import ThinkingBlock from './ThinkingBlock'
+import { WebResearchRunningHeader, WebResearchTimeline } from './WebResearchTimeline'
 
 // ============ Styled Components ============
 
@@ -226,24 +227,50 @@ const WaitingToolHeader = React.memo(({ block }: WaitingToolHeaderProps) => {
 })
 WaitingToolHeader.displayName = 'WaitingToolHeader'
 
-function countWebResearchSources(toolBlocks: ToolMessageBlock[]): number {
+function isWebResearchGroup(toolBlocks: ToolMessageBlock[]): boolean {
+  return (
+    toolBlocks.length > 0 &&
+    toolBlocks.every((block) => {
+      const toolName = block.metadata?.rawMcpToolResponse?.tool.name
+      return !!toolName && WEB_RESEARCH_TOOL_NAMES.has(toolName)
+    })
+  )
+}
+
+function countOpenedWebPages(toolBlocks: ToolMessageBlock[]): number {
   const urls = new Set<string>()
 
   for (const block of toolBlocks) {
+    const toolName = block.metadata?.rawMcpToolResponse?.tool.name
+    if (toolName === WEB_SEARCH_TOOL_NAME) continue
+
     const response = block.metadata?.rawMcpToolResponse?.response
     if (!response || typeof response !== 'object') continue
 
     const output = response as {
-      results?: Array<{ url?: unknown }>
       source?: { url?: unknown }
       url?: unknown
     }
+    const url =
+      typeof output.source?.url === 'string' ? output.source.url : typeof output.url === 'string' ? output.url : ''
+    if (url) urls.add(url)
+  }
 
-    for (const result of Array.isArray(output.results) ? output.results : []) {
+  return urls.size
+}
+
+function countSearchResults(toolBlocks: ToolMessageBlock[]): number {
+  const urls = new Set<string>()
+
+  for (const block of toolBlocks) {
+    if (block.metadata?.rawMcpToolResponse?.tool.name !== WEB_SEARCH_TOOL_NAME) continue
+    const response = block.metadata?.rawMcpToolResponse?.response
+    if (!response || typeof response !== 'object') continue
+
+    const results = (response as { results?: Array<{ url?: unknown }> }).results
+    for (const result of Array.isArray(results) ? results : []) {
       if (typeof result.url === 'string' && result.url) urls.add(result.url)
     }
-    if (typeof output.source?.url === 'string' && output.source.url) urls.add(output.source.url)
-    if (typeof output.url === 'string' && output.url) urls.add(output.url)
   }
 
   return urls.size
@@ -259,20 +286,28 @@ const GroupHeaderContent = React.memo(({ blocks, allCompleted }: GroupHeaderCont
   const toolBlocks = blocks.filter((block): block is ToolMessageBlock => block.type === MessageBlockType.TOOL)
   const thinkingBlockCount = blocks.filter((block) => block.type === MessageBlockType.THINKING).length
   const messageBlockCount = blocks.filter((block) => block.type === MessageBlockType.MAIN_TEXT).length
-  const isWebResearchGroup =
-    toolBlocks.length > 0 &&
-    toolBlocks.every((block) => {
-      const toolName = block.metadata?.rawMcpToolResponse?.tool.name
-      return !!toolName && WEB_RESEARCH_TOOL_NAMES.has(toolName)
-    })
-  const webResearchSourceCount = isWebResearchGroup ? countWebResearchSources(toolBlocks) : 0
+  const webResearchGroup = isWebResearchGroup(toolBlocks)
+  const openedWebPageCount = webResearchGroup ? countOpenedWebPages(toolBlocks) : 0
+  const searchResultCount = webResearchGroup ? countSearchResults(toolBlocks) : 0
+  const hasWebSearch = toolBlocks.some(
+    (block) => block.metadata?.rawMcpToolResponse?.tool.name === WEB_SEARCH_TOOL_NAME
+  )
+  const webResearchHeader = hasWebSearch
+    ? openedWebPageCount > 0
+      ? t('message.websearch.research_complete_with_pages', { count: openedWebPageCount })
+      : searchResultCount > 0
+        ? t('message.websearch.research_complete_search_results', { count: searchResultCount })
+        : t('message.websearch.research_complete_search_only')
+    : t('message.websearch.research_complete_pages', { count: Math.max(1, openedWebPageCount) })
   const groupHeaderParts = [
     toolBlocks.length > 0
-      ? isWebResearchGroup && webResearchSourceCount > 0
-        ? t('message.websearch.research_complete', { count: webResearchSourceCount })
+      ? webResearchGroup
+        ? webResearchHeader
         : t('message.tools.groupHeader', { count: toolBlocks.length })
       : null,
-    thinkingBlockCount > 0 ? t('message.tools.groupHeaderThinking', { count: thinkingBlockCount }) : null,
+    !webResearchGroup && thinkingBlockCount > 0
+      ? t('message.tools.groupHeaderThinking', { count: thinkingBlockCount })
+      : null,
     messageBlockCount > 0 ? t('message.tools.groupHeaderMessages', { count: messageBlockCount }) : null
   ].filter(Boolean)
   const groupHeader = (
@@ -289,7 +324,7 @@ const GroupHeaderContent = React.memo(({ blocks, allCompleted }: GroupHeaderCont
   if (allCompleted) {
     return (
       <GroupHeader>
-        {isWebResearchGroup ? <Search size={14} className="tool-icon" /> : <Wrench size={14} className="tool-icon" />}
+        {webResearchGroup ? <Search size={14} className="tool-icon" /> : <Wrench size={14} className="tool-icon" />}
         <span className="tool-count">{groupHeader}</span>
       </GroupHeader>
     )
@@ -332,7 +367,11 @@ const GroupHeaderContent = React.memo(({ blocks, allCompleted }: GroupHeaderCont
           initial="enter"
           animate="center"
           exit="exit">
-          <ToolHeader block={lastRunningBlock} variant="collapse-label" />
+          {webResearchGroup ? (
+            <WebResearchRunningHeader block={lastRunningBlock} blocks={blocks} />
+          ) : (
+            <ToolHeader block={lastRunningBlock} variant="collapse-label" />
+          )}
         </AnimatedHeaderWrapper>
       </AnimatePresence>
     )
@@ -341,7 +380,7 @@ const GroupHeaderContent = React.memo(({ blocks, allCompleted }: GroupHeaderCont
   // Fallback
   return (
     <GroupHeader>
-      {isWebResearchGroup ? <Search size={14} className="tool-icon" /> : <Wrench size={14} className="tool-icon" />}
+      {webResearchGroup ? <Search size={14} className="tool-icon" /> : <Wrench size={14} className="tool-icon" />}
       <span className="tool-count">{groupHeader}</span>
     </GroupHeader>
   )
@@ -354,47 +393,60 @@ interface ToolListContentProps {
   allCompleted: boolean
   role: Message['role']
   scrollRef: React.RefObject<HTMLDivElement | null>
+  webResearchGroup: boolean
 }
 
-const ToolListContent = React.memo(({ blocks, allCompleted, role, scrollRef }: ToolListContentProps) => (
-  <ScrollableToolList ref={scrollRef} $allCompleted={allCompleted}>
-    {blocks.map((block) => {
-      if (block.type === MessageBlockType.THINKING) {
-        return (
-          <ToolItem key={block.id} data-block-id={block.id} $isCompleted>
-            <ErrorBoundary fallbackComponent={BlockErrorFallback}>
-              <ThinkingBlock block={block} />
-            </ErrorBoundary>
-          </ToolItem>
-        )
-      }
-
-      if (block.type === MessageBlockType.MAIN_TEXT) {
-        const citationBlockId = block.citationReferences?.[0]?.citationBlockId
-
-        return (
-          <ToolItem key={block.id} data-block-id={block.id} $isCompleted>
-            <ErrorBoundary fallbackComponent={BlockErrorFallback}>
-              <MainTextBlock block={block} citationBlockId={citationBlockId} role={role} />
-            </ErrorBoundary>
-          </ToolItem>
-        )
-      }
-
-      if (block.type !== MessageBlockType.TOOL) {
-        return null
-      }
-
+const ToolListContent = React.memo(
+  ({ blocks, allCompleted, role, scrollRef, webResearchGroup }: ToolListContentProps) => {
+    if (webResearchGroup) {
       return (
-        <ToolItem key={block.id} data-block-id={block.id} $isCompleted={isCompletedToolBlock(block)}>
-          <ErrorBoundary fallbackComponent={BlockErrorFallback}>
-            <MessageTools block={block} />
-          </ErrorBoundary>
-        </ToolItem>
+        <ScrollableToolList ref={scrollRef} $allCompleted={allCompleted}>
+          <WebResearchTimeline blocks={blocks} />
+        </ScrollableToolList>
       )
-    })}
-  </ScrollableToolList>
-))
+    }
+
+    return (
+      <ScrollableToolList ref={scrollRef} $allCompleted={allCompleted}>
+        {blocks.map((block) => {
+          if (block.type === MessageBlockType.THINKING) {
+            return (
+              <ToolItem key={block.id} data-block-id={block.id} $isCompleted>
+                <ErrorBoundary fallbackComponent={BlockErrorFallback}>
+                  <ThinkingBlock block={block} />
+                </ErrorBoundary>
+              </ToolItem>
+            )
+          }
+
+          if (block.type === MessageBlockType.MAIN_TEXT) {
+            const citationBlockId = block.citationReferences?.[0]?.citationBlockId
+
+            return (
+              <ToolItem key={block.id} data-block-id={block.id} $isCompleted>
+                <ErrorBoundary fallbackComponent={BlockErrorFallback}>
+                  <MainTextBlock block={block} citationBlockId={citationBlockId} role={role} />
+                </ErrorBoundary>
+              </ToolItem>
+            )
+          }
+
+          if (block.type !== MessageBlockType.TOOL) {
+            return null
+          }
+
+          return (
+            <ToolItem key={block.id} data-block-id={block.id} $isCompleted={isCompletedToolBlock(block)}>
+              <ErrorBoundary fallbackComponent={BlockErrorFallback}>
+                <MessageTools block={block} />
+              </ErrorBoundary>
+            </ToolItem>
+          )
+        })}
+      </ScrollableToolList>
+    )
+  }
+)
 ToolListContent.displayName = 'ToolListContent'
 
 // ============ Main Component ============
@@ -440,16 +492,26 @@ const ToolBlockGroup: React.FC<Props> = ({ blocks, role = 'assistant' }) => {
     setActiveKey(keyArray)
   }
 
+  const webResearchGroup = useMemo(() => isWebResearchGroup(toolBlocks), [toolBlocks])
+
   const items: CollapseProps['items'] = useMemo(() => {
     return [
       {
         key: 'tool-group',
         className: hasWaitingTool ? 'tool-group-waiting-approval' : undefined,
         label: <GroupHeaderContent blocks={blocks} allCompleted={allCompleted} />,
-        children: <ToolListContent blocks={blocks} allCompleted={allCompleted} role={role} scrollRef={scrollRef} />
+        children: (
+          <ToolListContent
+            blocks={blocks}
+            allCompleted={allCompleted}
+            role={role}
+            scrollRef={scrollRef}
+            webResearchGroup={webResearchGroup}
+          />
+        )
       }
     ]
-  }, [blocks, allCompleted, hasWaitingTool, role])
+  }, [blocks, allCompleted, hasWaitingTool, role, webResearchGroup])
 
   return (
     <Container>
