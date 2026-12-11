@@ -1,6 +1,6 @@
 import type { ThinkingMessageBlock, ToolMessageBlock } from '@renderer/types/newMessage'
 import { MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ExecutionRunningHeader, ExecutionTimeline } from '../ExecutionTimeline'
@@ -10,6 +10,8 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, params: Record<string, unknown> = {}) => {
       const templates: Record<string, string> = {
+        'message.execution.action_search_done': 'Searched {{target}}',
+        'message.execution.citations': '{{count}} sources',
         'message.websearch.timeline_brief_thoughts': '{{count}} brief thoughts',
         'message.websearch.timeline_find_done': 'Found “{{query}}” in {{target}}',
         'message.websearch.timeline_find_running': 'Finding “{{query}}” in {{target}}',
@@ -149,5 +151,43 @@ describe('ExecutionTimeline', () => {
     render(<ExecutionRunningHeader block={openBlock} blocks={[openBlock]} />)
 
     expect(screen.getByText('Opening developers.cloudflare.com')).toBeInTheDocument()
+  })
+
+  it('renders ordinary search tools in the same semantic timeline', () => {
+    const knowledgeSearchBlock = createToolBlock(
+      'builtin_knowledge_search',
+      { query: 'cloudflare kv' },
+      { results: [{ title: 'KV notes' }] }
+    )
+
+    render(<ExecutionTimeline blocks={[knowledgeSearchBlock]} />)
+
+    expect(screen.getByText('Searched cloudflare kv')).toBeInTheDocument()
+  })
+
+  it('keeps citations as expandable timeline rows instead of separate cards', () => {
+    const citationBlock = {
+      id: 'citation-1',
+      messageId: 'message-1',
+      type: MessageBlockType.CITATION,
+      status: MessageBlockStatus.SUCCESS,
+      createdAt: new Date().toISOString(),
+      response: {
+        source: 'websearch',
+        results: {
+          query: 'cloudflare kv',
+          results: [
+            { title: 'KV', url: 'https://developers.cloudflare.com/kv/' },
+            { title: 'Workers', url: 'https://developers.cloudflare.com/workers/' }
+          ]
+        }
+      }
+    } as any
+
+    render(<ExecutionTimeline blocks={[citationBlock]} />)
+
+    expect(screen.getByText('2 sources')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('2 sources'))
+    expect(screen.getByTestId('mock-citation-block')).toBeInTheDocument()
   })
 })
