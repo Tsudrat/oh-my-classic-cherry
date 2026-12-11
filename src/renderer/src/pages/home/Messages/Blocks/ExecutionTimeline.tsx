@@ -4,6 +4,7 @@ import {
   WEB_READ_MORE_TOOL_NAME,
   WEB_SEARCH_TOOL_NAME
 } from '@renderer/aiCore/tools/webResearchToolNames'
+import type { MCPToolResponseStatus } from '@renderer/types'
 import type {
   CitationMessageBlock,
   MessageBlock,
@@ -119,6 +120,16 @@ type ActivityDescription = {
 
 export type ExecutionToolCategory = 'search' | 'read' | 'run' | 'write' | 'fetch' | 'tool'
 
+export function executionResponseStatus(block: ToolMessageBlock): MCPToolResponseStatus | undefined {
+  const status = block.metadata?.rawMcpToolResponse?.status
+  if (status) return status
+
+  if (block.status === MessageBlockStatus.SUCCESS) return 'done'
+  if (block.status === MessageBlockStatus.ERROR) return 'error'
+  if (block.status === MessageBlockStatus.PAUSED) return 'cancelled'
+  return undefined
+}
+
 export function artifactTitlesFrom(blocks: MessageBlock[]): Map<string, string> {
   const titles = new Map<string, string>()
 
@@ -146,7 +157,7 @@ function describeWebResearchActivity(
 
   const input = asRecord(toolResponse.arguments)
   const output = asRecord(toolResponse.response)
-  const isDone = toolResponse.status === 'done'
+  const isDone = executionResponseStatus(block) === 'done'
   if (toolResponse.tool.name === WEB_SEARCH_TOOL_NAME) {
     const query = compactText(input.query, 100)
     const resultCount = Array.isArray(output.results) ? output.results.length : 0
@@ -320,7 +331,7 @@ function describeGenericToolActivity(block: ToolMessageBlock, t: TFunction): Act
   const target = targetForTool(input, toolName)
   const serverName = compactText((toolResponse?.tool as { serverName?: unknown } | undefined)?.serverName, 40)
   const fallbackToolLabel = serverName ? `${serverName}: ${normalizedName}` : normalizedName
-  const status = toolResponse?.status
+  const status = executionResponseStatus(block)
   const isDone = status === 'done'
 
   const displayTarget = target || (category === 'tool' ? fallbackToolLabel : normalizedName)
@@ -382,7 +393,7 @@ export function describeExecutionToolActivity(
   artifactTitles: Map<string, string>,
   t: TFunction
 ): ActivityDescription {
-  const status = block.metadata?.rawMcpToolResponse?.status
+  const status = executionResponseStatus(block)
   if (status === 'error' || status === 'cancelled') {
     return describeGenericToolActivity(block, t)
   }
@@ -573,12 +584,14 @@ const ToolExecutionDetail: React.FC<{ block: ToolMessageBlock }> = ({ block }) =
   const toolResponse = block.metadata?.rawMcpToolResponse
   const args = toolResponse?.arguments ?? block.arguments
   const rawOutput =
-    toolResponse?.status === 'done' || toolResponse?.status === 'error' ? toolResponse.response : undefined
+    executionResponseStatus(block) === 'done' || executionResponseStatus(block) === 'error'
+      ? toolResponse?.response
+      : undefined
   const outputText = responseText(rawOutput)
   const truncated = truncateOutput(outputText, 12000)
   const toolName = toolResponse?.tool.name
   const isWebResearchDetail =
-    toolResponse?.status === 'done' &&
+    executionResponseStatus(block) === 'done' &&
     (toolName === WEB_SEARCH_TOOL_NAME ||
       toolName === WEB_OPEN_TOOL_NAME ||
       toolName === WEB_READ_MORE_TOOL_NAME ||
@@ -608,7 +621,7 @@ const ToolExecutionDetail: React.FC<{ block: ToolMessageBlock }> = ({ block }) =
 }
 
 function toolStatusIcon(block: ToolMessageBlock, fallback: React.ReactNode): React.ReactNode {
-  const status = block.metadata?.rawMcpToolResponse?.status
+  const status = executionResponseStatus(block)
   if (status === 'pending' || status === 'streaming' || status === 'invoking')
     return <LoaderCircle size={13} className="timeline-spin" />
   if (status === 'error') return <TriangleAlert size={13} />
@@ -623,7 +636,7 @@ const ExecutionToolRow: React.FC<{ block: ToolMessageBlock; artifactTitles: Map<
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const activity = describeExecutionToolActivity(block, artifactTitles, t)
-  const status = block.metadata?.rawMcpToolResponse?.status
+  const status = executionResponseStatus(block)
   const hasDetail =
     status === 'done' ||
     status === 'error' ||
