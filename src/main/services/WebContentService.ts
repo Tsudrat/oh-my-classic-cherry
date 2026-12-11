@@ -1,5 +1,6 @@
 import { Readability } from '@mozilla/readability'
 import type { FetchedWebContent, WebAgentResource, WebRepresentationMode } from '@shared/webContent'
+import matter from 'gray-matter'
 import { JSDOM } from 'jsdom'
 import TurndownService from 'turndown'
 
@@ -68,6 +69,67 @@ function hasLlmsFullPath(url: string): boolean {
 
 function normalizeText(text: string): string {
   return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim()
+}
+
+function stripMarkdownInline(text: string): string {
+  return text
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/[`*_~]/g, '')
+    .trim()
+}
+
+function firstMarkdownHeading(content: string): string | undefined {
+  const match = content.match(/^#\s+(.+?)\s*#*\s*$/m)
+  return match ? stripMarkdownInline(match[1]) : undefined
+}
+
+function stripLeadingMarkdownBoilerplate(content: string): string {
+  const blocks = content.replace(/\r\n/g, '\n').split(/\n{2,}/)
+  let index = 0
+
+  while (index < blocks.length) {
+    const block = blocks[index].trim()
+    if (!block) {
+      index += 1
+      continue
+    }
+    if (/^\[skip to content\]\(#[^)]+\)$/i.test(block)) {
+      index += 1
+      continue
+    }
+    if (/^>/m.test(block) && /documentation index/i.test(block) && /llms\.txt/i.test(block)) {
+      index += 1
+      continue
+    }
+    break
+  }
+
+  return blocks.slice(index).join('\n\n')
+}
+
+function parseMarkdownRepresentation(markdown: string, fallbackTitle: string): { title: string; content: string } {
+  let content = markdown
+  let frontmatterTitle: string | undefined
+
+  if (/^\uFEFF?---[ \t]*\r?\n/.test(markdown)) {
+    try {
+      const parsed = matter(markdown)
+      content = parsed.content
+      if (typeof parsed.data?.title === 'string' && parsed.data.title.trim()) {
+        frontmatterTitle = parsed.data.title.trim()
+      }
+    } catch {
+      content = markdown.replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '')
+    }
+  }
+
+  content = stripLeadingMarkdownBoilerplate(content)
+  return {
+    title: frontmatterTitle || firstMarkdownHeading(content) || fallbackTitle,
+    content
+  }
 }
 
 function resolveUrl(url: string, baseUrl: string): string | undefined {
@@ -435,18 +497,26 @@ export async function fetchWebPageContent(
   }
 
   if (isMarkdownContentType(contentType) || (hasMarkdownPath(response.url) && isPlainTextContentType(contentType))) {
+    const markdown = parseMarkdownRepresentation(body, response.url)
     return buildWithResources(
       response.url,
       response,
-      response.url,
-      body,
+      markdown.title,
+      markdown.content,
       'markdown',
       hasMarkdownPath(response.url) ? 'direct-markdown' : 'content-negotiation'
     )
   }
 
   if (!isHtmlContentType(contentType) && isPlainTextContentType(contentType)) {
-    return buildWithResources(response.url, response, response.url, body, 'text', 'plain-text')
+    return buildWithResources(
+      response.url,
+      response,
+      firstMarkdownHeading(body) || response.url,
+      body,
+      'text',
+      'plain-text'
+    )
   }
 
   const extracted = extractHtml(body, response.url)
@@ -474,11 +544,12 @@ export async function fetchWebPageContent(
         continue
       }
 
+      const markdown = parseMarkdownRepresentation(markdownResponse.text, extracted.title)
       return buildWithResources(
         response.url,
         markdownResponse,
-        extracted.title,
-        markdownResponse.text,
+        markdown.title,
+        markdown.content,
         'markdown',
         candidate.discovery,
         htmlResources
