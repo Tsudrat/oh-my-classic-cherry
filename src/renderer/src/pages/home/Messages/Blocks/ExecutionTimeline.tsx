@@ -39,6 +39,7 @@ import { ToolArgsTable } from '../Tools/shared/ArgsTable'
 import { truncateOutput } from '../Tools/shared/truncateOutput'
 import ToolApprovalActionsComponent from '../Tools/ToolApprovalActions'
 import CitationBlock from './CitationBlock'
+import { ThinkingTimeSeconds } from './thinkingTime'
 
 function isRecord(value: unknown): value is Record<string, any> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -367,19 +368,21 @@ function isTrivialThinkingBlock(block: ThinkingMessageBlock): boolean {
   return block.status !== MessageBlockStatus.STREAMING && (block.thinking_millsec || 0) < 1000
 }
 
-function thinkingSeconds(block: ThinkingMessageBlock): string {
-  const millsec =
-    typeof block.thinking_millsec === 'number' && Number.isFinite(block.thinking_millsec) ? block.thinking_millsec : 0
-  return (Math.max(100, millsec) / 1000).toFixed(1)
+function thinkingPreview(block: ThinkingMessageBlock): string {
+  const lines = (block.content || '')
+    .split('\n')
+    .map((line) => compactText(line, 140))
+    .filter(Boolean)
+  if (lines.length === 0) return ''
+  return block.status === MessageBlockStatus.STREAMING ? lines[lines.length - 1] : lines[0]
 }
 
 const CompactThinkingRow: React.FC<{ block: ThinkingMessageBlock; defaultExpanded?: boolean }> = ({
   block,
   defaultExpanded = false
 }) => {
-  const { t } = useTranslation()
   const [expanded, setExpanded] = useState(defaultExpanded)
-  const preview = compactText(block.content, 110)
+  const preview = thinkingPreview(block)
 
   return (
     <TimelineItem>
@@ -389,9 +392,10 @@ const CompactThinkingRow: React.FC<{ block: ThinkingMessageBlock; defaultExpande
       <TimelineBody>
         <ExpandableRow type="button" onClick={() => setExpanded((value) => !value)} $expanded={expanded}>
           <TimelineTitle>
-            {block.status === MessageBlockStatus.STREAMING
-              ? t('message.websearch.timeline_thinking', { seconds: thinkingSeconds(block) })
-              : t('message.websearch.timeline_thought', { seconds: thinkingSeconds(block) })}
+            <ThinkingTimeSeconds
+              blockThinkingTime={block.thinking_millsec}
+              isThinking={block.status === MessageBlockStatus.STREAMING}
+            />
           </TimelineTitle>
           <ChevronRight size={13} className="timeline-chevron" />
         </ExpandableRow>
@@ -406,9 +410,12 @@ const CompactThinkingRow: React.FC<{ block: ThinkingMessageBlock; defaultExpande
   )
 }
 
-const TrivialThinkingRow: React.FC<{ blocks: ThinkingMessageBlock[] }> = ({ blocks }) => {
+const TrivialThinkingRow: React.FC<{ blocks: ThinkingMessageBlock[]; defaultExpanded?: boolean }> = ({
+  blocks,
+  defaultExpanded = false
+}) => {
   const { t } = useTranslation()
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(defaultExpanded)
 
   return (
     <TimelineItem>
@@ -655,7 +662,13 @@ export const ExecutionTimeline: React.FC<{ blocks: MessageBlock[]; expandThinkin
         }
 
         if (entry.type === 'trivial-thinking') {
-          return <TrivialThinkingRow key={`trivial-${entry.blocks[0]?.id ?? index}`} blocks={entry.blocks} />
+          return (
+            <TrivialThinkingRow
+              key={`trivial-${entry.blocks[0]?.id ?? index}`}
+              blocks={entry.blocks}
+              defaultExpanded={expandThinkingContent}
+            />
+          )
         }
 
         if (entry.type === 'citation') {
