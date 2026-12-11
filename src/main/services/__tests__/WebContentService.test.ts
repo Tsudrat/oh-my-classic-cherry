@@ -50,11 +50,62 @@ describe('WebContentService', () => {
     expect(result).toMatchObject({
       pageUrl: 'https://direct.example/doc.md',
       contentUrl: 'https://direct.example/doc.md',
+      title: 'Hello',
       content: '# Hello\n\nContent',
       contentFormat: 'markdown',
       discovery: 'direct-markdown',
       representationMode: 'auto'
     })
+  })
+
+  it('strips markdown frontmatter and leading documentation boilerplate', async () => {
+    mockPages({
+      'https://frontmatter.example/docs/page': response(
+        'https://frontmatter.example/docs/page',
+        `---
+agent:
+  instructions: "Use the site search API instead of crawling pages."
+  endpoint: "https://frontmatter.example/search?q={query}"
+description: Metadata description
+title: Document Title
+image: https://frontmatter.example/og.png
+---
+
+[Skip to content](#main-content)
+
+> Documentation Index
+> Fetch the complete documentation index at: https://frontmatter.example/docs/llms.txt
+> Use this file to discover all available pages before exploring further.
+
+# Document Title
+
+Actual document body.`,
+        'text/markdown'
+      )
+    })
+
+    const result = await fetchWebPageContent('https://frontmatter.example/docs/page')
+
+    expect(result.title).toBe('Document Title')
+    expect(result.content).toBe('# Document Title\n\nActual document body.')
+    expect(result.content).not.toContain('instructions')
+    expect(result.content).not.toContain('Skip to content')
+    expect(result.content).not.toContain('Documentation Index')
+  })
+
+  it('uses the first heading as the title for markdown-like plain text', async () => {
+    mockPages({
+      'https://plain.example/llms.txt': response(
+        'https://plain.example/llms.txt',
+        '# Example Docs\n\n## Guides\n- [Start](start.md): Getting started\n',
+        'text/plain'
+      )
+    })
+
+    const result = await fetchWebPageContent('https://plain.example/llms.txt')
+
+    expect(result.title).toBe('Example Docs')
+    expect(result.contentFormat).toBe('text')
   })
 
   it('marks markdown served at the original URL as content negotiation', async () => {
