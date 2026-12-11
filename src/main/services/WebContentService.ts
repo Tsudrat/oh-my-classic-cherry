@@ -256,6 +256,105 @@ function extractHtmlLinkRelations(document: Document, baseUrl: string): HeaderLi
   return { alternateMarkdownUrl, agentResources: dedupeAgentResources(resources) }
 }
 
+type SemanticContentExtraction = {
+  html: string
+  text: string
+  headings: string[]
+}
+
+function normalizeWhitespace(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+function semanticElementScore(element: Element): number {
+  const textLength = normalizeWhitespace(element.textContent ?? '').length
+  if (textLength < 240) return 0
+
+  const headingCount = element.querySelectorAll('h1, h2, h3, h4, h5, h6').length
+  const paragraphCount = element.querySelectorAll('p').length
+  const listCount = element.querySelectorAll('li').length
+  if (headingCount === 0 && paragraphCount < 2 && listCount < 3) return 0
+
+  const tagName = element.tagName.toLowerCase()
+  const semanticWeight = tagName === 'article' ? 2 : tagName === 'main' ? 2 : 1
+  return (
+    semanticWeight + Math.min(headingCount, 8) * 0.5 + Math.min(paragraphCount, 8) * 0.25 + Math.min(listCount, 8) * 0.1
+  )
+}
+
+function withAbsoluteUrls(element: Element, baseUrl: string): string {
+  const clone = element.cloneNode(true) as Element
+  for (const link of Array.from(clone.querySelectorAll('a[href]'))) {
+    const href = link.getAttribute('href')
+    if (!href || href.startsWith('#')) continue
+    const resolved = resolveUrl(href, baseUrl)
+    if (resolved) link.setAttribute('href', resolved)
+  }
+  for (const image of Array.from(clone.querySelectorAll('img[src]'))) {
+    const src = image.getAttribute('src')
+    if (!src) continue
+    const resolved = resolveUrl(src, baseUrl)
+    if (resolved) image.setAttribute('src', resolved)
+  }
+  return clone.innerHTML
+}
+
+function extractSemanticContent(document: Document, baseUrl: string): SemanticContentExtraction | undefined {
+  const candidates = Array.from(document.querySelectorAll('article, main, [role="main"], #main-content'))
+  const scored = candidates
+    .map((element) => ({ element, score: semanticElementScore(element) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score)
+
+  const best = scored[0]?.element
+  if (!best) return undefined
+
+  return {
+    html: withAbsoluteUrls(best, baseUrl),
+    text: normalizeWhitespace(best.textContent ?? ''),
+    headings: Array.from(best.querySelectorAll('h2, h3, h4, h5, h6'))
+      .map((heading) => normalizeWhitespace(heading.textContent ?? '').toLowerCase())
+      .filter((heading) => heading.length >= 3 && heading.length <= 120)
+      .slice(0, 16)
+  }
+}
+
+function textFromHtml(html: string): string {
+  if (!html) return ''
+  const fragment = JSDOM.fragment(html)
+  return normalizeWhitespace(fragment.textContent ?? '')
+}
+
+function shouldPreferSemanticContent(
+  semantic: SemanticContentExtraction | undefined,
+  readabilityHtml: string | undefined
+): boolean {
+  if (!semantic || !readabilityHtml) return false
+  if (semantic.headings.length < 2) return false
+
+  const readabilityText = textFromHtml(readabilityHtml).toLowerCase()
+  if (!readabilityText) return true
+
+  const missingHeadings = semantic.headings.filter((heading) => !readabilityText.includes(heading))
+  const missingMostStructure = missingHeadings.length / semantic.headings.length >= 0.5
+  if (missingMostStructure) return true
+
+  return semantic.headings.length >= 4 && missingHeadings.length >= 2
+}
+
+function removeFeedbackWidgets(document: Document): void {
+  const feedbackPattern =
+    /^(was this helpful\??|did this page help you\??|did you find this helpful\??|rate this page)/i
+
+  for (const element of Array.from(document.querySelectorAll('div, section'))) {
+    const text = normalizeWhitespace(element.textContent ?? '')
+    if (text.length >= 300 || !feedbackPattern.test(text)) continue
+    if (element.querySelector('button, form, input, select, textarea, a')) {
+      element.remove()
+    }
+  }
+}
+
 function extractHtml(html: string, url: string): ExtractedHtml {
   const dom = new JSDOM(html, { url })
   try {
@@ -264,8 +363,18 @@ function extractHtml(html: string, url: string): ExtractedHtml {
     document
       .querySelectorAll('footer, nav, aside, script, style, noscript, template')
       .forEach((element) => element.remove())
-    const article = new Readability(document).parse()
-    const contentHtml = article?.content || document.body?.innerHTML || html
+    removeFeedbackWidgets(document)
+    document.querySelectorAll('button, input, select, textarea, form').forEach((element) => element.remove())
+    document.querySelectorAll('a[href^="#"]').forEach((element) => {
+      if (!normalizeWhitespace(element.textContent ?? '')) element.remove()
+    })
+
+    const semanticContent = extractSemanticContent(document, url)
+    const article = new Readability(document.cloneNode(true) as Document).parse()
+    const readabilityHtml = article?.content ?? undefined
+    const contentHtml = shouldPreferSemanticContent(semanticContent, readabilityHtml)
+      ? semanticContent!.html
+      : readabilityHtml || semanticContent?.html || document.body?.innerHTML || html
     const markdown = normalizeText(turndownService.turndown(contentHtml))
 
     return {
