@@ -1680,6 +1680,7 @@
       "action_write_done": "已编辑 {{target}}",
       "action_write_error": "编辑 {{target}} 失败",
       "action_write_running": "正在编辑 {{target}}",
+      "brief_thoughts": "{{count}} 次简短思考",
       "citations": "{{count}} 个来源",
       "summary_empty": "已完成工作",
       "summary_fetch": "{{count}} 次抓取",

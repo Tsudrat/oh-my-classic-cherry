@@ -3,11 +3,11 @@ import { useSettings } from '@renderer/hooks/useSettings'
 import type { MCPToolResponseStatus } from '@renderer/types'
 import type { MessageBlock, ThinkingMessageBlock, ToolMessageBlock } from '@renderer/types/newMessage'
 import { MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage'
-import { isToolPending } from '@renderer/utils/userConfirmation'
+import { isToolPending, onToolPendingChange } from '@renderer/utils/userConfirmation'
 import { Collapse, type CollapseProps } from 'antd'
 import { Brain, ChevronRight, Search, TriangleAlert, Wrench } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import styled from 'styled-components'
 
@@ -15,6 +15,7 @@ import { useToolApproval } from '../Tools/hooks/useToolApproval'
 import { getEffectiveStatus } from '../Tools/MessageAgentTools/GenericTools'
 import ToolApprovalActionsComponent from '../Tools/ToolApprovalActions'
 import {
+  artifactTitlesFrom,
   describeExecutionToolActivity,
   ExecutionRunningHeader,
   ExecutionTimeline,
@@ -297,10 +298,10 @@ function useExecutionSummary(blocks: MessageBlock[]): string {
   }, [blocks, t])
 }
 
-const WaitingExecutionHeader = React.memo(({ block }: { block: ToolMessageBlock }) => {
+const WaitingExecutionHeader = React.memo(({ block, blocks }: { block: ToolMessageBlock; blocks: MessageBlock[] }) => {
   const approval = useToolApproval(block)
   const { t } = useTranslation()
-  const artifactTitles = useMemo(() => new Map<string, string>(), [])
+  const artifactTitles = useMemo(() => artifactTitlesFrom(blocks), [blocks])
   const activity = describeExecutionToolActivity(block, artifactTitles, t)
 
   return (
@@ -350,7 +351,7 @@ const ExecutionHeaderContent = React.memo(({ blocks, allCompleted }: ExecutionHe
           initial="enter"
           animate="center"
           exit="exit">
-          <WaitingExecutionHeader block={lastWaitingBlock} />
+          <WaitingExecutionHeader block={lastWaitingBlock} blocks={blocks} />
         </AnimatedHeaderWrapper>
       </AnimatePresence>
     )
@@ -397,6 +398,11 @@ ExecutionHeaderContent.displayName = 'ExecutionHeaderContent'
 
 const ExecutionActivity: React.FC<Props> = ({ blocks }) => {
   const { thoughtAutoCollapse } = useSettings()
+  const [, forcePendingUpdate] = useReducer((value: number) => value + 1, 0)
+
+  useEffect(() => {
+    return onToolPendingChange(() => forcePendingUpdate())
+  }, [])
   const toolBlocks = useMemo(
     () => blocks.filter((block): block is ToolMessageBlock => block.type === MessageBlockType.TOOL),
     [blocks]
@@ -411,7 +417,7 @@ const ExecutionActivity: React.FC<Props> = ({ blocks }) => {
   const allCompleted = useMemo(() => {
     const toolsCompleted = toolBlocks.every(isCompletedExecutionToolBlock)
     const thinkingCompleted = blocks.every(
-      (block) => block.type !== MessageBlockType.THINKING || block.status !== MessageBlockStatus.STREAMING
+      (block) => block.type !== MessageBlockType.THINKING || isCompletedBlockStatus(block.status)
     )
     return toolsCompleted && thinkingCompleted
   }, [blocks, toolBlocks])

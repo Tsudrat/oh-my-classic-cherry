@@ -12,7 +12,7 @@ vi.mock('react-i18next', () => ({
       const templates: Record<string, string> = {
         'message.execution.action_search_done': 'Searched {{target}}',
         'message.execution.citations': '{{count}} sources',
-        'message.websearch.timeline_brief_thoughts': '{{count}} brief thoughts',
+        'message.execution.brief_thoughts': '{{count}} brief thoughts',
         'message.websearch.timeline_find_done': 'Found “{{query}}” in {{target}}',
         'message.websearch.timeline_find_running': 'Finding “{{query}}” in {{target}}',
         'message.websearch.timeline_link_count': '{{count}} links',
@@ -88,7 +88,12 @@ describe('ExecutionTimeline', () => {
       { query: 'cloudflare kv binding' },
       {
         results: [
-          { title: 'KV', url: 'https://developers.cloudflare.com/kv/', hostname: 'developers.cloudflare.com' },
+          {
+            title: 'KV',
+            url: 'https://developers.cloudflare.com/kv/',
+            hostname: 'developers.cloudflare.com',
+            displaySnippet: 'Workers KV is a key-value store.'
+          },
           { title: 'Workers', url: 'https://developers.cloudflare.com/workers/', hostname: 'developers.cloudflare.com' }
         ]
       }
@@ -138,6 +143,10 @@ describe('ExecutionTimeline', () => {
     expect(screen.getAllByText(/developers\.cloudflare\.com/).length).toBeGreaterThan(0)
     expect(screen.getByText('Found “KV binding” in Cloudflare Workers')).toBeInTheDocument()
     expect(screen.getByText(/7 matches/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByText('Searched “cloudflare kv binding”'))
+    expect(screen.getByText('KV')).toBeInTheDocument()
+    expect(screen.getByText('Workers KV is a key-value store.')).toBeInTheDocument()
   })
 
   it('describes the current running research action in the compact header', () => {
