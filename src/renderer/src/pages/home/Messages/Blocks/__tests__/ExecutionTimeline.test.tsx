@@ -1,6 +1,6 @@
 import type { ThinkingMessageBlock, ToolMessageBlock } from '@renderer/types/newMessage'
 import { MessageBlockStatus, MessageBlockType } from '@renderer/types/newMessage'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import ExecutionActivity from '../ExecutionActivity'
@@ -218,5 +218,38 @@ describe('ExecutionTimeline', () => {
     rerender(<ExecutionActivity blocks={[searchBlock]} isComplete={true} />)
 
     await waitFor(() => expect(container.querySelector('.ant-collapse-content-active')).not.toBeInTheDocument())
+  })
+
+  it('auto-expands the active thinking row and collapses it after thinking finishes', () => {
+    vi.useFakeTimers()
+    try {
+      const streamingThought = {
+        ...createThinkingBlock('streaming-thought', 1200),
+        status: MessageBlockStatus.STREAMING,
+        content: 'streaming chain of thought'
+      }
+      const { rerender } = render(<ExecutionTimeline blocks={[streamingThought]} />)
+
+      expect(screen.getByTestId('mock-markdown')).toHaveTextContent('streaming chain of thought')
+
+      rerender(
+        <ExecutionTimeline
+          blocks={[
+            {
+              ...streamingThought,
+              status: MessageBlockStatus.SUCCESS
+            }
+          ]}
+        />
+      )
+
+      expect(screen.getByTestId('mock-markdown')).toHaveTextContent('streaming chain of thought')
+      act(() => {
+        vi.advanceTimersByTime(1001)
+      })
+      expect(screen.queryByTestId('mock-markdown')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
