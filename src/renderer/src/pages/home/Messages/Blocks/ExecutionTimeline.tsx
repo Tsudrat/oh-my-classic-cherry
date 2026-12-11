@@ -278,6 +278,38 @@ export function executionToolCategory(toolName: string): ExecutionToolCategory {
   if (normalized === 'Write' || normalized === 'Edit' || normalized === 'MultiEdit' || normalized === 'NotebookEdit') {
     return 'write'
   }
+
+  const lowerName = normalized.toLowerCase()
+  if (lowerName.includes('search') || lowerName.includes('grep') || lowerName.includes('glob')) return 'search'
+  if (
+    lowerName.includes('read') ||
+    lowerName.includes('open') ||
+    lowerName.includes('get') ||
+    lowerName.includes('list') ||
+    lowerName.includes('view')
+  ) {
+    return 'read'
+  }
+  if (
+    lowerName.includes('fetch') ||
+    lowerName.includes('download') ||
+    lowerName.includes('browser') ||
+    lowerName.includes('navigate')
+  ) {
+    return 'fetch'
+  }
+  if (
+    lowerName.includes('write') ||
+    lowerName.includes('edit') ||
+    lowerName.includes('create') ||
+    lowerName.includes('update') ||
+    lowerName.includes('delete') ||
+    lowerName.includes('remove') ||
+    lowerName.includes('save')
+  ) {
+    return 'write'
+  }
+  if (lowerName.includes('run') || lowerName.includes('exec') || lowerName.includes('command')) return 'run'
   return 'tool'
 }
 
