@@ -1041,6 +1041,7 @@
     "request_preview": "請求預覽",
     "result": {
       "confidence": "置信度",
+      "confidence_hint": "置信度反映機率分布的集中程度，並不代表正確率保證。",
       "empty": "執行一次決策，查看機率分布、用量和原始輸出。",
       "estimated_cost": "估算成本",
       "input_tokens": "輸入 Token",
@@ -1048,6 +1049,8 @@
       "model": "模型",
       "no": "否",
       "output_tokens": "輸出 Token",
+      "refusal_type": "拒絕回答",
+      "refused": "模型拒絕回答這個問題。",
       "yes": "是"
     },
     "run": "執行決策",

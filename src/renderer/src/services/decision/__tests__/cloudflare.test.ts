@@ -247,6 +247,35 @@ describe('cloudflare decision service', () => {
     })
   })
 
+  it('normalizes OpenAI refusals without discarding the run', () => {
+    const response = normalizeCloudflareDecisionResponse(
+      {
+        answers: [
+          { type: 'refusal', name: 'urgent' },
+          {
+            type: 'choice',
+            name: 'team',
+            choice: 'billing',
+            probabilities: [{ value: 'billing', probability: 1 }],
+            confidence: 1
+          },
+          {
+            type: 'score',
+            name: 'severity',
+            score: 1,
+            probabilities: [{ value: 1, label: 'Major', probability: 1 }],
+            confidence: 1
+          }
+        ]
+      },
+      makeRequest({ model: 'openai/decisions' }),
+      20
+    )
+
+    expect(response.answers[0]).toEqual({ questionId: 'urgent', type: 'refusal' })
+    expect(response.answers[1]).toMatchObject({ type: 'choice', choice: 'billing' })
+  })
+
   it('validates duplicate question ids and incomplete criteria', () => {
     expect(() =>
       validateCloudflareDecisionRequest(

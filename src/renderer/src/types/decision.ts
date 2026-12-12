@@ -56,7 +56,12 @@ export type DecisionScoreAnswer = {
   confidence?: number
 }
 
-export type DecisionAnswer = DecisionBooleanAnswer | DecisionChoiceAnswer | DecisionScoreAnswer
+export type DecisionRefusalAnswer = {
+  questionId: string
+  type: 'refusal'
+}
+
+export type DecisionAnswer = DecisionBooleanAnswer | DecisionChoiceAnswer | DecisionScoreAnswer | DecisionRefusalAnswer
 
 export type DecisionUsage = {
   inputTokens?: number

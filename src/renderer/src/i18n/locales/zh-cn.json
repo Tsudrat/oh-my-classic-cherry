@@ -1041,6 +1041,7 @@
     "request_preview": "请求预览",
     "result": {
       "confidence": "置信度",
+      "confidence_hint": "置信度反映概率分布的集中程度，并不代表正确率保证。",
       "empty": "运行一次决策，查看概率分布、用量和原始输出。",
       "estimated_cost": "估算成本",
       "input_tokens": "输入 Token",
@@ -1048,6 +1049,8 @@
       "model": "模型",
       "no": "否",
       "output_tokens": "输出 Token",
+      "refusal_type": "拒绝回答",
+      "refused": "模型拒绝回答这个问题。",
       "yes": "是"
     },
     "run": "运行决策",

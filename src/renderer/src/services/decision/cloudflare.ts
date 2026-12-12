@@ -410,6 +410,12 @@ function normalizeOpenAIAnswers(result: unknown, request: DecisionRequest): Deci
     const type = stringValue(row.type)
     const confidence = numberValue(row.confidence)
 
+    if (type === 'refusal') {
+      return {
+        questionId: question.id,
+        type: 'refusal'
+      }
+    }
     if (type === 'predicate') {
       const probability = numberValue(row.probability)
       if (probability === undefined) throw missingAnswer(request.model, question.id)

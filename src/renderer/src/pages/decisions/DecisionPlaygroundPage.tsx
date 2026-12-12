@@ -247,6 +247,7 @@ const DecisionPlaygroundPage: FC = () => {
                   ? ` · ${t('decisions.model.max_questions', { count: selectedModel.maxQuestions })}`
                   : ''}
                 {selectedModel.contextLength ? ` · ${formatTokenCount(selectedModel.contextLength)} ctx` : ''}
+                {selectedModel.inputPricePerMillion !== undefined ? ` · $${selectedModel.inputPricePerMillion}/M` : ''}
               </ModelMeta>
             )}
           </ToolbarGroup>
