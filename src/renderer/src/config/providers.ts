@@ -14,7 +14,7 @@ import BurnCloudProviderLogo from '@renderer/assets/images/providers/burncloud.p
 import CephalonProviderLogo from '@renderer/assets/images/providers/cephalon.jpeg'
 import CerebrasProviderLogo from '@renderer/assets/images/providers/cerebras.webp'
 import CherryInProviderLogo from '@renderer/assets/images/providers/cherryin.png'
-import CloudflareProviderLogo from '@renderer/assets/images/providers/cloudflare.svg'
+import CloudflareProviderLogo from '@renderer/assets/images/providers/cloudflare.png'
 import DeepSeekProviderLogo from '@renderer/assets/images/providers/deepseek.png'
 import DmxapiProviderLogo from '@renderer/assets/images/providers/DMXAPI.png'
 import FireworksProviderLogo from '@renderer/assets/images/providers/fireworks.png'
