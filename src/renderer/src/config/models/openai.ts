@@ -112,7 +112,7 @@ export const isGPT6FamilyModel = (model: Model) => {
 
 export const isGPT6AstraModel = (model: Model) => {
   const modelId = normalizeOpenAIGptModelId(model.id)
-  return /(?:^|[-_.])gpt-6-astra(?:$|[-_.])/.test(modelId)
+  return /(?:^|[-_.])gpt-6(?:\.\d+)?-astra(?:$|[-_.])/.test(modelId)
 }
 
 /** GPT-6 Sol — coding / agentic workflows; effort includes `none`. */
@@ -136,6 +136,12 @@ export const isGPT62SeriesModel = (model: Model) => {
   return /(?:^|[-_.])gpt-6\.2(?:$|[-_.])/.test(modelId)
 }
 
+/** GPT-6.3 series — currently Astra; rejects `none`/`minimal` and reasoning.mode. */
+export const isGPT63SeriesModel = (model: Model) => {
+  const modelId = normalizeOpenAIGptModelId(model.id)
+  return /(?:^|[-_.])gpt-6\.3(?:$|[-_.])/.test(modelId)
+}
+
 /** GPT-6 Luna — efficient high-volume; effort includes `none`. */
 export const isGPT6LunaModel = (model: Model) => {
   const modelId = normalizeOpenAIGptModelId(model.id)
@@ -152,7 +158,7 @@ export const isGPT6AstraProModel = (model: Model) => {
  * Dedicated `*-pro` SKUs already embed Pro behavior and do not need the mode field.
  */
 export const isSupportOpenAIReasoningModeModel = (model: Model) => {
-  if (isGPT56ProModel(model) || isGPT6AstraProModel(model)) {
+  if (isGPT56ProModel(model) || isGPT6AstraProModel(model) || isGPT63SeriesModel(model)) {
     return false
   }
   return isGPT56SeriesModel(model) || isGPT6AstraModel(model) || isGPT6FamilyModel(model)
@@ -187,9 +193,9 @@ export const isSupportVerbosityModel = (model: Model) => {
  */
 export function isSupportNoneReasoningEffortModel(model: Model): boolean {
   const modelId = normalizeOpenAIGptModelId(model.id)
-  // GPT-6 Astra, GPT-6.1 Sol, and the GPT-6.2 series reject `none` (HTTP 400).
+  // GPT-6 Astra, GPT-6.1 Sol, and the GPT-6.2+ series reject `none` (HTTP 400).
   // GPT-6 Sol / Luna and GPT-6.1 Terra allow it.
-  if (isGPT6AstraModel(model) || isGPT61SolModel(model) || isGPT62SeriesModel(model)) {
+  if (isGPT6AstraModel(model) || isGPT61SolModel(model) || isGPT62SeriesModel(model) || isGPT63SeriesModel(model)) {
     return false
   }
   if (isGPT6FamilyModel(model)) {

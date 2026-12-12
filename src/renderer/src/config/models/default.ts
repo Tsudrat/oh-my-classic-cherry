@@ -316,6 +316,7 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
   ],
   alayanew: [],
   openai: [
+    { id: 'gpt-6.3-astra', provider: 'openai', name: ' GPT 6.3 Astra', group: 'gpt-6.3' },
     { id: 'gpt-6.2-astra', provider: 'openai', name: ' GPT 6.2 Astra', group: 'gpt-6.2' },
     { id: 'gpt-6.2-sol', provider: 'openai', name: ' GPT 6.2 Sol', group: 'gpt-6.2' },
     { id: 'gpt-6.1-sol', provider: 'openai', name: ' GPT 6.1 Sol', group: 'gpt-6.1' },
@@ -990,6 +991,7 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
     { id: 'qwen-image-3.0', name: 'Qwen Image 3.0', provider: 'dashscope', group: 'Qwen Image' },
     { id: 'qwen-image-3.0-pro', name: 'Qwen Image 3.0 Pro', provider: 'dashscope', group: 'Qwen Image' },
     { id: 'qwen4-max', name: 'Qwen4 Max', provider: 'dashscope', group: 'Qwen' },
+    { id: 'qwen4-35b-a3b', name: 'Qwen4 35B A3B', provider: 'dashscope', group: 'Qwen' },
     { id: 'qwen3.8-max', name: 'Qwen3.8 Max', provider: 'dashscope', group: 'Qwen' },
     { id: 'qwen3.8-max-preview', name: 'Qwen3.8 Max Preview', provider: 'dashscope', group: 'Qwen' },
     { id: 'qwen3.8-flash', name: 'Qwen3.8 Flash', provider: 'dashscope', group: 'Qwen' },

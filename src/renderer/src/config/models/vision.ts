@@ -32,7 +32,7 @@ const visionAllowedModels = [
   'qwen3\\.[5-7](?!-max)(?:-[\\w-]+)?',
   // Qwen3.8/3.9 are multimodal except the text-only 2.4T open-weight checkpoint
   'qwen3\\.[89](?!-2[.-]4t-a95b)(?:-[\\w-]+)?',
-  'qwen4(?:\\.\\d+)?-max(?:-[\\w-]+)?',
+  'qwen4(?:\\.\\d+)?(?:-max|-35b-a3b)(?:-[\\w-]+)?',
   'qwen2.5-omni',
   'qwen3-omni(?:-[\\w-]+)?',
   'qvq',
