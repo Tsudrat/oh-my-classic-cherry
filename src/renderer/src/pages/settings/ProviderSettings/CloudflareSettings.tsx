@@ -1,4 +1,3 @@
-import { SettingHelpText, SettingHelpTextRow, SettingSubtitle } from '@renderer/pages/settings'
 import type { Provider } from '@renderer/types'
 import {
   buildCloudflareApiHost,
@@ -11,6 +10,7 @@ import { Input } from 'antd'
 import type { FC } from 'react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import styled from 'styled-components'
 
 interface Props {
   provider: Provider
@@ -38,34 +38,52 @@ const CloudflareSettings: FC<Props> = ({ provider, updateProvider }) => {
   }
 
   return (
-    <>
-      <SettingSubtitle>{t('settings.provider.cloudflare.account_id')}</SettingSubtitle>
-      <Input
-        value={accountId}
-        placeholder={t('settings.provider.cloudflare.account_id_placeholder')}
-        onChange={(event) => setAccountId(event.target.value)}
-        onBlur={() => commit()}
-        spellCheck={false}
-        style={{ marginTop: 5 }}
-      />
-      <SettingHelpTextRow>
-        <SettingHelpText>{t('settings.provider.cloudflare.account_id_help')}</SettingHelpText>
-      </SettingHelpTextRow>
-
-      <SettingSubtitle style={{ marginTop: 12 }}>{t('settings.provider.cloudflare.gateway_id')}</SettingSubtitle>
-      <Input
-        value={gatewayId}
-        placeholder={CLOUDFLARE_DEFAULT_GATEWAY_ID}
-        onChange={(event) => setGatewayId(event.target.value)}
-        onBlur={() => commit()}
-        spellCheck={false}
-        style={{ marginTop: 5 }}
-      />
-      <SettingHelpTextRow>
-        <SettingHelpText>{t('settings.provider.cloudflare.gateway_id_help')}</SettingHelpText>
-      </SettingHelpTextRow>
-    </>
+    <Fields>
+      <Field>
+        <FieldLabel>{t('settings.provider.cloudflare.account_id')}</FieldLabel>
+        <Input
+          value={accountId}
+          onChange={(event) => setAccountId(event.target.value)}
+          onBlur={() => commit()}
+          spellCheck={false}
+        />
+      </Field>
+      <Field>
+        <FieldLabel>{t('settings.provider.cloudflare.gateway_id')}</FieldLabel>
+        <Input
+          value={gatewayId}
+          placeholder={CLOUDFLARE_DEFAULT_GATEWAY_ID}
+          onChange={(event) => setGatewayId(event.target.value)}
+          onBlur={() => commit()}
+          spellCheck={false}
+        />
+      </Field>
+    </Fields>
   )
 }
+
+const Fields = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(140px, 0.6fr);
+  gap: 10px;
+  margin-top: 5px;
+
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
+  }
+`
+
+const Field = styled.label`
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+`
+
+const FieldLabel = styled.span`
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-2);
+`
 
 export default CloudflareSettings
