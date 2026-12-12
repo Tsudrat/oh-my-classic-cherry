@@ -17,13 +17,13 @@ import { Tooltip } from 'antd'
 import {
   FileSearch,
   Folder,
+  GitFork,
   Home,
   Languages,
   Monitor,
   Moon,
   NotepadText,
   Palette,
-  Scale,
   Settings,
   Sun,
   X
@@ -47,7 +47,7 @@ const getTabIcon = (tabId: string): React.ReactNode | undefined => {
     case 'translate':
       return <Languages size={14} />
     case 'decisions':
-      return <Scale size={14} />
+      return <GitFork size={14} />
     case 'paintings':
       return <Palette size={14} />
     case 'notes':

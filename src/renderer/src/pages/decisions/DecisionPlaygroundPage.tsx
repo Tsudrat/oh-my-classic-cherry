@@ -6,7 +6,6 @@ import {
   buildCloudflareDecisionRunBody,
   CLOUDFLARE_DECISION_MODELS,
   discoverCloudflareDecisionModels,
-  getCloudflareDecisionModel,
   runCloudflareDecision
 } from '@renderer/services/decision/cloudflare'
 import { SystemProviderIds } from '@renderer/types'
@@ -20,7 +19,7 @@ import type {
 import { uuid } from '@renderer/utils'
 import { parseCloudflareAccountId } from '@renderer/utils/cloudflare'
 import { isAbortError } from '@renderer/utils/error'
-import { Alert, AutoComplete, Button, Collapse, Empty, Input, Tooltip, Typography } from 'antd'
+import { Alert, AutoComplete, Button, Collapse, Dropdown, Input, Tooltip } from 'antd'
 import { CirclePause, FolderClock } from 'lucide-react'
 import type { FC } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -82,11 +81,6 @@ const DecisionPlaygroundPage: FC = () => {
       })
     return () => abortController.abort()
   }, [provider])
-
-  const selectedModel = useMemo(
-    () => models.find((model) => model.id === modelId) ?? getCloudflareDecisionModel(modelId),
-    [modelId, models]
-  )
 
   const modelOptions = useMemo(
     () =>
@@ -221,35 +215,25 @@ const DecisionPlaygroundPage: FC = () => {
       <Content>
         <Toolbar>
           <ToolbarGroup>
-            <Button
-              type="text"
-              icon={<FolderClock size={18} />}
-              onClick={() => setHistoryOpen(true)}
-              aria-label={t('decisions.history.title')}
-            />
-            <Tooltip title={t('decisions.model.manual_help')}>
-              <ModelAutoComplete
-                value={modelId}
-                options={modelOptions}
-                placeholder={t('decisions.model.placeholder')}
-                filterOption={(input, option) =>
-                  String(option?.value ?? '')
-                    .toLowerCase()
-                    .includes(input.toLowerCase())
-                }
-                onChange={(value) => setModelId(String(value))}
+            <Tooltip title={t('decisions.history.title')}>
+              <Button
+                type="text"
+                icon={<FolderClock size={18} />}
+                onClick={() => setHistoryOpen(true)}
+                aria-label={t('decisions.history.title')}
               />
             </Tooltip>
-            {selectedModel && (
-              <ModelMeta>
-                {selectedModel.vendor}
-                {selectedModel.maxQuestions !== undefined
-                  ? ` · ${t('decisions.model.max_questions', { count: selectedModel.maxQuestions })}`
-                  : ''}
-                {selectedModel.contextLength ? ` · ${formatTokenCount(selectedModel.contextLength)} ctx` : ''}
-                {selectedModel.inputPricePerMillion !== undefined ? ` · $${selectedModel.inputPricePerMillion}/M` : ''}
-              </ModelMeta>
-            )}
+            <ModelAutoComplete
+              value={modelId}
+              options={modelOptions}
+              placeholder={t('decisions.model.placeholder')}
+              filterOption={(input, option) =>
+                String(option?.value ?? '')
+                  .toLowerCase()
+                  .includes(input.toLowerCase())
+              }
+              onChange={(value) => setModelId(String(value))}
+            />
           </ToolbarGroup>
           <ToolbarGroup>
             {!running ? (
@@ -275,12 +259,14 @@ const DecisionPlaygroundPage: FC = () => {
             showIcon
             message={t('decisions.provider.not_configured')}
             action={
-              <Button
-                size="small"
-                icon={<SettingOutlined />}
-                onClick={() => navigate('/settings/provider?id=cloudflare')}>
-                {t('decisions.provider.configure')}
-              </Button>
+              <Tooltip title={t('decisions.provider.configure')}>
+                <Button
+                  size="small"
+                  icon={<SettingOutlined />}
+                  aria-label={t('decisions.provider.configure')}
+                  onClick={() => navigate('/settings/provider?id=cloudflare')}
+                />
+              </Tooltip>
             }
           />
         )}
@@ -290,7 +276,6 @@ const DecisionPlaygroundPage: FC = () => {
             <PanelSection>
               <SectionHeader>
                 <SectionTitle>{t('decisions.input.title')}</SectionTitle>
-                <SectionHint>{t('decisions.input.hint')}</SectionHint>
               </SectionHeader>
               <Input.TextArea
                 value={stateText}
@@ -304,17 +289,20 @@ const DecisionPlaygroundPage: FC = () => {
             <PanelSection>
               <SectionHeader>
                 <SectionTitle>{t('decisions.questions.title')}</SectionTitle>
-                <AddQuestionButtons>
-                  <Button size="small" icon={<PlusOutlined />} onClick={() => addQuestion('boolean')}>
-                    {t('decisions.question.type.boolean')}
+                <Dropdown
+                  menu={{
+                    items: [
+                      { key: 'boolean', label: t('decisions.question.type.boolean') },
+                      { key: 'choice', label: t('decisions.question.type.choice') },
+                      { key: 'score', label: t('decisions.question.type.score') }
+                    ],
+                    onClick: ({ key }) => addQuestion(key as DecisionQuestionType)
+                  }}
+                  trigger={['click']}>
+                  <Button size="small" icon={<PlusOutlined />}>
+                    {t('decisions.questions.add')}
                   </Button>
-                  <Button size="small" icon={<PlusOutlined />} onClick={() => addQuestion('choice')}>
-                    {t('decisions.question.type.choice')}
-                  </Button>
-                  <Button size="small" icon={<PlusOutlined />} onClick={() => addQuestion('score')}>
-                    {t('decisions.question.type.score')}
-                  </Button>
-                </AddQuestionButtons>
+                </Dropdown>
               </SectionHeader>
               <QuestionsList>
                 {questions.map((question, index) => (
@@ -353,39 +341,19 @@ const DecisionPlaygroundPage: FC = () => {
 
           <ResultsPanel>
             {error && <Alert type="error" showIcon message={error} />}
-            {!response && !error && (
-              <EmptyResults>
-                <Empty description={t('decisions.result.empty')} />
-              </EmptyResults>
-            )}
+            {!response && !error && <EmptyResults>{t('decisions.result.empty')}</EmptyResults>}
             {response && (
               <>
-                <ResultSummary>
-                  <SummaryItem>
-                    <SummaryLabel>{t('decisions.result.model')}</SummaryLabel>
-                    <SummaryValue>{response.model}</SummaryValue>
-                  </SummaryItem>
-                  <SummaryItem>
-                    <SummaryLabel>{t('decisions.result.latency')}</SummaryLabel>
-                    <SummaryValue>{response.latencyMs} ms</SummaryValue>
-                  </SummaryItem>
-                  <SummaryItem>
-                    <SummaryLabel>{t('decisions.result.input_tokens')}</SummaryLabel>
-                    <SummaryValue>{formatTokenCount(response.usage?.inputTokens)}</SummaryValue>
-                  </SummaryItem>
-                  <SummaryItem>
-                    <SummaryLabel>{t('decisions.result.output_tokens')}</SummaryLabel>
-                    <SummaryValue>{formatTokenCount(response.usage?.outputTokens)}</SummaryValue>
-                  </SummaryItem>
+                <ResultMeta>
+                  <span>{response.latencyMs} ms</span>
+                  <span>
+                    {formatTokenCount(response.usage?.inputTokens)} in /{' '}
+                    {formatTokenCount(response.usage?.outputTokens)} out
+                  </span>
                   {estimatedCost !== undefined && (
-                    <SummaryItem>
-                      <SummaryLabel>{t('decisions.result.estimated_cost')}</SummaryLabel>
-                      <SummaryValue>
-                        ${estimatedCost < 0.01 ? estimatedCost.toFixed(6) : estimatedCost.toFixed(4)}
-                      </SummaryValue>
-                    </SummaryItem>
+                    <span>~${estimatedCost < 0.01 ? estimatedCost.toFixed(6) : estimatedCost.toFixed(4)}</span>
                   )}
-                </ResultSummary>
+                </ResultMeta>
                 <AnswersList>
                   {response.answers.map((answer) => (
                     <DecisionAnswerCard
@@ -483,12 +451,6 @@ const ModelOptionId = styled.span`
   font-size: 11px;
 `
 
-const ModelMeta = styled(Typography.Text)`
-  color: var(--color-text-3);
-  font-size: 12px;
-  white-space: nowrap;
-`
-
 const Workspace = styled.div`
   display: grid;
   grid-template-columns: minmax(380px, 0.95fr) minmax(380px, 1.05fr);
@@ -542,18 +504,6 @@ const SectionTitle = styled.div`
   color: var(--color-text);
 `
 
-const SectionHint = styled.div`
-  color: var(--color-text-3);
-  font-size: 12px;
-`
-
-const AddQuestionButtons = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-`
-
 const QuestionsList = styled.div`
   display: flex;
   flex-direction: column;
@@ -576,36 +526,17 @@ const EmptyResults = styled.div`
   flex: 1;
   align-items: center;
   justify-content: center;
-`
-
-const ResultSummary = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px;
-`
-
-const SummaryItem = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 10px;
-  border-radius: 8px;
-  background: var(--color-background-soft);
-  min-width: 0;
-`
-
-const SummaryLabel = styled.div`
   color: var(--color-text-3);
-  font-size: 11px;
+  font-size: 13px;
 `
 
-const SummaryValue = styled.div`
-  color: var(--color-text);
-  font-size: 13px;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+const ResultMeta = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--color-text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 `
 
 const AnswersList = styled.div`

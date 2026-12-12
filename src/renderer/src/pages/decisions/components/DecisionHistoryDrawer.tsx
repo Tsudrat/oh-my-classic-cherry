@@ -1,5 +1,6 @@
+import { DeleteOutlined } from '@ant-design/icons'
 import type { DecisionRunRecord } from '@renderer/types/decision'
-import { Button, Drawer, Empty, Popconfirm, Typography } from 'antd'
+import { Button, Drawer, Popconfirm, Typography } from 'antd'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import styled from 'styled-components'
@@ -28,14 +29,18 @@ const DecisionHistoryDrawer: FC<Props> = ({ open, history, onClose, onClear, onS
             okText={t('common.confirm')}
             cancelText={t('common.cancel')}
             onConfirm={onClear}>
-            <Button size="small" danger>
-              {t('decisions.history.clear')}
-            </Button>
+            <Button
+              size="small"
+              danger
+              type="text"
+              icon={<DeleteOutlined />}
+              aria-label={t('decisions.history.clear')}
+            />
           </Popconfirm>
         ) : null
       }>
       {history.length === 0 ? (
-        <Empty description={t('decisions.history.empty')} />
+        <EmptyState>{t('decisions.history.empty')}</EmptyState>
       ) : (
         <HistoryList>
           {history.map((record) => (
@@ -56,6 +61,13 @@ const DecisionHistoryDrawer: FC<Props> = ({ open, history, onClose, onClear, onS
     </Drawer>
   )
 }
+
+const EmptyState = styled.div`
+  padding: 48px 0;
+  text-align: center;
+  color: var(--color-text-3);
+  font-size: 13px;
+`
 
 const HistoryList = styled.div`
   display: flex;

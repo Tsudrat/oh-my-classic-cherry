@@ -996,38 +996,33 @@
   },
   "decisions": {
     "error": {
-      "aborted": "Decision run stopped."
+      "aborted": "Stopped."
     },
     "history": {
       "clear": "Clear",
-      "empty": "No decision runs yet.",
-      "no_input": "(empty input)",
-      "question_count": "{{count}} questions",
-      "title": "Run history"
+      "empty": "No runs yet.",
+      "no_input": "—",
+      "question_count": "{{count}}q",
+      "title": "History"
     },
     "input": {
-      "hint": "Text or valid JSON is sent as shared input.",
-      "placeholder": "Paste a ticket, chat transcript, application state, or JSON object...",
-      "title": "Shared input"
+      "placeholder": "Paste text or JSON…",
+      "title": "Input"
     },
     "model": {
-      "manual_help": "Choose a discovered decision model or type a Cloudflare model ID manually.",
-      "max_questions": "up to {{count}} questions",
-      "placeholder": "Select or enter a decision model"
+      "placeholder": "Model"
     },
     "provider": {
-      "configure": "Configure",
-      "not_configured": "Configure a Cloudflare account ID and API token before running decisions."
+      "configure": "Set up",
+      "not_configured": "Connect Cloudflare"
     },
     "question": {
-      "add_option": "Add",
-      "description_placeholder": "Description shown to the model",
-      "id": "Question ID",
-      "instructions": "Instructions",
-      "instructions_placeholder": "Ask a bounded question with clear evaluation criteria...",
-      "level_placeholder": "Level label",
-      "levels": "Score levels",
-      "options": "Choice options",
+      "add_option": "Add option",
+      "description_placeholder": "Description",
+      "id_placeholder": "id",
+      "instructions_placeholder": "Question…",
+      "level_placeholder": "Level",
+      "option_placeholder": "Option",
       "type": {
         "boolean": "Yes / No",
         "choice": "Choice",
@@ -1035,26 +1030,21 @@
       }
     },
     "questions": {
+      "add": "Question",
       "title": "Questions"
     },
-    "raw_response": "Raw response",
-    "request_preview": "Request preview",
+    "raw_response": "Raw",
+    "request_preview": "Request",
     "result": {
       "confidence": "Confidence",
       "confidence_hint": "Confidence reflects how concentrated the probability distribution is; it is not a correctness guarantee.",
-      "empty": "Run a decision to inspect probabilities, usage, and raw output.",
-      "estimated_cost": "Est. cost",
-      "input_tokens": "Input tokens",
-      "latency": "Latency",
-      "model": "Model",
+      "empty": "No run yet",
       "no": "No",
-      "output_tokens": "Output tokens",
-      "refusal_type": "Refusal",
-      "refused": "The model declined to answer this question.",
+      "refusal_type": "Refused",
       "yes": "Yes"
     },
-    "run": "Run decision",
-    "title": "Decision Playground"
+    "run": "Run",
+    "title": "Decisions"
   },
   "dialog": {
     "all_files": "All Files",
@@ -4983,7 +4973,7 @@
   },
   "title": {
     "code": "Code",
-    "decisions": "Decision Playground",
+    "decisions": "Decisions",
     "files": "Files",
     "home": "Home",
     "knowledge": "Knowledge Base",

@@ -996,38 +996,33 @@
   },
   "decisions": {
     "error": {
-      "aborted": "决策运行已停止。"
+      "aborted": "已停止。"
     },
     "history": {
       "clear": "清空",
-      "empty": "还没有决策运行记录。",
-      "no_input": "（空输入）",
-      "question_count": "{{count}} 个问题",
-      "title": "运行记录"
+      "empty": "暂无记录。",
+      "no_input": "—",
+      "question_count": "{{count}}q",
+      "title": "记录"
     },
     "input": {
-      "hint": "文本或合法 JSON 会作为共享输入发送。",
-      "placeholder": "粘贴工单、聊天记录、应用状态或 JSON 对象……",
-      "title": "共享输入"
+      "placeholder": "粘贴文本或 JSON…",
+      "title": "输入"
     },
     "model": {
-      "manual_help": "选择已发现的 decision model，或手动输入 Cloudflare 模型 ID。",
-      "max_questions": "最多 {{count}} 个问题",
-      "placeholder": "选择或输入 decision model"
+      "placeholder": "模型"
     },
     "provider": {
-      "configure": "前往配置",
-      "not_configured": "运行决策前，请先配置 Cloudflare Account ID 和 API Token。"
+      "configure": "设置",
+      "not_configured": "连接 Cloudflare"
     },
     "question": {
-      "add_option": "添加",
-      "description_placeholder": "展示给模型的描述",
-      "id": "问题 ID",
-      "instructions": "判定指令",
-      "instructions_placeholder": "提出边界清晰、评估标准明确的问题……",
-      "level_placeholder": "等级标签",
-      "levels": "评分等级",
-      "options": "选项",
+      "add_option": "添加选项",
+      "description_placeholder": "描述",
+      "id_placeholder": "id",
+      "instructions_placeholder": "问题…",
+      "level_placeholder": "等级",
+      "option_placeholder": "选项",
       "type": {
         "boolean": "是 / 否",
         "choice": "单选",
@@ -1035,26 +1030,21 @@
       }
     },
     "questions": {
+      "add": "问题",
       "title": "问题"
     },
-    "raw_response": "原始响应",
-    "request_preview": "请求预览",
+    "raw_response": "原始",
+    "request_preview": "请求",
     "result": {
       "confidence": "置信度",
       "confidence_hint": "置信度反映概率分布的集中程度，并不代表正确率保证。",
-      "empty": "运行一次决策，查看概率分布、用量和原始输出。",
-      "estimated_cost": "估算成本",
-      "input_tokens": "输入 Token",
-      "latency": "延迟",
-      "model": "模型",
+      "empty": "尚无运行",
       "no": "否",
-      "output_tokens": "输出 Token",
-      "refusal_type": "拒绝回答",
-      "refused": "模型拒绝回答这个问题。",
+      "refusal_type": "已拒绝",
       "yes": "是"
     },
-    "run": "运行决策",
-    "title": "决策工作台"
+    "run": "运行",
+    "title": "Decisions"
   },
   "dialog": {
     "all_files": "所有文件",
@@ -4983,7 +4973,7 @@
   },
   "title": {
     "code": "Code",
-    "decisions": "决策工作台",
+    "decisions": "Decisions",
     "files": "文件",
     "home": "首页",
     "knowledge": "知识库",

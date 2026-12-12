@@ -64,6 +64,7 @@ const QuestionEditor: FC<Props> = ({ question, onChange, onRemove }) => {
     <Container>
       <Header>
         <TypeSelect
+          size="small"
           value={question.type}
           onChange={updateType}
           options={[
@@ -72,16 +73,15 @@ const QuestionEditor: FC<Props> = ({ question, onChange, onRemove }) => {
             { value: 'score', label: t('decisions.question.type.score') }
           ]}
         />
+        <IdInput
+          size="small"
+          value={question.id}
+          placeholder={t('decisions.question.id_placeholder')}
+          spellCheck={false}
+          onChange={(event) => onChange({ ...question, id: event.target.value })}
+        />
         <Button type="text" danger icon={<DeleteOutlined />} onClick={onRemove} aria-label={t('common.delete')} />
       </Header>
-      <FieldLabel>{t('decisions.question.id')}</FieldLabel>
-      <Input
-        value={question.id}
-        placeholder="is_urgent"
-        spellCheck={false}
-        onChange={(event) => onChange({ ...question, id: event.target.value })}
-      />
-      <FieldLabel>{t('decisions.question.instructions')}</FieldLabel>
       <Input.TextArea
         value={question.instructions}
         placeholder={t('decisions.question.instructions_placeholder')}
@@ -89,24 +89,22 @@ const QuestionEditor: FC<Props> = ({ question, onChange, onRemove }) => {
         onChange={(event) => onChange({ ...question, instructions: event.target.value })}
       />
       {question.type !== 'boolean' && (
-        <>
-          <CriteriaHeader>
-            <FieldLabel>
-              {question.type === 'choice' ? t('decisions.question.options') : t('decisions.question.levels')}
-            </FieldLabel>
-            <Button type="text" size="small" icon={<PlusOutlined />} onClick={addCriterion}>
-              {t('decisions.question.add_option')}
-            </Button>
-          </CriteriaHeader>
+        <CriteriaList>
           {question.criteria.map((criterion, index) => (
             <CriterionRow key={index}>
               <Input
+                size="small"
                 value={criterion.value}
-                placeholder={question.type === 'choice' ? 'billing' : t('decisions.question.level_placeholder')}
+                placeholder={
+                  question.type === 'choice'
+                    ? t('decisions.question.option_placeholder')
+                    : t('decisions.question.level_placeholder')
+                }
                 spellCheck={false}
                 onChange={(event) => updateCriterion(index, { value: event.target.value })}
               />
               <Input
+                size="small"
                 value={criterion.description}
                 placeholder={t('decisions.question.description_placeholder')}
                 onChange={(event) => updateCriterion(index, { description: event.target.value })}
@@ -121,7 +119,14 @@ const QuestionEditor: FC<Props> = ({ question, onChange, onRemove }) => {
               />
             </CriterionRow>
           ))}
-        </>
+          <AddCriterionButton
+            type="text"
+            size="small"
+            icon={<PlusOutlined />}
+            onClick={addCriterion}
+            aria-label={t('decisions.question.add_option')}
+          />
+        </CriteriaList>
       )}
     </Container>
   )
@@ -139,26 +144,31 @@ const Container = styled.div`
 
 const Header = styled.div`
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 8px;
 `
 
 const TypeSelect = styled(Select<DecisionQuestionType>)`
-  min-width: 130px;
+  width: 112px;
+  flex-shrink: 0;
 `
 
-const FieldLabel = styled.div`
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-2);
+const IdInput = styled(Input)`
+  flex: 1;
+  min-width: 0;
 `
 
-const CriteriaHeader = styled.div`
+const CriteriaList = styled.div`
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 2px;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 8px;
+  border-left: 2px solid var(--color-border);
+`
+
+const AddCriterionButton = styled(Button)`
+  align-self: flex-start;
+  padding-inline: 4px;
 `
 
 const CriterionRow = styled.div`
