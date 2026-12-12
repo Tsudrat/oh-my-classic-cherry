@@ -1,5 +1,6 @@
+import { InfoCircleOutlined } from '@ant-design/icons'
 import type { DecisionAnswer, DecisionQuestion } from '@renderer/types/decision'
-import { Typography } from 'antd'
+import { Tooltip, Typography } from 'antd'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import styled from 'styled-components'
@@ -14,7 +15,8 @@ interface Props {
 const answerTypeLabelKeys = {
   boolean: 'decisions.question.type.boolean',
   choice: 'decisions.question.type.choice',
-  score: 'decisions.question.type.score'
+  score: 'decisions.question.type.score',
+  refusal: 'decisions.result.refusal_type'
 } as const
 
 const DecisionAnswerCard: FC<Props> = ({ answer, question }) => {
@@ -81,9 +83,14 @@ const DecisionAnswerCard: FC<Props> = ({ answer, question }) => {
         </>
       )}
 
-      {answer.confidence !== undefined && (
+      {answer.type === 'refusal' && <Instructions>{t('decisions.result.refused')}</Instructions>}
+
+      {'confidence' in answer && answer.confidence !== undefined && (
         <ConfidenceText>
           {t('decisions.result.confidence')}: {formatPercent(answer.confidence)}
+          <Tooltip title={t('decisions.result.confidence_hint')}>
+            <InfoCircleOutlined />
+          </Tooltip>
         </ConfidenceText>
       )}
     </Container>
@@ -191,6 +198,9 @@ const DistributionValue = styled.div`
 `
 
 const ConfidenceText = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--color-text-3);
   font-size: 12px;
 `

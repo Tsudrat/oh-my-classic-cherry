@@ -1041,6 +1041,7 @@
     "request_preview": "Request preview",
     "result": {
       "confidence": "Confidence",
+      "confidence_hint": "Confidence reflects how concentrated the probability distribution is; it is not a correctness guarantee.",
       "empty": "Run a decision to inspect probabilities, usage, and raw output.",
       "estimated_cost": "Est. cost",
       "input_tokens": "Input tokens",
@@ -1048,6 +1049,8 @@
       "model": "Model",
       "no": "No",
       "output_tokens": "Output tokens",
+      "refusal_type": "Refusal",
+      "refused": "The model declined to answer this question.",
       "yes": "Yes"
     },
     "run": "Run decision",
