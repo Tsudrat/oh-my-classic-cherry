@@ -339,6 +339,12 @@ describe('cloudflare decision service', () => {
     )
   })
 
+  it('includes the unexpected response shape when answers are missing', () => {
+    expect(() => normalizeCloudflareDecisionResponse({ state: 'completed', result: {} }, makeRequest(), 10)).toThrow(
+      'object keys: state, result'
+    )
+  })
+
   it('posts the canonical run body to the modern REST endpoint', async () => {
     const mockFetch = vi.fn().mockResolvedValue(
       new Response(
