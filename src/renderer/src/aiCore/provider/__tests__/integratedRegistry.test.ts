@@ -106,6 +106,12 @@ describe('Integrated Provider Registry', () => {
       expect(result).toBe('zhipu')
     })
 
+    it('should resolve cloudflare through the OpenAI-compatible runtime', () => {
+      const provider = createTestProvider('cloudflare', 'openai')
+      const result = getAiSdkProviderId(provider)
+      expect(result).toBe('openai-compatible')
+    })
+
     it('should resolve provider type mapping correctly', () => {
       const provider = createTestProvider('vertex-test', 'vertexai')
       const result = getAiSdkProviderId(provider)

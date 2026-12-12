@@ -334,6 +334,20 @@ describe('formatProviderApiHost', () => {
     })
   })
 
+  describe('Cloudflare provider', () => {
+    it('preserves the canonical /ai/v1 endpoint despite the client/v4 path segment', () => {
+      const provider = makeProvider({
+        id: 'cloudflare',
+        type: 'openai',
+        apiHost: 'https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1#'
+      })
+
+      const result = formatProviderApiHost(provider)
+
+      expect(result.apiHost).toBe('https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1')
+    })
+  })
+
   describe('Ollama provider', () => {
     it('strips trailing /v1 and appends /api', () => {
       const provider = makeProvider({
@@ -619,6 +633,26 @@ describe('providerToAiSdkConfig', () => {
       const settings = config.providerSettings as OpenAICompatibleProviderSettings
       expect(settings.name).toBe('cherryai')
       expect(typeof settings.fetch).toBe('function')
+    })
+  })
+
+  describe('Cloudflare builder', () => {
+    it('uses the modern /ai/v1 chat base URL and forwards the gateway header', async () => {
+      const rawProvider = makeProvider({
+        id: 'cloudflare',
+        type: 'openai',
+        apiHost: 'https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1#',
+        extra_headers: { 'cf-aig-gateway-id': 'test-gateway' }
+      })
+      const provider = formatProviderApiHost(rawProvider)
+
+      const config = await providerToAiSdkConfig(provider, makeModel('openai/gpt-4.1', 'cloudflare'))
+
+      expect(config.providerId).toBe('openai-compatible')
+      const settings = config.providerSettings as OpenAICompatibleProviderSettings
+      expect(settings.baseURL).toBe('https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1')
+      expect(settings.name).toBe('cloudflare')
+      expect(settings.headers?.['cf-aig-gateway-id']).toBe('test-gateway')
     })
   })
 

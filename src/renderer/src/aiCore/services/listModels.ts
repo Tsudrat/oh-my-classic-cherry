@@ -16,6 +16,13 @@ import store from '@renderer/store'
 import type { EndpointType, Model, ModelType, Provider } from '@renderer/types'
 import { SystemProviderIds } from '@renderer/types'
 import { formatApiHost, getDefaultGroupName, withoutTrailingSlash } from '@renderer/utils'
+import {
+  getCloudflareAiBaseUrl,
+  getCloudflareModelGroup,
+  isCloudflareDecisionModelId,
+  isCloudflareExtractionModelId,
+  parseCloudflareAccountId
+} from '@renderer/utils/cloudflare'
 import { isGeminiProvider, isOllamaProvider, isVertexProvider } from '@renderer/utils/provider'
 import { defaultAppHeaders } from '@shared/utils'
 import * as z from 'zod'
@@ -30,6 +37,9 @@ import {
 import {
   AIHubMixModelsResponseSchema,
   AnthropicModelsResponseSchema,
+  CloudflareCatalogResponseSchema,
+  type CloudflareWorkersModelSchema,
+  CloudflareWorkersModelsResponseSchema,
   GeminiModelsResponseSchema,
   GitHubModelsResponseSchema,
   NewApiModelsResponseSchema,
@@ -617,6 +627,178 @@ const gatewayFetcher: ModelFetcher = {
   }
 }
 
+function getCloudflareTokenPricing(pricing: Record<string, number> | null | undefined): Model['pricing'] | undefined {
+  if (!pricing) return undefined
+
+  const entries = Object.entries(pricing)
+  const input = entries.find(([key]) => key.toLowerCase().startsWith('input tokens'))?.[1]
+  const output = entries.find(([key]) => key.toLowerCase().startsWith('output tokens'))?.[1]
+  if (typeof input !== 'number' || typeof output !== 'number') return undefined
+
+  return {
+    input_per_million_tokens: input,
+    output_per_million_tokens: output,
+    currencySymbol: '$'
+  }
+}
+
+function isCloudflareNonChatModelId(modelId: string): boolean {
+  return isCloudflareDecisionModelId(modelId) || isCloudflareExtractionModelId(modelId)
+}
+
+type CloudflareWorkersModel = z.infer<typeof CloudflareWorkersModelSchema>
+type CloudflareMarketplaceModality = NonNullable<CloudflareWorkersModel['input_modalities']>[number]
+
+function getCloudflareMarketplaceTokenPricing(model: CloudflareWorkersModel): Model['pricing'] | undefined {
+  const costPerMillion = (modality: CloudflareMarketplaceModality, type: 'prompt' | 'completion') => {
+    const price = modality.pricing?.find((entry) => entry.type === type && entry.unit === 'token')
+    const cost = Number(price?.cost_usd)
+    return Number.isFinite(cost) ? Number((cost * 1_000_000).toFixed(6)) : undefined
+  }
+
+  const inputModality = model.input_modalities?.find((modality) => modality.type === 'text')
+  const outputModality = model.output_modalities?.find((modality) => modality.type === 'text')
+  const input = inputModality ? costPerMillion(inputModality, 'prompt') : undefined
+  const output = outputModality ? costPerMillion(outputModality, 'completion') : undefined
+  if (input === undefined || output === undefined) return undefined
+
+  return {
+    input_per_million_tokens: input,
+    output_per_million_tokens: output,
+    currencySymbol: '$'
+  }
+}
+
+function getCloudflareWorkersCapabilities(model: CloudflareWorkersModel): ModelType[] | undefined {
+  const capabilities: ModelType[] = []
+  if (model.input_modalities?.some((modality) => modality.type === 'image')) {
+    capabilities.push('vision')
+  }
+
+  const supportedParameters =
+    model.output_modalities?.find((modality) => modality.type === 'text')?.supported_parameters ?? {}
+  if ('tools' in supportedParameters) {
+    capabilities.push('function_calling')
+  }
+  if ('reasoning' in supportedParameters) {
+    capabilities.push('reasoning')
+  }
+
+  return capabilities.length > 0 ? capabilities : undefined
+}
+
+async function fetchCloudflareCatalogModels(provider: Provider, signal?: AbortSignal): Promise<Model[]> {
+  const catalogModels: z.infer<typeof CloudflareCatalogResponseSchema>['result'] = []
+  let page = 1
+  let totalCount = Number.POSITIVE_INFINITY
+
+  while (catalogModels.length < totalCount && page <= 10) {
+    const searchParams = new URLSearchParams({ per_page: '100', page: String(page) })
+    const response = await getFromApi({
+      url: `https://api.cloudflare.com/client/v4/ai/catalog/models?${searchParams.toString()}`,
+      headers: defaultHeaders(provider),
+      responseSchema: CloudflareCatalogResponseSchema,
+      abortSignal: signal
+    })
+
+    catalogModels.push(...response.result)
+    totalCount = response.result_info?.total_count ?? catalogModels.length
+    if (response.result.length === 0) break
+    page += 1
+  }
+
+  return dedup(
+    catalogModels.filter(
+      (model) =>
+        model.modality === 'text-generation' &&
+        model.request_formats?.includes('chat-completions') &&
+        !isCloudflareNonChatModelId(model.model_id)
+    ),
+    (model) => model.model_id
+  ).map((model) =>
+    toModel(model.model_id, provider, {
+      name: model.name || model.model_id,
+      description: model.description || undefined,
+      owned_by: model.author,
+      group: getCloudflareModelGroup(model.model_id),
+      pricing: getCloudflareTokenPricing(model.pricing)
+    })
+  )
+}
+
+async function fetchCloudflareWorkersModels(provider: Provider, signal?: AbortSignal): Promise<Model[]> {
+  const accountId = parseCloudflareAccountId(provider.apiHost)
+  if (!accountId) return []
+
+  const aiBaseUrl = getCloudflareAiBaseUrl(provider.apiHost)
+  const workersModels: z.infer<typeof CloudflareWorkersModelSchema>[] = []
+  let page = 1
+  let totalCount = Number.POSITIVE_INFINITY
+
+  while (workersModels.length < totalCount && page <= 10) {
+    const searchParams = new URLSearchParams({
+      task: 'Text Generation',
+      format: 'openrouter',
+      per_page: '100',
+      page: String(page)
+    })
+    const response = await getFromApi({
+      url: `${aiBaseUrl}/models/search?${searchParams.toString()}`,
+      headers: defaultHeaders(provider),
+      responseSchema: CloudflareWorkersModelsResponseSchema,
+      abortSignal: signal
+    })
+
+    const pageModels = response.data ?? response.result ?? []
+    workersModels.push(...pageModels)
+    totalCount = response.result_info?.total_count ?? workersModels.length
+    if (pageModels.length === 0) break
+    page += 1
+  }
+
+  const normalizedWorkersModels = workersModels.flatMap((model) => {
+    const id = model.id || model.canonical_slug || (model.name?.startsWith('@cf/') ? model.name : undefined)
+    if (!id || isCloudflareNonChatModelId(id)) return []
+    if (model.task && model.task.toLowerCase() !== 'text generation') return []
+    return [{ ...model, id }]
+  })
+
+  return dedup(normalizedWorkersModels, (model) => model.id).map((model) =>
+    toModel(model.id, provider, {
+      name: model.name && !model.name.startsWith('@cf/') ? model.name : model.id,
+      description: model.description || undefined,
+      owned_by: model.author || model.id.split('/')[1],
+      group: getCloudflareModelGroup(model.id),
+      pricing: getCloudflareMarketplaceTokenPricing(model),
+      providerCapabilities: getCloudflareWorkersCapabilities(model)
+    })
+  )
+}
+
+const cloudflareFetcher: ModelFetcher = {
+  match: (p) => p.id === SystemProviderIds.cloudflare,
+  fetch: async (provider, signal) => {
+    const [catalogResult, workersResult] = await Promise.allSettled([
+      fetchCloudflareCatalogModels(provider, signal),
+      fetchCloudflareWorkersModels(provider, signal)
+    ])
+
+    if (catalogResult.status === 'rejected') {
+      throw catalogResult.reason
+    }
+    if (workersResult.status === 'rejected') {
+      logger.warn('Failed to list Cloudflare Workers AI models; falling back to the public catalog', {
+        providerId: provider.id,
+        error: workersResult.reason instanceof Error ? workersResult.reason.message : String(workersResult.reason)
+      })
+    }
+
+    const catalogModels = catalogResult.value
+    const workersModels = workersResult.status === 'fulfilled' ? workersResult.value : []
+    return dedup([...workersModels, ...catalogModels], (model) => model.id)
+  }
+}
+
 /** Default fallback: OpenAI-compatible /models endpoint */
 const openAICompatibleFetcher: ModelFetcher = {
   match: () => true,
@@ -648,6 +830,7 @@ const fetchers: ModelFetcher[] = [
   openRouterFetcher,
   ppioFetcher,
   gatewayFetcher,
+  cloudflareFetcher,
   openAICompatibleFetcher // always-match fallback, must be last
 ]
 

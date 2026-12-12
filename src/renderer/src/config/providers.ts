@@ -14,6 +14,7 @@ import BurnCloudProviderLogo from '@renderer/assets/images/providers/burncloud.p
 import CephalonProviderLogo from '@renderer/assets/images/providers/cephalon.jpeg'
 import CerebrasProviderLogo from '@renderer/assets/images/providers/cerebras.webp'
 import CherryInProviderLogo from '@renderer/assets/images/providers/cherryin.png'
+import CloudflareProviderLogo from '@renderer/assets/images/providers/cloudflare.svg'
 import DeepSeekProviderLogo from '@renderer/assets/images/providers/deepseek.png'
 import DmxapiProviderLogo from '@renderer/assets/images/providers/DMXAPI.png'
 import FireworksProviderLogo from '@renderer/assets/images/providers/fireworks.png'
@@ -717,6 +718,16 @@ export const SYSTEM_PROVIDERS_CONFIG: Record<SystemProviderId, SystemProvider> =
     isSystem: true,
     enabled: false
   },
+  cloudflare: {
+    id: 'cloudflare',
+    name: 'Cloudflare',
+    type: 'openai',
+    apiKey: '',
+    apiHost: '',
+    models: [],
+    isSystem: true,
+    enabled: false
+  },
   cerebras: {
     id: 'cerebras',
     name: 'Cerebras AI',
@@ -809,6 +820,7 @@ export const PROVIDER_LOGO_MAP: AtLeast<SystemProviderId, string> = {
   huggingface: HuggingfaceProviderLogo,
   sophnet: SophnetProviderLogo,
   gateway: AIGatewayProviderLogo,
+  cloudflare: CloudflareProviderLogo,
   cerebras: CerebrasProviderLogo,
   mimo: MiMoProviderLogo
 } as const
@@ -1491,6 +1503,17 @@ export const PROVIDER_URLS: Record<SystemProviderId, ProviderUrls> = {
       apiKey: 'https://vercel.com/',
       docs: 'https://vercel.com/docs/ai-gateway',
       models: 'https://vercel.com/ai-gateway/models'
+    }
+  },
+  cloudflare: {
+    api: {
+      url: ''
+    },
+    websites: {
+      official: 'https://www.cloudflare.com/ai-gateway/',
+      apiKey: 'https://dash.cloudflare.com/profile/api-tokens',
+      docs: 'https://developers.cloudflare.com/ai-gateway/usage/rest-api/',
+      models: 'https://developers.cloudflare.com/ai/models/'
     }
   },
   cerebras: {

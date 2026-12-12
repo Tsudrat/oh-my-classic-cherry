@@ -3582,6 +3582,16 @@ const migrateConfig = {
       logger.error('migrate 214 error', error as Error)
       return state
     }
+  },
+  '215': (state: RootState) => {
+    try {
+      addProvider(state, SystemProviderIds.cloudflare)
+      logger.info('migrate 215 success')
+      return state
+    } catch (error) {
+      logger.error('migrate 215 error', error as Error)
+      return state
+    }
   }
 }
 

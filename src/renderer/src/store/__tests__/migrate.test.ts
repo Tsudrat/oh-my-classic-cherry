@@ -46,6 +46,28 @@ describe('store migrations', () => {
     })
   })
 
+  describe('migration 215: Cloudflare provider registration', () => {
+    it('adds the Cloudflare system provider once', async () => {
+      const state = {
+        llm: {
+          providers: []
+        },
+        _persist: { version: 214, rehydrated: false }
+      }
+
+      const migrated: any = await migrate(state, 215)
+      const cloudflareProviders = migrated.llm.providers.filter((provider: any) => provider.id === 'cloudflare')
+
+      expect(cloudflareProviders).toHaveLength(1)
+      expect(cloudflareProviders[0]).toMatchObject({
+        id: 'cloudflare',
+        name: 'Cloudflare',
+        type: 'openai',
+        isSystem: true
+      })
+    })
+  })
+
   describe('migration 209: mcp-auto-install package repair', () => {
     it('replaces only the stale package name while preserving command and extra args', async () => {
       const state = {

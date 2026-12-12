@@ -244,6 +244,73 @@ const REAL_VERCEL_GATEWAY = {
   ]
 }
 
+const REAL_CLOUDFLARE_CATALOG = {
+  result: [
+    {
+      model_id: 'openai/gpt-4.1',
+      name: 'GPT-4.1',
+      description: 'OpenAI flagship model',
+      modality: 'text-generation',
+      author: 'openai',
+      request_formats: ['responses', 'chat-completions'],
+      pricing: {
+        'Input tokens (per 1M)': 2,
+        'Output tokens (per 1M)': 8
+      }
+    },
+    {
+      model_id: 'openai/decisions',
+      name: 'OpenAI Decisions',
+      modality: 'text-generation',
+      author: 'openai',
+      request_formats: null
+    },
+    {
+      model_id: 'black-forest-labs/flux-2-pro',
+      name: 'FLUX.2 Pro',
+      modality: 'text-to-image',
+      author: 'black-forest-labs',
+      request_formats: null
+    }
+  ],
+  result_info: { count: 3, page: 1, per_page: 100, total_count: 3 }
+}
+
+const REAL_CLOUDFLARE_WORKERS_MODELS = {
+  data: [
+    {
+      schema_version: '2.4',
+      id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      name: 'Meta: Llama 3.3 70B Instruct FP8 Fast',
+      description: 'Meta Llama model',
+      input_modalities: [
+        {
+          type: 'text',
+          pricing: [{ type: 'prompt', unit: 'token', cost_usd: '0.00000029' }]
+        },
+        { type: 'image' }
+      ],
+      output_modalities: [
+        {
+          type: 'text',
+          supported_parameters: {
+            tools: { type: 'boolean' },
+            reasoning: { type: 'boolean' }
+          },
+          pricing: [{ type: 'completion', unit: 'token', cost_usd: '0.00000089' }]
+        }
+      ],
+      openrouter: { slug: 'meta-llama/llama-3.3-70b-instruct' }
+    },
+    {
+      id: '@cf/cloudflare/clef-2',
+      name: 'Clef 2',
+      description: 'Decision model',
+      author: 'cloudflare'
+    }
+  ]
+}
+
 // From https://aihubmix.com/api/v1/models (custom schema with model_id/model_name)
 const REAL_AIHUBMIX = {
   data: [
@@ -1027,6 +1094,94 @@ describe('listModels', () => {
       )
       expect(models).toHaveLength(1)
       expect(models[0].name).toBe('openai/gpt-4o')
+    })
+  })
+
+  describe('Cloudflare AI Gateway', () => {
+    const cloudflareProvider = () =>
+      makeProvider({
+        id: 'cloudflare',
+        type: 'openai',
+        apiHost: 'https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1#',
+        extra_headers: { 'cf-aig-gateway-id': 'test-gateway' }
+      })
+
+    it('merges catalog and Workers AI chat models while excluding decision and non-chat models', async () => {
+      mockGetFromApi.mockImplementation(({ url }: { url: string }) => {
+        if (url.includes('/ai/catalog/models')) {
+          return Promise.resolve({ value: REAL_CLOUDFLARE_CATALOG })
+        }
+        if (url.includes('/ai/models/search')) {
+          return Promise.resolve({ value: REAL_CLOUDFLARE_WORKERS_MODELS })
+        }
+        return Promise.reject(new Error(`unexpected url: ${url}`))
+      })
+
+      const models = await listModels(cloudflareProvider())
+
+      expect(mockGetFromApi).toHaveBeenCalledTimes(2)
+      const urls = mockGetFromApi.mock.calls.map(([request]) => request.url)
+      expect(urls).toContain('https://api.cloudflare.com/client/v4/ai/catalog/models?per_page=100&page=1')
+      expect(urls).toContain(
+        'https://api.cloudflare.com/client/v4/accounts/test-account/ai/models/search?task=Text+Generation&format=openrouter&per_page=100&page=1'
+      )
+      for (const [request] of mockGetFromApi.mock.calls) {
+        expect(request.headers).toMatchObject({
+          Authorization: 'Bearer sk-test',
+          'cf-aig-gateway-id': 'test-gateway'
+        })
+      }
+
+      assertValidModels(models)
+      expect(models.map((model) => model.id)).toEqual(['@cf/meta/llama-3.3-70b-instruct-fp8-fast', 'openai/gpt-4.1'])
+      expect(models[0]).toMatchObject({
+        provider: 'cloudflare',
+        group: 'meta',
+        owned_by: 'meta',
+        pricing: {
+          input_per_million_tokens: 0.29,
+          output_per_million_tokens: 0.89,
+          currencySymbol: '$'
+        },
+        providerCapabilities: ['vision', 'function_calling', 'reasoning']
+      })
+      expect(models[1]).toMatchObject({
+        provider: 'cloudflare',
+        group: 'openai',
+        owned_by: 'openai',
+        pricing: {
+          input_per_million_tokens: 2,
+          output_per_million_tokens: 8,
+          currencySymbol: '$'
+        }
+      })
+    })
+
+    it('still returns public catalog chat models when Workers AI discovery fails', async () => {
+      mockGetFromApi.mockImplementation(({ url }: { url: string }) => {
+        if (url.includes('/ai/catalog/models')) {
+          return Promise.resolve({ value: REAL_CLOUDFLARE_CATALOG })
+        }
+        return Promise.reject(new Error('unauthorized'))
+      })
+
+      const models = await listModels(cloudflareProvider())
+
+      expect(models.map((model) => model.id)).toEqual(['openai/gpt-4.1'])
+    })
+
+    it('returns only the public catalog when no account endpoint is configured', async () => {
+      mockGetFromApi.mockImplementation(({ url }: { url: string }) => {
+        if (url.includes('/ai/catalog/models')) {
+          return Promise.resolve({ value: REAL_CLOUDFLARE_CATALOG })
+        }
+        return Promise.reject(new Error(`unexpected url: ${url}`))
+      })
+
+      const models = await listModels(makeProvider({ id: 'cloudflare', apiHost: '' }))
+
+      expect(mockGetFromApi).toHaveBeenCalledTimes(1)
+      expect(models.map((model) => model.id)).toEqual(['openai/gpt-4.1'])
     })
   })
 
