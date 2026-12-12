@@ -14,13 +14,13 @@ import { Avatar, Tooltip } from 'antd'
 import {
   FileSearch,
   Folder,
+  GitFork,
   Languages,
   MessageSquare,
   Monitor,
   Moon,
   NotepadText,
   Palette,
-  Scale,
   Settings,
   Sun
 } from 'lucide-react'
@@ -104,7 +104,7 @@ const MainMenus: FC = () => {
     assistants: <MessageSquare size={18} className="icon" />,
     paintings: <Palette size={18} className="icon" />,
     translate: <Languages size={18} className="icon" />,
-    decisions: <Scale size={18} className="icon" />,
+    decisions: <GitFork size={18} className="icon" />,
     knowledge: <FileSearch size={18} className="icon" />,
     files: <Folder size={18} className="icon" />,
     notes: <NotepadText size={18} className="icon" />

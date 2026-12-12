@@ -996,38 +996,33 @@
   },
   "decisions": {
     "error": {
-      "aborted": "決策執行已停止。"
+      "aborted": "已停止。"
     },
     "history": {
       "clear": "清空",
-      "empty": "尚無決策執行紀錄。",
-      "no_input": "（空輸入）",
-      "question_count": "{{count}} 個問題",
-      "title": "執行紀錄"
+      "empty": "尚無紀錄。",
+      "no_input": "—",
+      "question_count": "{{count}}q",
+      "title": "紀錄"
     },
     "input": {
-      "hint": "文字或合法 JSON 會作為共享輸入送出。",
-      "placeholder": "貼上工單、聊天紀錄、應用程式狀態或 JSON 物件……",
-      "title": "共享輸入"
+      "placeholder": "貼上文字或 JSON…",
+      "title": "輸入"
     },
     "model": {
-      "manual_help": "選擇已發現的 decision model，或手動輸入 Cloudflare 模型 ID。",
-      "max_questions": "最多 {{count}} 個問題",
-      "placeholder": "選擇或輸入 decision model"
+      "placeholder": "模型"
     },
     "provider": {
-      "configure": "前往設定",
-      "not_configured": "執行決策前，請先設定 Cloudflare Account ID 和 API Token。"
+      "configure": "設定",
+      "not_configured": "連接 Cloudflare"
     },
     "question": {
-      "add_option": "新增",
-      "description_placeholder": "展示給模型的描述",
-      "id": "問題 ID",
-      "instructions": "判定指令",
-      "instructions_placeholder": "提出邊界清楚、評估標準明確的問題……",
-      "level_placeholder": "等級標籤",
-      "levels": "評分等級",
-      "options": "選項",
+      "add_option": "新增選項",
+      "description_placeholder": "描述",
+      "id_placeholder": "id",
+      "instructions_placeholder": "問題…",
+      "level_placeholder": "等級",
+      "option_placeholder": "選項",
       "type": {
         "boolean": "是 / 否",
         "choice": "單選",
@@ -1035,26 +1030,21 @@
       }
     },
     "questions": {
+      "add": "問題",
       "title": "問題"
     },
-    "raw_response": "原始回應",
-    "request_preview": "請求預覽",
+    "raw_response": "原始",
+    "request_preview": "請求",
     "result": {
       "confidence": "置信度",
       "confidence_hint": "置信度反映機率分布的集中程度，並不代表正確率保證。",
-      "empty": "執行一次決策，查看機率分布、用量和原始輸出。",
-      "estimated_cost": "估算成本",
-      "input_tokens": "輸入 Token",
-      "latency": "延遲",
-      "model": "模型",
+      "empty": "尚無執行",
       "no": "否",
-      "output_tokens": "輸出 Token",
-      "refusal_type": "拒絕回答",
-      "refused": "模型拒絕回答這個問題。",
+      "refusal_type": "已拒絕",
       "yes": "是"
     },
-    "run": "執行決策",
-    "title": "決策工作台"
+    "run": "執行",
+    "title": "Decisions"
   },
   "dialog": {
     "all_files": "所有檔案",
@@ -4983,7 +4973,7 @@
   },
   "title": {
     "code": "程式碼",
-    "decisions": "決策工作台",
+    "decisions": "Decisions",
     "files": "檔案",
     "home": "首頁",
     "knowledge": "知識庫",

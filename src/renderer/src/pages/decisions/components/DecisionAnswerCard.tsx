@@ -12,23 +12,20 @@ interface Props {
   question?: DecisionQuestion
 }
 
-const answerTypeLabelKeys = {
-  boolean: 'decisions.question.type.boolean',
-  choice: 'decisions.question.type.choice',
-  score: 'decisions.question.type.score',
-  refusal: 'decisions.result.refusal_type'
-} as const
-
 const DecisionAnswerCard: FC<Props> = ({ answer, question }) => {
   const { t } = useTranslation()
 
   return (
     <Container>
       <Header>
-        <QuestionTitle>{answer.questionId}</QuestionTitle>
-        <TypeBadge>{t(answerTypeLabelKeys[answer.type])}</TypeBadge>
+        {question?.instructions ? (
+          <Tooltip title={question.instructions}>
+            <QuestionTitle>{answer.questionId}</QuestionTitle>
+          </Tooltip>
+        ) : (
+          <QuestionTitle>{answer.questionId}</QuestionTitle>
+        )}
       </Header>
-      {question?.instructions ? <Instructions>{question.instructions}</Instructions> : null}
 
       {answer.type === 'boolean' && (
         <>
@@ -83,7 +80,7 @@ const DecisionAnswerCard: FC<Props> = ({ answer, question }) => {
         </>
       )}
 
-      {answer.type === 'refusal' && <Instructions>{t('decisions.result.refused')}</Instructions>}
+      {answer.type === 'refusal' && <MainValue>{t('decisions.result.refusal_type')}</MainValue>}
 
       {'confidence' in answer && answer.confidence !== undefined && (
         <ConfidenceText>
@@ -137,20 +134,6 @@ const Header = styled.div`
 const QuestionTitle = styled(Typography.Text)`
   font-weight: 700;
   color: var(--color-text);
-`
-
-const TypeBadge = styled.span`
-  padding: 2px 7px;
-  border-radius: 999px;
-  color: var(--color-primary);
-  background: var(--color-primary-soft);
-  font-size: 11px;
-  white-space: nowrap;
-`
-
-const Instructions = styled.div`
-  color: var(--color-text-2);
-  font-size: 12px;
 `
 
 const MainValue = styled.div`
