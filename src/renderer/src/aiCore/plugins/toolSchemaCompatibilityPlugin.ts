@@ -1,4 +1,4 @@
-import type { JSONSchema7, JSONSchema7Definition, LanguageModelV3CallOptions } from '@ai-sdk/provider'
+import type { JSONSchema7, JSONSchema7Definition, LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { definePlugin } from '@cherrystudio/ai-core'
 import { loggerService } from '@logger'
 import type { LanguageModelMiddleware } from 'ai'
@@ -114,13 +114,13 @@ function hasUntypedArray(schema: JSONSchema7Definition): boolean {
 
 function createMiddleware(dropUntypedArrays: boolean): LanguageModelMiddleware {
   return {
-    specificationVersion: 'v3',
+    specificationVersion: 'v4',
     transformParams: async ({ params }) => {
       if (!params.tools) return params
 
       let changed = false
       const droppedTools: string[] = []
-      const tools: NonNullable<LanguageModelV3CallOptions['tools']> = []
+      const tools: NonNullable<LanguageModelV4CallOptions['tools']> = []
       for (const tool of params.tools) {
         if (tool.type !== 'function') {
           tools.push(tool)

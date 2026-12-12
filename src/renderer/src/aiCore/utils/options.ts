@@ -1,6 +1,6 @@
 import type { BedrockProviderOptions } from '@ai-sdk/amazon-bedrock'
 import { type AnthropicProviderOptions } from '@ai-sdk/anthropic'
-import type { GoogleGenerativeAIProviderOptions } from '@ai-sdk/google'
+import type { GoogleLanguageModelOptions as GoogleGenerativeAIProviderOptions } from '@ai-sdk/google'
 import type { OpenAIResponsesProviderOptions } from '@ai-sdk/openai'
 import type { XaiResponsesProviderOptions } from '@ai-sdk/xai'
 import { loggerService } from '@logger'
@@ -626,10 +626,10 @@ function buildAIGatewayOptions(
     // provider's namespace; these Alibaba models use the Alibaba adapter.
     return buildGenericProviderOptions('alibaba', assistant, model, capabilities)
   } else if (model.provider === SystemProviderIds.gateway && getCurrentCatalogThinkingType(model) === 'inkling') {
-    // Inkling is multi-provider on AI Gateway, and AI SDK v6 has no portable
-    // top-level reasoning option. DeepInfra, Fireworks, and Boundless all use
-    // OpenAI-compatible reasoning_effort-shaped options; Fireworks rejects
-    // Inkling's minimal tier, so clamp that namespace to low.
+    // Inkling is multi-provider on AI Gateway, so a single portable reasoning
+    // option cannot express the per-serving-provider clamping below. DeepInfra,
+    // Fireworks, and Boundless all use OpenAI-compatible reasoning_effort-shaped
+    // options; Fireworks rejects Inkling's minimal tier, so clamp that namespace to low.
     const deepinfraOptions = buildGenericProviderOptions('deepinfra', assistant, model, capabilities)
       .deepinfra as Record<string, unknown>
     const fireworksOptions = { ...deepinfraOptions }

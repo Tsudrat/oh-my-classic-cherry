@@ -1,11 +1,12 @@
 /**
  * Telemetry Plugin for AI SDK Integration
  *
- * 在 transformParams 钩子中注入 experimental_telemetry 参数，
+ * 在 transformParams 钩子中注入 telemetry 参数，
  * 实现 AI SDK trace 与现有手动 trace 系统的统一
  * 集成 AiSdkSpanAdapter 将 AI SDK trace 数据转换为现有格式
  */
 
+import { LegacyOpenTelemetry } from '@ai-sdk/otel'
 import type { AiPlugin } from '@cherrystudio/ai-core'
 import { definePlugin, type StreamTextParams, type StreamTextResult } from '@cherrystudio/ai-core'
 import { loggerService } from '@logger'
@@ -14,7 +15,7 @@ import { context as otelContext, trace } from '@opentelemetry/api'
 import { currentSpan } from '@renderer/services/SpanManagerService'
 import { webTraceService } from '@renderer/services/WebTraceService'
 import type { Assistant } from '@renderer/types'
-import type { TelemetrySettings } from 'ai'
+import type { TelemetryOptions } from 'ai'
 
 import { AiSdkSpanAdapter } from '../trace/AiSdkSpanAdapter'
 
@@ -373,27 +374,15 @@ export function createTelemetryPlugin(config: TelemetryPluginConfig): AiPlugin<S
       // 创建适配器包装的 tracer，传入获取到的父 SpanContext
       const adapterTracer = new AdapterTracer(originalTracer, effectiveTopicId, modelName, parentSpanContext)
 
-      // 注入 AI SDK telemetry 配置
+      // 注入 AI SDK telemetry 配置。OpenTelemetry integration 负责把事件转成 spans，
+      // AdapterTracer 保留现有的 SpanEntity 转换通道。
       const telemetryConfig = {
         isEnabled: true,
         recordInputs,
         recordOutputs,
-        tracer: adapterTracer,
         functionId: `ai-request-${context.requestId}`,
-        metadata: {
-          providerId: context.providerId,
-          modelId: context.modelId,
-          topicId: effectiveTopicId,
-          requestId: context.requestId,
-          modelName: modelName,
-          // 确保topicId也作为标准属性传递
-          'trace.topicId': effectiveTopicId,
-          'trace.modelName': modelName,
-          // 添加父span信息用于调试（只在有值时添加）
-          ...(parentSpanContext?.spanId && { parentSpanId: parentSpanContext.spanId }),
-          ...(parentSpanContext?.traceId && { parentTraceId: parentSpanContext.traceId })
-        }
-      } satisfies TelemetrySettings
+        integrations: new LegacyOpenTelemetry({ tracer: adapterTracer as unknown as Tracer })
+      } satisfies TelemetryOptions
 
       // 如果有父span，尝试在telemetry配置中设置父上下文
       if (parentSpan) {
@@ -426,13 +415,12 @@ export function createTelemetryPlugin(config: TelemetryPluginConfig): AiPlugin<S
         parentSpanId: parentSpanContext?.spanId,
         parentTraceId: parentSpanContext?.traceId,
         functionId: telemetryConfig.functionId,
-        hasTracer: !!telemetryConfig.tracer,
-        tracerType: telemetryConfig.tracer?.constructor?.name || 'unknown'
+        hasIntegration: !!telemetryConfig.integrations
       })
 
       return {
         ...params,
-        experimental_telemetry: telemetryConfig
+        telemetry: telemetryConfig
       }
     }
   })

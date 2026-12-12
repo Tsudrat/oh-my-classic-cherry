@@ -2,7 +2,7 @@
  * Anthropic Prompt Caching Middleware
  * @see https://ai-sdk.dev/providers/ai-sdk-providers/anthropic#cache-control
  */
-import type { LanguageModelV3Message } from '@ai-sdk/provider'
+import type { LanguageModelV4Message } from '@ai-sdk/provider'
 import { definePlugin } from '@cherrystudio/ai-core/core/plugins'
 import { estimateTextTokens } from '@renderer/services/TokenService'
 import type { Provider } from '@renderer/types'
@@ -12,7 +12,7 @@ const cacheProviderOptions = {
   anthropic: { cacheControl: { type: 'ephemeral' } }
 }
 
-function estimateContentTokens(content: LanguageModelV3Message['content']): number {
+function estimateContentTokens(content: LanguageModelV4Message['content']): number {
   if (typeof content === 'string') return estimateTextTokens(content)
   if (Array.isArray(content)) {
     return content.reduce((acc, part) => {
@@ -27,7 +27,7 @@ function estimateContentTokens(content: LanguageModelV3Message['content']): numb
 
 function anthropicCacheMiddleware(provider: Provider): LanguageModelMiddleware {
   return {
-    specificationVersion: 'v3',
+    specificationVersion: 'v4',
     transformParams: async ({ params }) => {
       const settings = provider.anthropicCacheControl
       if (!settings?.tokenThreshold || !Array.isArray(params.prompt) || params.prompt.length === 0) {
@@ -75,7 +75,7 @@ function anthropicCacheMiddleware(provider: Provider): LanguageModelMiddleware {
           messages[i] = {
             ...msg,
             content: newContent
-          } as LanguageModelV3Message
+          } as LanguageModelV4Message
           cachedCount++
         }
       }

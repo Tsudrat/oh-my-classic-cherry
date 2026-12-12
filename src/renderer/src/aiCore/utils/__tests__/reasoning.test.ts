@@ -1533,10 +1533,11 @@ describe('reasoning utils', () => {
     })
 
     it('should not include reasoning summary for o1-pro', async () => {
-      const { isReasoningModel, isOpenAIDeepResearchModel, isSupportedReasoningEffortOpenAIModel } =
+      const { isReasoningModel, isOpenAIModel, isOpenAIDeepResearchModel, isSupportedReasoningEffortOpenAIModel } =
         await import('@renderer/config/models')
 
       vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isOpenAIModel).mockReturnValue(true)
       vi.mocked(isOpenAIDeepResearchModel).mockReturnValue(false)
       vi.mocked(isSupportedReasoningEffortOpenAIModel).mockReturnValue(true)
       vi.mocked(getStoreSetting).mockReturnValue({ summaryText: 'off' } as any)
@@ -1558,7 +1559,7 @@ describe('reasoning utils', () => {
       const result = getOpenAIReasoningParams(assistant, model)
       expect(result).toEqual({
         reasoningEffort: 'high',
-        reasoningSummary: undefined
+        reasoningSummary: null
       })
     })
 

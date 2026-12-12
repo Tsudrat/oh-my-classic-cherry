@@ -1,4 +1,4 @@
-import type { LanguageModelV3Content, LanguageModelV3StreamPart } from '@ai-sdk/provider'
+import type { LanguageModelV4Content, LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { getPotentialStartIndex } from '@renderer/utils/getPotentialIndex'
 import type { LanguageModelMiddleware } from 'ai'
 
@@ -20,11 +20,11 @@ export function extractDelimitedReasoningMiddleware({
   startWithReasoning?: boolean
 }): LanguageModelMiddleware {
   return {
-    specificationVersion: 'v3',
+    specificationVersion: 'v4',
     wrapGenerate: async ({ doGenerate }) => {
       const { content, ...rest } = await doGenerate()
 
-      const transformedContent: LanguageModelV3Content[] = []
+      const transformedContent: LanguageModelV4Content[] = []
       for (const part of content) {
         if (part.type !== 'text') {
           transformedContent.push(part)
@@ -93,11 +93,11 @@ export function extractDelimitedReasoningMiddleware({
         }
       > = {}
 
-      let delayedTextStart: LanguageModelV3StreamPart | undefined
+      let delayedTextStart: LanguageModelV4StreamPart | undefined
 
       return {
         stream: stream.pipeThrough(
-          new TransformStream<LanguageModelV3StreamPart, LanguageModelV3StreamPart>({
+          new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
             transform: (chunk, controller) => {
               if (chunk.type === 'text-start') {
                 delayedTextStart = chunk

@@ -234,7 +234,7 @@ export async function convertFileBlockToFilePart(fileBlock: FileMessageBlock, mo
 
       return {
         type: 'file',
-        data: base64Data.data,
+        data: { type: 'data', data: base64Data.data },
         mediaType: base64Data.mime,
         filename: file.origin_name
       }
@@ -261,7 +261,7 @@ export async function convertFileBlockToFilePart(fileBlock: FileMessageBlock, mo
 
       return {
         type: 'file',
-        data: base64Data.base64,
+        data: { type: 'data', data: base64Data.base64 },
         mediaType: mediaType,
         filename: file.origin_name
       }

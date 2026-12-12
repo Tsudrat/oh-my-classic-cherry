@@ -1,6 +1,6 @@
 import type { BedrockProviderOptions } from '@ai-sdk/amazon-bedrock'
 import type { AnthropicProviderOptions } from '@ai-sdk/anthropic'
-import type { GoogleGenerativeAIProviderOptions } from '@ai-sdk/google'
+import type { GoogleLanguageModelOptions as GoogleGenerativeAIProviderOptions } from '@ai-sdk/google'
 import type { OpenAIResponsesProviderOptions } from '@ai-sdk/openai'
 import type { XaiResponsesProviderOptions } from '@ai-sdk/xai'
 import type OpenAI from '@cherrystudio/openai'
@@ -937,10 +937,14 @@ export function getOpenAIReasoningParams(
 
   let reasoningSummary: OpenAIReasoningSummary = undefined
 
+  // AI SDK 7 defaults Responses reasoning summaries to `detailed` whenever
+  // reasoning is enabled and this field is undefined. Preserve omcc's previous
+  // omission behavior by explicitly disabling summaries unless the user chose
+  // one of the summary modes.
   if (model.id.includes('o1-pro')) {
-    reasoningSummary = undefined
+    reasoningSummary = null
   } else {
-    reasoningSummary = summaryText
+    reasoningSummary = summaryText ?? null
   }
 
   // OpenAI 推理参数

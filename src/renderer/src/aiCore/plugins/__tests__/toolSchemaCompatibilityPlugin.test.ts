@@ -1,18 +1,18 @@
-import type { LanguageModelV3CallOptions } from '@ai-sdk/provider'
+import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { describe, expect, it } from 'vitest'
 
 import { createToolSchemaCompatibilityPlugin } from '../toolSchemaCompatibilityPlugin'
 
-async function runMiddleware(params: LanguageModelV3CallOptions, dropUntypedArrays = false) {
+async function runMiddleware(params: LanguageModelV4CallOptions, dropUntypedArrays = false) {
   const plugin = createToolSchemaCompatibilityPlugin({ dropUntypedArrays })
   const context: {
-    middlewares: Array<{ transformParams: (options: Record<string, unknown>) => Promise<LanguageModelV3CallOptions> }>
+    middlewares: Array<{ transformParams: (options: Record<string, unknown>) => Promise<LanguageModelV4CallOptions> }>
   } = { middlewares: [] }
   void plugin.configureContext?.(context as never)
   return context.middlewares[0].transformParams({ params, type: 'generate', model: {} })
 }
 
-function makeParams(inputSchema: Record<string, unknown>, strict = false): LanguageModelV3CallOptions {
+function makeParams(inputSchema: Record<string, unknown>, strict = false): LanguageModelV4CallOptions {
   return {
     prompt: [],
     tools: [
