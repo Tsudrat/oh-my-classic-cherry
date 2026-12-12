@@ -161,7 +161,11 @@ describe('messageConverter', () => {
         role: 'user',
         content: [
           { type: 'text', text: 'Describe this picture' },
-          { type: 'image', image: 'https://example.com/cat.png' }
+          {
+            type: 'file',
+            data: { type: 'url', url: new URL('https://example.com/cat.png') },
+            mediaType: 'image'
+          }
         ]
       })
     })
@@ -178,7 +182,7 @@ describe('messageConverter', () => {
         role: 'user',
         content: [
           { type: 'text', text: 'Check this image' },
-          { type: 'image', image: 'iVBORw0KGgoAAAANS', mediaType: 'image/png' }
+          { type: 'file', data: { type: 'data', data: 'iVBORw0KGgoAAAANS' }, mediaType: 'image/png' }
         ]
       })
     })
@@ -195,7 +199,11 @@ describe('messageConverter', () => {
         role: 'user',
         content: [
           { type: 'text', text: 'Check this' },
-          { type: 'image', image: 'AAABBBCCC' }
+          {
+            type: 'file',
+            data: { type: 'data', data: 'AAABBBCCC' },
+            mediaType: 'image'
+          }
         ]
       })
     })
@@ -486,7 +494,11 @@ describe('messageConverter', () => {
           role: 'user',
           content: [
             { type: 'text', text: 'Increase the brightness' },
-            { type: 'image', image: 'https://example.com/preview.png' }
+            {
+              type: 'file',
+              data: { type: 'url', url: new URL('https://example.com/preview.png') },
+              mediaType: 'image'
+            }
           ]
         }
       ])
@@ -528,7 +540,11 @@ describe('messageConverter', () => {
           role: 'user',
           content: [
             { type: 'text', text: 'Apply the edits' },
-            { type: 'image', image: 'https://example.com/reference.png' }
+            {
+              type: 'file',
+              data: { type: 'url', url: new URL('https://example.com/reference.png') },
+              mediaType: 'image'
+            }
           ]
         }
       ])
@@ -631,7 +647,11 @@ describe('messageConverter', () => {
           role: 'user',
           content: [
             { type: 'text', text: 'Final request' },
-            { type: 'image', image: 'https://example.com/new.png' }
+            {
+              type: 'file',
+              data: { type: 'url', url: new URL('https://example.com/new.png') },
+              mediaType: 'image'
+            }
           ]
         }
       ])
@@ -689,7 +709,13 @@ describe('messageConverter', () => {
         },
         {
           role: 'user',
-          content: [{ type: 'image', image: 'https://example.com/preview.png' }]
+          content: [
+            {
+              type: 'file',
+              data: { type: 'url', url: new URL('https://example.com/preview.png') },
+              mediaType: 'image'
+            }
+          ]
         }
       ])
     })

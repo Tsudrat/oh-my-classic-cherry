@@ -1,4 +1,4 @@
-import type { LanguageModelV3StreamPart } from '@ai-sdk/provider'
+import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -7,9 +7,9 @@ import {
   GEMMA_CHANNEL_OPEN
 } from '../extractors/gemmaChannelMiddleware'
 
-async function collectStream(parts: LanguageModelV3StreamPart[]): Promise<LanguageModelV3StreamPart[]> {
+async function collectStream(parts: LanguageModelV4StreamPart[]): Promise<LanguageModelV4StreamPart[]> {
   const middleware = createGemmaChannelReasoningMiddleware()
-  const input = new ReadableStream<LanguageModelV3StreamPart>({
+  const input = new ReadableStream<LanguageModelV4StreamPart>({
     start(controller) {
       for (const part of parts) controller.enqueue(part)
       controller.close()
@@ -25,7 +25,7 @@ async function collectStream(parts: LanguageModelV3StreamPart[]): Promise<Langua
     model: {} as never
   })
 
-  const out: LanguageModelV3StreamPart[] = []
+  const out: LanguageModelV4StreamPart[] = []
   const reader = stream.getReader()
   while (true) {
     const { done, value } = await reader.read()

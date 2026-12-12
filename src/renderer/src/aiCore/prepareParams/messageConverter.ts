@@ -21,15 +21,7 @@ import {
   getMainTextContent
 } from '@renderer/utils/messageUtils/find'
 import { parseDataUrl } from '@shared/utils'
-import type {
-  AssistantModelMessage,
-  FilePart,
-  ImagePart,
-  ModelMessage,
-  SystemModelMessage,
-  TextPart,
-  UserModelMessage
-} from 'ai'
+import type { AssistantModelMessage, FilePart, ModelMessage, SystemModelMessage, TextPart, UserModelMessage } from 'ai'
 import i18n from 'i18next'
 
 import { convertFileBlockToFilePart, convertFileBlockToTextPart } from './fileProcessor'
@@ -64,16 +56,16 @@ export async function convertMessageToSdkParam(
   }
 }
 
-async function convertImageBlockToImagePart(imageBlocks: ImageMessageBlock[]): Promise<Array<ImagePart>> {
-  const parts: Array<ImagePart> = []
+async function convertImageBlockToImagePart(imageBlocks: ImageMessageBlock[]): Promise<Array<FilePart>> {
+  const parts: Array<FilePart> = []
   for (const imageBlock of imageBlocks) {
     if (imageBlock.file) {
       try {
         const ext = imageBlock.file.ext.startsWith('.') ? imageBlock.file.ext : `.${imageBlock.file.ext}`
         const image = await window.api.file.base64Image(imageBlock.file.id + ext)
         parts.push({
-          type: 'image',
-          image: image.base64,
+          type: 'file',
+          data: { type: 'data', data: image.base64 },
           mediaType: image.mime
         })
       } catch (error) {
@@ -88,7 +80,11 @@ async function convertImageBlockToImagePart(imageBlocks: ImageMessageBlock[]): P
       const parseResult = parseDataUrl(url)
       if (parseResult?.isBase64) {
         const { mediaType, data } = parseResult
-        parts.push({ type: 'image', image: data, ...(mediaType ? { mediaType } : {}) })
+        parts.push({
+          type: 'file',
+          data: { type: 'data', data },
+          mediaType: mediaType ?? 'image'
+        })
       } else if (url.startsWith('data:')) {
         // Malformed data URL or non-base64 data URL
         logger.error('Malformed or non-base64 data URL detected, image will be excluded:', {
@@ -97,7 +93,11 @@ async function convertImageBlockToImagePart(imageBlocks: ImageMessageBlock[]): P
         continue
       } else {
         // For remote URLs we keep payload minimal to match existing expectations.
-        parts.push({ type: 'image', image: url })
+        parts.push({
+          type: 'file',
+          data: { type: 'url', url: new URL(url) },
+          mediaType: 'image'
+        })
       }
     }
   }
@@ -114,7 +114,7 @@ async function convertMessageToUserModelMessage(
   isVisionModel = false,
   model?: Model
 ): Promise<UserModelMessage | (UserModelMessage | SystemModelMessage)[]> {
-  const parts: Array<TextPart | FilePart | ImagePart> = []
+  const parts: Array<TextPart | FilePart> = []
   if (content) {
     parts.push({ type: 'text', text: content })
   }
@@ -368,12 +368,21 @@ export async function convertMessagesToSdkMessages(messages: Message[], model: M
 
     // Build the new last user message with merged images
     const lastUserSdk = sdkMessages[lastUserSdkIndex] as UserModelMessage
-    let finalUserParts: Array<TextPart | FilePart | ImagePart> = []
+    let finalUserParts: Array<TextPart | FilePart> = []
 
     if (typeof lastUserSdk.content === 'string') {
       finalUserParts.push({ type: 'text', text: lastUserSdk.content })
     } else if (Array.isArray(lastUserSdk.content)) {
-      finalUserParts = [...lastUserSdk.content]
+      finalUserParts = lastUserSdk.content.map((part) =>
+        part.type === 'image'
+          ? {
+              type: 'file' as const,
+              data: part.image,
+              mediaType: part.mediaType ?? 'image',
+              providerOptions: part.providerOptions
+            }
+          : part
+      )
     }
 
     // Append images from the previous assistant message

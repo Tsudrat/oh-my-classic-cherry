@@ -34,7 +34,7 @@ import { replacePromptVariables } from '@renderer/utils/prompt'
 import { isAIGatewayProvider, isAwsBedrockProvider, isSupportUrlContextProvider } from '@renderer/utils/provider'
 import { DEFAULT_TIMEOUT } from '@shared/config/constant'
 import type { ModelMessage } from 'ai'
-import { stepCountIs } from 'ai'
+import { isStepCount } from 'ai'
 
 import { getAiSdkProviderId } from '../provider/factory'
 import type { ProviderCapabilities } from '../types'
@@ -202,7 +202,7 @@ export async function buildStreamTextParams(
   // are extracted from custom parameters and passed directly to streamText()
   // instead of being placed in providerOptions
 
-  // AI SDK defaults to stepCountIs(1), which would stop after the first tool call.
+  // AI SDK defaults to isStepCount(1), which would stop after the first tool call.
   // Always pass an explicit cap so native tool use can continue across steps.
   const maxToolCalls = getEffectiveMaxToolCalls(assistant.settings)
 
@@ -220,7 +220,7 @@ export async function buildStreamTextParams(
     maxRetries: 0
   }
 
-  params.stopWhen = stepCountIs(maxToolCalls)
+  params.stopWhen = isStepCount(maxToolCalls)
 
   if (tools) {
     params.tools = tools
@@ -236,7 +236,7 @@ export async function buildStreamTextParams(
   }
 
   if (systemPrompt) {
-    params.system = systemPrompt
+    params.instructions = systemPrompt
   }
 
   logger.debug('params', params)

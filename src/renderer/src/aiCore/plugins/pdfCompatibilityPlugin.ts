@@ -4,7 +4,7 @@
  * Converts PDF FileParts to TextParts for providers that don't support native PDF input.
  * Extracts text directly from the FilePart's base64 data using pdf-parse.
  */
-import type { LanguageModelV3FilePart, LanguageModelV3Message } from '@ai-sdk/provider'
+import type { LanguageModelV4FilePart, LanguageModelV4Message } from '@ai-sdk/provider'
 import { definePlugin } from '@cherrystudio/ai-core/core/plugins'
 import { loggerService } from '@logger'
 import { isAnthropicModel, isGeminiModel } from '@renderer/config/models'
@@ -17,7 +17,7 @@ import i18n from 'i18next'
 
 const logger = loggerService.withContext('pdfCompatibilityPlugin')
 
-type ContentPart = Exclude<LanguageModelV3Message['content'], string>[number]
+type ContentPart = Exclude<LanguageModelV4Message['content'], string>[number]
 
 /**
  * Provider types whose API natively supports PDF file input.
@@ -37,7 +37,7 @@ const PDF_NATIVE_PROVIDER_TYPES = new Set<ProviderType>([
 
 const PDF_FORCE_TEXT_EXTRACTION_PROVIDER_IDS = new Set<string>([SystemProviderIds.qiniu])
 
-function isPdfFilePart(part: ContentPart): part is LanguageModelV3FilePart & { mediaType: 'application/pdf' } {
+function isPdfFilePart(part: ContentPart): part is LanguageModelV4FilePart & { mediaType: 'application/pdf' } {
   return part.type === 'file' && part.mediaType === 'application/pdf'
 }
 
@@ -69,7 +69,7 @@ function supportsNativePdf(provider: Provider, model: Model): boolean {
 
 function pdfCompatibilityMiddleware(provider: Provider, model: Model): LanguageModelMiddleware {
   return {
-    specificationVersion: 'v3',
+    specificationVersion: 'v4',
     transformParams: async ({ params }) => {
       if (supportsNativePdf(provider, model)) {
         return params
@@ -79,7 +79,7 @@ function pdfCompatibilityMiddleware(provider: Provider, model: Model): LanguageM
         return params
       }
 
-      const messages: LanguageModelV3Message[] = []
+      const messages: LanguageModelV4Message[] = []
       for (const message of params.prompt) {
         if (!Array.isArray(message.content)) {
           messages.push(message)
@@ -102,10 +102,21 @@ function pdfCompatibilityMiddleware(provider: Provider, model: Model): LanguageM
           const fileName = part.filename || 'PDF'
 
           try {
-            const textContent =
-              part.data instanceof URL ? await extractPdfText(part.data) : await window.api.pdf.extractText(part.data)
-            logger.debug(`Converting PDF FilePart to TextPart for provider ${provider.id} (type: ${provider.type})`)
-            newContent.push({ type: 'text', text: `${fileName}\n${textContent.trim()}` })
+            let textContent: string | undefined
+            if (part.data.type === 'url') {
+              textContent = await extractPdfText(part.data.url)
+            } else if (part.data.type === 'data') {
+              textContent = await window.api.pdf.extractText(part.data.data)
+            } else if (part.data.type === 'text') {
+              textContent = part.data.text
+            } else {
+              throw new Error('Provider file references cannot be extracted locally')
+            }
+
+            if (textContent !== undefined) {
+              logger.debug(`Converting PDF FilePart to TextPart for provider ${provider.id} (type: ${provider.type})`)
+              newContent.push({ type: 'text', text: `${fileName}\n${textContent.trim()}` })
+            }
           } catch (error) {
             logger.warn(`Failed to extract text from PDF ${fileName}:`, error instanceof Error ? error : undefined)
             window.toast.warning(i18n.t('message.warning.file.pdf_text_extraction_failed', { name: fileName }))

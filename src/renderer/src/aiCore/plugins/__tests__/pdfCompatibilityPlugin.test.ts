@@ -1,4 +1,4 @@
-import type { LanguageModelV3CallOptions } from '@ai-sdk/provider'
+import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import type { Model, Provider, ProviderType } from '@renderer/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -50,7 +50,7 @@ function makeModel(overrides: Partial<Model> = {}): Model {
 function makePdfFilePart(filename = 'test.pdf') {
   return {
     type: 'file' as const,
-    data: 'base64pdfdata',
+    data: { type: 'data' as const, data: 'base64pdfdata' },
     mediaType: 'application/pdf',
     filename
   }
@@ -59,7 +59,7 @@ function makePdfFilePart(filename = 'test.pdf') {
 function makeImageFilePart() {
   return {
     type: 'file' as const,
-    data: 'base64imgdata',
+    data: { type: 'data' as const, data: 'base64imgdata' },
     mediaType: 'image/png',
     filename: 'test.png'
   }
@@ -69,10 +69,10 @@ function makeTextPart(text: string) {
   return { type: 'text' as const, text }
 }
 
-async function runMiddleware(provider: Provider, params: LanguageModelV3CallOptions, model: Model = makeModel()) {
+async function runMiddleware(provider: Provider, params: LanguageModelV4CallOptions, model: Model = makeModel()) {
   const plugin = createPdfCompatibilityPlugin(provider, model)
   const context: {
-    middlewares: Array<{ transformParams: (opts: Record<string, unknown>) => Promise<LanguageModelV3CallOptions> }>
+    middlewares: Array<{ transformParams: (opts: Record<string, unknown>) => Promise<LanguageModelV4CallOptions> }>
   } = { middlewares: [] }
   void plugin.configureContext!(context as never)
   const middleware = context.middlewares[0]
@@ -94,7 +94,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart()] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params, model)
     expect(result).toEqual(params)
@@ -108,7 +108,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart('report.pdf')] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params)
     expect(mockExtractPdfText).toHaveBeenCalledWith('base64pdfdata')
@@ -128,7 +128,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart()] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params, claudeModel)
     expect(result).toEqual(params)
@@ -146,7 +146,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart('report.pdf')] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params, claudeModel)
     expect(mockExtractPdfText).toHaveBeenCalledWith('base64pdfdata')
@@ -172,7 +172,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart('report.pdf')] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params, geminiModel)
     expect(mockExtractPdfText).toHaveBeenCalledWith('base64pdfdata')
@@ -192,7 +192,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart()] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params, geminiModel)
     expect(result).toEqual(params)
@@ -204,7 +204,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart()] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params)
     expect(result).toEqual(params)
@@ -216,7 +216,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart()] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params)
     expect(result).toEqual(params)
@@ -229,7 +229,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart('report.pdf')] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params)
     expect(mockExtractPdfText).toHaveBeenCalledWith('base64pdfdata')
@@ -249,7 +249,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart('report.pdf')] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params, model)
     expect(mockExtractPdfText).toHaveBeenCalledWith('base64pdfdata')
@@ -268,7 +268,7 @@ describe('pdfCompatibilityPlugin', () => {
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart('report.pdf')] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params)
     expect(mockExtractPdfText).toHaveBeenCalledWith('base64pdfdata')
@@ -281,13 +281,35 @@ describe('pdfCompatibilityPlugin', () => {
     })
   })
 
+  it('should drop provider-referenced PDF parts with a warning when local extraction is impossible', async () => {
+    const provider = makeProvider('ollama', 'ollama')
+    const referencePdfPart = {
+      type: 'file' as const,
+      data: { type: 'reference' as const, reference: { openai: 'file-123' } },
+      mediaType: 'application/pdf',
+      filename: 'remote.pdf'
+    }
+
+    const params = {
+      prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), referencePdfPart] }]
+    } as unknown as LanguageModelV4CallOptions
+
+    const result = await runMiddleware(provider, params)
+    expect(mockExtractPdfText).not.toHaveBeenCalled()
+    expect(result.prompt[0]).toMatchObject({
+      role: 'user',
+      content: [{ type: 'text', text: 'Hello' }]
+    })
+    expect(window.toast.warning).toHaveBeenCalled()
+  })
+
   it('should drop PDF part and warn when text extraction fails', async () => {
     const provider = makeProvider('ollama', 'ollama')
     mockExtractPdfText.mockRejectedValue(new Error('parse failed'))
 
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart('broken.pdf')] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params)
     expect(result.prompt[0]).toMatchObject({
@@ -303,7 +325,7 @@ describe('pdfCompatibilityPlugin', () => {
     const imagePart = makeImageFilePart()
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), imagePart] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params)
     expect(result.prompt[0]).toMatchObject({
@@ -320,7 +342,7 @@ describe('pdfCompatibilityPlugin', () => {
     const imagePart = makeImageFilePart()
     const params = {
       prompt: [{ role: 'user' as const, content: [makeTextPart('Analyze'), makePdfFilePart('doc.pdf'), imagePart] }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params)
     expect(result.prompt[0]).toMatchObject({
@@ -331,7 +353,7 @@ describe('pdfCompatibilityPlugin', () => {
 
   it('should pass through when prompt is empty', async () => {
     const provider = makeProvider('ollama', 'ollama')
-    const params = { prompt: [] } as unknown as LanguageModelV3CallOptions
+    const params = { prompt: [] } as unknown as LanguageModelV4CallOptions
     const result = await runMiddleware(provider, params)
     expect(result).toEqual(params)
   })
@@ -340,7 +362,7 @@ describe('pdfCompatibilityPlugin', () => {
     const provider = makeProvider('ollama', 'ollama')
     const params = {
       prompt: [{ role: 'system' as const, content: 'You are a helpful assistant' }]
-    } as unknown as LanguageModelV3CallOptions
+    } as unknown as LanguageModelV4CallOptions
 
     const result = await runMiddleware(provider, params)
     expect(result.prompt[0]).toMatchObject({ role: 'system', content: 'You are a helpful assistant' })
