@@ -382,6 +382,7 @@ describe('cloudflare decision service', () => {
     const mockFetch = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
+          success: true,
           result: [
             {
               model_id: 'acme/future-decision',
@@ -405,7 +406,7 @@ describe('cloudflare decision service', () => {
     )
     vi.stubGlobal('fetch', mockFetch)
 
-    const discovery = await discoverCloudflareDecisionModels(makeProvider())
+    const discovery = await discoverCloudflareDecisionModels()
     const future = discovery.models.find((model) => model.id === 'acme/future-decision')
 
     expect(future).toMatchObject({

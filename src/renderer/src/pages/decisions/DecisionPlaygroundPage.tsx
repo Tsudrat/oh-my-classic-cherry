@@ -71,26 +71,23 @@ const DecisionPlaygroundPage: FC = () => {
     return () => clearTimeout(timer)
   }, [modelId, questions, stateText])
 
-  const refreshCatalog = useCallback(
-    async (signal?: AbortSignal) => {
-      setCatalogLoading(true)
-      try {
-        const discovery = await discoverCloudflareDecisionModels(provider, signal)
-        if (signal?.aborted) return
-        setModels(discovery.models)
-        setCatalogLive(discovery.catalogLive)
-        if (discovery.catalogLive) setCatalogUpdatedAt(Date.now())
-      } catch (discoveryError) {
-        if (!signal?.aborted) {
-          setCatalogLive(false)
-          logger.warn('Failed to refresh Cloudflare decision models', { error: discoveryError })
-        }
-      } finally {
-        if (!signal?.aborted) setCatalogLoading(false)
+  const refreshCatalog = useCallback(async (signal?: AbortSignal) => {
+    setCatalogLoading(true)
+    try {
+      const discovery = await discoverCloudflareDecisionModels(signal)
+      if (signal?.aborted) return
+      setModels(discovery.models)
+      setCatalogLive(discovery.catalogLive)
+      if (discovery.catalogLive) setCatalogUpdatedAt(Date.now())
+    } catch (discoveryError) {
+      if (!signal?.aborted) {
+        setCatalogLive(false)
+        logger.warn('Failed to refresh Cloudflare decision models', { error: discoveryError })
       }
-    },
-    [provider]
-  )
+    } finally {
+      if (!signal?.aborted) setCatalogLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     const abortController = new AbortController()
