@@ -549,9 +549,7 @@ const ProviderSetting: FC<Props> = ({ providerId, isOnboarding = false }) => {
                     </SettingHelpLink>
                   )}
                 </HStack>
-                <SettingHelpText>
-                  {isCloudflare ? t('settings.provider.cloudflare.api_key_help') : t('settings.provider.api_key.tip')}
-                </SettingHelpText>
+                <SettingHelpText>{t('settings.provider.api_key.tip')}</SettingHelpText>
               </SettingHelpTextRow>
             </>
           )}
