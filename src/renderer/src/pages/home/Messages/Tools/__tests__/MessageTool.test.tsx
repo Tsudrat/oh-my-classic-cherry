@@ -90,9 +90,16 @@ describe('MessageTool', () => {
     const toolCallId = 'future-provider-call'
     const toolName = 'builtin_FutureProviderTool'
     const input = { command: 'Get-FutureData' }
+    const eventBase = {
+      executionId: 'execution-1',
+      messageId: 'message-1',
+      topicId: 'topic-1',
+      sequence: 0
+    }
     const startChunk: Parameters<ToolCallChunkHandler['handleToolInputStart']>[0] = {
-      type: 'tool-input-start',
-      id: toolCallId,
+      ...eventBase,
+      type: 'tool-call-started',
+      toolCallId,
       toolName,
       providerExecuted: true
     }
@@ -108,13 +115,15 @@ describe('MessageTool', () => {
     expect(streamingChunk.responses[0].tool.type).toBe('provider')
 
     handler.handleToolInputDelta({
+      ...eventBase,
       type: 'tool-input-delta',
-      id: toolCallId,
+      toolCallId,
       delta: JSON.stringify(input)
     })
-    handler.handleToolInputEnd({ type: 'tool-input-end', id: toolCallId })
+    handler.handleToolInputEnd({ ...eventBase, type: 'tool-input-finished', toolCallId })
     handler.handleToolCall({
-      type: 'tool-call',
+      ...eventBase,
+      type: 'tool-execution-started',
       toolCallId,
       toolName,
       input,
@@ -124,7 +133,8 @@ describe('MessageTool', () => {
     expect(ToolCallChunkHandler.getActiveToolCalls().get(toolCallId)?.tool.type).toBe('provider')
 
     handler.handleToolResult({
-      type: 'tool-result',
+      ...eventBase,
+      type: 'tool-output-available',
       toolCallId,
       toolName,
       input,

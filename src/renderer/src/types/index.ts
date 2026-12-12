@@ -1284,6 +1284,7 @@ type BaseParams = {
   requestOptions?: FetchChatCompletionRequestOptions
   onChunkReceived: (chunk: Chunk) => void
   topicId?: string // 添加 topicId 参数
+  assistantMsgId?: string
   allowedTools?: string[]
   uiMessages?: Message[]
 }

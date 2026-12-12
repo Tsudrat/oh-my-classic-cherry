@@ -11,7 +11,14 @@ import { processKnowledgeReferences } from '@renderer/services/KnowledgeService'
 import type { BaseTool, MCPTool, MCPToolResponse, NormalToolResponse } from '@renderer/types'
 import type { Chunk } from '@renderer/types/chunk'
 import { ChunkType } from '@renderer/types/chunk'
-import type { ProviderMetadata, ToolSet, TypedToolCall, TypedToolError, TypedToolResult } from 'ai'
+import type {
+  ToolCallStartedEvent,
+  ToolErrorEvent,
+  ToolExecutionStartedEvent,
+  ToolInputDeltaEvent,
+  ToolInputFinishedEvent,
+  ToolOutputAvailableEvent
+} from '@shared/execution'
 
 const logger = loggerService.withContext('ToolCallChunkHandler')
 
@@ -95,14 +102,8 @@ export class ToolCallChunkHandler {
   /**
    * 处理工具输入开始事件 - 流式参数开始
    */
-  public handleToolInputStart(chunk: {
-    type: 'tool-input-start'
-    id: string
-    toolName: string
-    providerMetadata?: ProviderMetadata
-    providerExecuted?: boolean
-  }): void {
-    const { id: toolCallId, toolName, providerExecuted } = chunk
+  public handleToolInputStart(event: ToolCallStartedEvent): void {
+    const { toolCallId, toolName, providerExecuted } = event
 
     if (!toolCallId || !toolName) {
       logger.warn(`🔧 [ToolCallChunkHandler] Invalid tool-input-start chunk: missing id or toolName`)
@@ -156,13 +157,8 @@ export class ToolCallChunkHandler {
   /**
    * 处理工具输入增量事件 - 流式参数片段
    */
-  public handleToolInputDelta(chunk: {
-    type: 'tool-input-delta'
-    id: string
-    delta: string
-    providerMetadata?: ProviderMetadata
-  }): void {
-    const { id: toolCallId, delta } = chunk
+  public handleToolInputDelta(event: ToolInputDeltaEvent): void {
+    const { toolCallId, delta } = event
 
     const toolCall = this.activeToolCalls.get(toolCallId)
     if (!toolCall) {
@@ -192,8 +188,8 @@ export class ToolCallChunkHandler {
   /**
    * 处理工具输入结束事件 - 流式参数完成
    */
-  public handleToolInputEnd(chunk: { type: 'tool-input-end'; id: string; providerMetadata?: ProviderMetadata }): void {
-    const { id: toolCallId } = chunk
+  public handleToolInputEnd(event: ToolInputFinishedEvent): void {
+    const { toolCallId } = event
 
     const toolCall = this.activeToolCalls.get(toolCallId)
     if (!toolCall) {
@@ -235,12 +231,9 @@ export class ToolCallChunkHandler {
   /**
    * 处理工具调用事件
    */
-  public handleToolCall(
-    chunk: {
-      type: 'tool-call'
-    } & TypedToolCall<ToolSet>
-  ): void {
-    const { toolCallId, toolName, input: args, providerExecuted } = chunk
+  public handleToolCall(event: ToolExecutionStartedEvent): void {
+    const { toolCallId, toolName, input: args } = event
+    const providerExecuted = event.providerExecuted
 
     if (!toolCallId || !toolName) {
       logger.warn(`🔧 [ToolCallChunkHandler] Invalid tool call chunk: missing toolCallId or toolName`)
@@ -301,7 +294,7 @@ export class ToolCallChunkHandler {
     const toolResponse: MCPToolResponse | NormalToolResponse = {
       id: toolCallId,
       tool: tool,
-      arguments: args,
+      arguments: args as any,
       status: 'pending', // 统一使用 pending 状态
       toolCallId: toolCallId
     }
@@ -310,7 +303,7 @@ export class ToolCallChunkHandler {
     if (this.onChunk) {
       this.onChunk({
         type: ChunkType.MCP_TOOL_PENDING, // 统一发送 pending 状态
-        responses: [toolResponse]
+        responses: [toolResponse] as any
       })
     }
   }
@@ -318,13 +311,9 @@ export class ToolCallChunkHandler {
   /**
    * 处理工具调用结果事件
    */
-  public handleToolResult(
-    chunk: {
-      type: 'tool-result'
-    } & TypedToolResult<ToolSet>
-  ): void {
+  public handleToolResult(event: ToolOutputAvailableEvent): void {
     // TODO: 基于AI SDK为供应商内置工具做更好的展示和类型安全处理
-    const { toolCallId, output, input } = chunk
+    const { toolCallId, output, input } = event
 
     if (!toolCallId) {
       logger.warn(`🔧 [ToolCallChunkHandler] Invalid tool result chunk: missing toolCallId`)
@@ -342,7 +331,7 @@ export class ToolCallChunkHandler {
     const toolResponse: MCPToolResponse | NormalToolResponse = {
       id: toolCallInfo.toolCallId,
       tool: toolCallInfo.tool,
-      arguments: input,
+      arguments: input as any,
       status: 'done',
       response: output,
       toolCallId: toolCallId
@@ -366,7 +355,7 @@ export class ToolCallChunkHandler {
     if (this.onChunk) {
       this.onChunk({
         type: ChunkType.MCP_TOOL_COMPLETE,
-        responses: [toolResponse]
+        responses: [toolResponse] as any
       })
 
       const images = extractImagesFromToolOutput(toolResponse.response)
@@ -386,12 +375,8 @@ export class ToolCallChunkHandler {
     }
   }
 
-  handleToolError(
-    chunk: {
-      type: 'tool-error'
-    } & TypedToolError<ToolSet>
-  ): void {
-    const { toolCallId, error, input } = chunk
+  handleToolError(event: ToolErrorEvent): void {
+    const { toolCallId, error, input } = event
     const toolCallInfo = this.activeToolCalls.get(toolCallId)
     if (!toolCallInfo) {
       logger.warn(`🔧 [ToolCallChunkHandler] Tool call info not found for ID: ${toolCallId}`)
@@ -400,7 +385,7 @@ export class ToolCallChunkHandler {
     const toolResponse: MCPToolResponse | NormalToolResponse = {
       id: toolCallId,
       tool: toolCallInfo.tool,
-      arguments: input,
+      arguments: input as any,
       status: 'error',
       response: error,
       toolCallId: toolCallId
@@ -409,7 +394,7 @@ export class ToolCallChunkHandler {
     if (this.onChunk) {
       this.onChunk({
         type: ChunkType.MCP_TOOL_COMPLETE,
-        responses: [toolResponse]
+        responses: [toolResponse] as any
       })
     }
   }

@@ -10,6 +10,7 @@ import type { Assistant, MCPTool, Model } from '@renderer/types'
 import { ChunkType } from '@renderer/types/chunk'
 import type { MessageBlock } from '@renderer/types/newMessage'
 import { AssistantMessageStatus, MessageBlockType } from '@renderer/types/newMessage'
+import type { AssistantExecutionEvent } from '@shared/execution'
 import type { TextStreamPart, ToolSet } from 'ai'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -247,10 +248,21 @@ const startLifecycleStream = async (harness: ReturnType<typeof createHarness>) =
       controller = streamController
     }
   })
-  const adapter = new AiSdkToChunkAdapter(harness.processChunk, lifecycleMcpTools)
+  const executionEvents: AssistantExecutionEvent[] = []
+  const adapter = new AiSdkToChunkAdapter({
+    onChunk: harness.processChunk,
+    mcpTools: lifecycleMcpTools,
+    executionContext: {
+      executionId: 'execution-1',
+      messageId: harness.assistantMsgId,
+      topicId: harness.topicId
+    },
+    onExecutionEvent: (event) => executionEvents.push(event)
+  })
   const processing = adapter.processStream({ fullStream, text: Promise.resolve('') })
 
   return {
+    executionEvents,
     emit: async (part: Part) => {
       controller.enqueue(part)
       await flushAsyncWork()
@@ -344,6 +356,18 @@ describe('assistant stream lifecycle integration', () => {
     ])
     expect(harness.orderedBlocks().some((block) => block.type === MessageBlockType.UNKNOWN)).toBe(false)
     expect(harness.message()?.status).toBe(AssistantMessageStatus.SUCCESS)
+
+    const eventTypes = stream.executionEvents.map((event) => event.type)
+    expect(eventTypes[0]).toBe('execution-started')
+    expect(eventTypes.at(-1)).toBe('execution-finished')
+    expect(stream.executionEvents.map((event) => event.sequence)).toEqual(
+      stream.executionEvents.map((_, index) => index + 1)
+    )
+    expect(stream.executionEvents.every((event) => event.executionId === 'execution-1')).toBe(true)
+    expect(stream.executionEvents.every((event) => event.messageId === harness.assistantMsgId)).toBe(true)
+    expect(
+      stream.executionEvents.filter((event) => event.type === 'step-finished' && event.finishReason === 'tool-calls')
+    ).toHaveLength(2)
   })
 
   it('ends the current execution segment at substantive progress text even when work continues', async () => {

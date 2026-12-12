@@ -194,6 +194,7 @@ export async function transformMessagesAndFetch(
       messages: modelMessages,
       assistant: assistant,
       topicId: request.topicId,
+      assistantMsgId: request.assistantMsgId,
       allowedTools: request.allowedTools,
       requestOptions: request.options,
       uiMessages,
@@ -215,6 +216,7 @@ export async function fetchChatCompletion({
   requestOptions,
   onChunkReceived,
   topicId,
+  assistantMsgId,
   uiMessages,
   allowedTools
 }: FetchChatCompletionParams) {
@@ -288,7 +290,12 @@ export async function fetchChatCompletion({
     mcpTools,
     uiMessages,
     knowledgeRecognition: assistant.knowledgeRecognition,
-    idleTimeout
+    idleTimeout,
+    executionContext: {
+      executionId: `execution-${uuid()}`,
+      messageId: assistantMsgId ?? 'unknown-message',
+      topicId: topicId ?? 'unknown-topic'
+    }
   }
 
   // Wrap onChunkReceived to automatically track token usage on completion
