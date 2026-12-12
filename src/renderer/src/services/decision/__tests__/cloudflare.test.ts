@@ -151,8 +151,8 @@ describe('cloudflare decision service', () => {
     const gemini = buildCloudflareDecisionInput(makeRequest({ model: 'google/gemini-decision-1', state }))
 
     expect(systemOne.state).toEqual(state)
-    expect(openai.input).toBe(JSON.stringify(state, null, 2))
-    expect(gemini.input).toBe(JSON.stringify(state, null, 2))
+    expect(openai.input).toBe(JSON.stringify(state))
+    expect(gemini.input).toBe(JSON.stringify(state))
   })
 
   it('normalizes object-keyed System One and Gemini answers', () => {
@@ -266,6 +266,27 @@ describe('cloudflare decision service', () => {
         })
       )
     ).toThrow('at least two')
+  })
+
+  it('applies model-specific question limits without imposing one on Jev', () => {
+    const manyQuestions = Array.from({ length: 65 }, (_, index) => ({
+      id: `q_${index + 1}`,
+      type: 'boolean' as const,
+      instructions: `Question ${index + 1}?`
+    }))
+
+    expect(() => validateCloudflareDecisionRequest(makeRequest({ questions: manyQuestions }))).not.toThrow()
+    expect(() =>
+      validateCloudflareDecisionRequest(makeRequest({ model: '@cf/cloudflare/clef-2', questions: manyQuestions }))
+    ).toThrow('at most 64')
+    expect(() =>
+      validateCloudflareDecisionRequest(
+        makeRequest({
+          model: 'google/gemini-decision-1',
+          questions: [{ id: 'invalid.id', type: 'boolean', instructions: 'Is this valid?' }]
+        })
+      )
+    ).toThrow('invalid')
   })
 
   it('unwraps successful envelopes and surfaces failure messages', () => {

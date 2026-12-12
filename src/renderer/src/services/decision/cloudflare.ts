@@ -73,7 +73,6 @@ export const CLOUDFLARE_DECISION_MODELS: DecisionModelDefinition[] = [
     dialect: 'system-one',
     description: 'System One decision model with noul, choice, score, and beta box questions.',
     inputModalities: ['text', 'json', 'image'],
-    maxQuestions: 64,
     contextLength: 32000,
     inputPricePerMillion: 0.042
   },
@@ -84,7 +83,6 @@ export const CLOUDFLARE_DECISION_MODELS: DecisionModelDefinition[] = [
     dialect: 'system-one',
     description: 'System One decision model for typed classification and scoring.',
     inputModalities: ['text', 'json', 'image'],
-    maxQuestions: 64,
     contextLength: 32000,
     inputPricePerMillion: 0.042
   },
@@ -113,8 +111,7 @@ export const CLOUDFLARE_DECISION_MODELS: DecisionModelDefinition[] = [
 ]
 
 const QUESTION_ID_REGEX = /^[A-Za-z0-9_.-]{1,100}$/
-const DEFAULT_MAX_QUESTIONS = 64
-
+const GEMINI_QUESTION_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -152,16 +149,20 @@ export function validateCloudflareDecisionRequest(request: DecisionRequest): Dec
   }
 
   const definition = getCloudflareDecisionModel(request.model.trim())
-  const maxQuestions = definition?.maxQuestions ?? DEFAULT_MAX_QUESTIONS
-  if (request.questions.length > maxQuestions) {
+  const maxQuestions = definition?.maxQuestions
+  if (maxQuestions !== undefined && request.questions.length > maxQuestions) {
     throw new Error(`This model accepts at most ${maxQuestions} questions per run.`)
   }
 
+  const modelId = request.model.trim()
+  const dialect = inferCloudflareDecisionDialect(modelId)
+  const questionIdRegex = dialect === 'gemini' ? GEMINI_QUESTION_ID_REGEX : QUESTION_ID_REGEX
   const seen = new Set<string>()
   for (const question of request.questions) {
     const id = question.id.trim()
-    if (!QUESTION_ID_REGEX.test(id)) {
-      throw new Error(`Question id "${question.id}" is invalid. Use letters, digits, "_", ".", or "-".`)
+    if (!questionIdRegex.test(id)) {
+      const rule = dialect === 'gemini' ? 'Use letters, digits, "_", or "-".' : 'Use letters, digits, "_", ".", or "-".'
+      throw new Error(`Question id "${question.id}" is invalid. ${rule}`)
     }
     if (seen.has(id)) {
       throw new Error(`Question id "${id}" is duplicated.`)
@@ -177,6 +178,19 @@ export function validateCloudflareDecisionRequest(request: DecisionRequest): Dec
       }
       if (new Set(values).size !== values.length) {
         throw new Error(`Question "${id}" has duplicate options.`)
+      }
+      if (dialect === 'gemini' && values.some((value) => value.length > 128)) {
+        throw new Error(`Question "${id}" has an option longer than Gemini's 128-character limit.`)
+      }
+      if (modelId.startsWith('@cf/cloudflare/clef') && question.type === 'score' && values.length > 10) {
+        throw new Error(`Question "${id}" has more than Clef's 10 score levels.`)
+      }
+      if (
+        (dialect === 'openai' || modelId.startsWith('@cf/cloudflare/clef')) &&
+        question.type === 'choice' &&
+        values.length > 255
+      ) {
+        throw new Error(`Question "${id}" has more than 255 choice options.`)
       }
     }
   }
@@ -250,7 +264,7 @@ function toOpenAIQuestion(question: DecisionQuestion): Record<string, unknown> {
 }
 
 function textualDecisionState(state: unknown): string {
-  return typeof state === 'string' ? state : JSON.stringify(state, null, 2)
+  return typeof state === 'string' ? state : JSON.stringify(state)
 }
 
 export function buildCloudflareDecisionInput(request: DecisionRequest): Record<string, unknown> {
@@ -563,7 +577,8 @@ function mergeCatalogDecisionModel(model: z.infer<typeof CloudflareCatalogRespon
   const looksLikeDecision =
     isCloudflareDecisionModelId(model.model_id) ||
     metadata?.API === 'Decisions' ||
-    Boolean(metadata?.['Question types'])
+    Boolean(metadata?.['Question types']) ||
+    Boolean(metadata?.['Answer types']?.toLowerCase().includes('noul'))
   if (!looksLikeDecision) return undefined
 
   const existing = getCloudflareDecisionModel(model.model_id)
@@ -572,8 +587,7 @@ function mergeCatalogDecisionModel(model: z.infer<typeof CloudflareCatalogRespon
     name: model.name || model.model_id,
     vendor: model.author || model.model_id.split('/')[0] || 'Cloudflare',
     dialect: inferCloudflareDecisionDialect(model.model_id),
-    inputModalities: ['text'],
-    maxQuestions: DEFAULT_MAX_QUESTIONS
+    inputModalities: ['text']
   }
   const base = existing ?? fallback
   return {

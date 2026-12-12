@@ -242,7 +242,10 @@ const DecisionPlaygroundPage: FC = () => {
             </Tooltip>
             {selectedModel && (
               <ModelMeta>
-                {selectedModel.vendor} · {t('decisions.model.max_questions', { count: selectedModel.maxQuestions })}
+                {selectedModel.vendor}
+                {selectedModel.maxQuestions !== undefined
+                  ? ` · ${t('decisions.model.max_questions', { count: selectedModel.maxQuestions })}`
+                  : ''}
                 {selectedModel.contextLength ? ` · ${formatTokenCount(selectedModel.contextLength)} ctx` : ''}
               </ModelMeta>
             )}
