@@ -2163,6 +2163,7 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
   ],
   huggingface: [],
   gateway: [],
+  cloudflare: [],
   cerebras: [
     {
       id: 'gpt-oss-120b',

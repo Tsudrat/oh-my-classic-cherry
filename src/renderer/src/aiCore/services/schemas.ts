@@ -199,6 +199,70 @@ export const VercelGatewayModelsResponseSchema = z.object({
   )
 })
 
+// === Cloudflare AI Gateway catalog ===
+
+export const CloudflareCatalogModelSchema = z.looseObject({
+  model_id: z.string(),
+  name: z.string().optional(),
+  description: z.string().nullable().optional(),
+  modality: z.string().optional(),
+  author: z.string().optional(),
+  request_formats: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .transform((value) => value ?? undefined),
+  pricing: z.record(z.string(), z.number()).nullable().optional()
+})
+
+export const CloudflareCatalogResponseSchema = z.looseObject({
+  result: z.array(CloudflareCatalogModelSchema),
+  result_info: z
+    .looseObject({
+      count: z.number().optional(),
+      page: z.number().optional(),
+      per_page: z.number().optional(),
+      total_count: z.number().optional()
+    })
+    .optional()
+})
+
+const CloudflareMarketplacePricingSchema = z.looseObject({
+  type: z.string().optional(),
+  unit: z.string().optional(),
+  cost_usd: z.string().optional()
+})
+
+const CloudflareMarketplaceModalitySchema = z.looseObject({
+  type: z.string().optional(),
+  pricing: z.array(CloudflareMarketplacePricingSchema).optional(),
+  supported_parameters: z.record(z.string(), z.unknown()).optional()
+})
+
+export const CloudflareWorkersModelSchema = z.looseObject({
+  id: z.string().optional(),
+  canonical_slug: z.string().optional(),
+  name: z.string().optional(),
+  description: z.string().nullable().optional(),
+  task: z.string().optional(),
+  author: z.string().optional(),
+  input_modalities: z.array(CloudflareMarketplaceModalitySchema).optional(),
+  output_modalities: z.array(CloudflareMarketplaceModalitySchema).optional()
+})
+
+export const CloudflareWorkersModelsResponseSchema = z.looseObject({
+  data: z.array(CloudflareWorkersModelSchema).optional(),
+  result: z.array(CloudflareWorkersModelSchema).optional(),
+  result_info: z
+    .looseObject({
+      count: z.number().optional(),
+      page: z.number().optional(),
+      per_page: z.number().optional(),
+      total_count: z.number().optional()
+    })
+    .optional()
+})
+
 // === AIHubMix ===
 
 export const AIHubMixModelsResponseSchema = z.object({

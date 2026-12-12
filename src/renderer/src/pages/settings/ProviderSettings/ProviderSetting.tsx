@@ -56,6 +56,7 @@ import ApiOptionsSettingsPopup from './ApiOptionsSettings/ApiOptionsSettingsPopu
 import AwsBedrockSettings from './AwsBedrockSettings'
 import CherryINOAuth from './CherryINOAuth'
 import CherryINSettings from './CherryINSettings'
+import CloudflareSettings from './CloudflareSettings'
 import CustomHeaderPopup from './CustomHeaderPopup'
 import DMXAPISettings from './DMXAPISettings'
 import GithubCopilotSettings from './GithubCopilotSettings'
@@ -117,6 +118,7 @@ const ProviderSetting: FC<Props> = ({ providerId, isOnboarding = false }) => {
   const isAzureOpenAI = isAzureOpenAIProvider(provider)
   const isDmxapi = provider.id === 'dmxapi'
   const isCherryIN = provider.id === 'cherryin'
+  const isCloudflare = provider.id === SystemProviderIds.cloudflare
   const isChineseUser = i18n.language.startsWith('zh')
   const noAPIInputProviders = ['aws-bedrock'] as const satisfies SystemProviderId[]
   const hideApiInput = noAPIInputProviders.some((id) => id === provider.id)
@@ -547,11 +549,13 @@ const ProviderSetting: FC<Props> = ({ providerId, isOnboarding = false }) => {
                     </SettingHelpLink>
                   )}
                 </HStack>
-                <SettingHelpText>{t('settings.provider.api_key.tip')}</SettingHelpText>
+                <SettingHelpText>
+                  {isCloudflare ? t('settings.provider.cloudflare.api_key_help') : t('settings.provider.api_key.tip')}
+                </SettingHelpText>
               </SettingHelpTextRow>
             </>
           )}
-          {!isDmxapi && (
+          {!isDmxapi && !isCloudflare && (
             <>
               <SettingSubtitle style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div className="flex items-center gap-1">
@@ -637,6 +641,7 @@ const ProviderSetting: FC<Props> = ({ providerId, isOnboarding = false }) => {
               )}
             </>
           )}
+          {isCloudflare && <CloudflareSettings provider={provider} updateProvider={updateProvider} />}
         </>
       )}
       {isAzureOpenAI && (

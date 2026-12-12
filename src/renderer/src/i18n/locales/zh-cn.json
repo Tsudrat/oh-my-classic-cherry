@@ -2570,6 +2570,7 @@
     "cephalon": "Cephalon",
     "cerebras": "Cerebras AI",
     "cherryin": "CherryIN",
+    "cloudflare": "Cloudflare",
     "copilot": "GitHub Copilot",
     "dashscope": "阿里云百炼",
     "deepseek": "深度求索",
@@ -4488,6 +4489,14 @@
       "check": "检测",
       "check_all_keys": "检测所有密钥",
       "check_multiple_keys": "检测多个 API 密钥",
+      "cloudflare": {
+        "account_id": "Account ID",
+        "account_id_help": "用于构造 Cloudflare AI Gateway 的现代 REST 接入端点。",
+        "account_id_placeholder": "Cloudflare Account ID",
+        "api_key_help": "请创建具备 Account > Workers AI > Read 权限的 Cloudflare API Token。",
+        "gateway_id": "Gateway ID",
+        "gateway_id_help": "请求会经由这个 AI Gateway 路由。Workers AI 模型必须指定；通常使用默认值即可。"
+      },
       "copilot": {
         "auth_failed": "Github Copilot 认证失败",
         "auth_success": "Github Copilot 认证成功",

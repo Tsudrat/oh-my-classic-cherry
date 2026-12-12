@@ -2570,6 +2570,7 @@
     "cephalon": "Cephalon",
     "cerebras": "Cerebras AI",
     "cherryin": "CherryIN",
+    "cloudflare": "Cloudflare",
     "copilot": "GitHub Copilot",
     "dashscope": "Alibaba Cloud",
     "deepseek": "DeepSeek",
@@ -4488,6 +4489,14 @@
       "check": "Check",
       "check_all_keys": "Check All Keys",
       "check_multiple_keys": "Check Multiple API Keys",
+      "cloudflare": {
+        "account_id": "Account ID",
+        "account_id_help": "Used to build the modern Cloudflare AI Gateway REST endpoint.",
+        "account_id_placeholder": "Cloudflare account ID",
+        "api_key_help": "Create a Cloudflare API token with the Account > Workers AI > Read permission.",
+        "gateway_id": "Gateway ID",
+        "gateway_id_help": "Requests are routed through this AI Gateway. Workers AI models require it; the default value is usually correct."
+      },
       "copilot": {
         "auth_failed": "Github Copilot authentication failed.",
         "auth_success": "GitHub Copilot authentication successful.",

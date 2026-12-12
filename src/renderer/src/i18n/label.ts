@@ -36,6 +36,7 @@ const providerKeyMap = {
   burncloud: 'provider.burncloud',
   cephalon: 'provider.cephalon',
   cherryin: 'provider.cherryin',
+  cloudflare: 'provider.cloudflare',
   copilot: 'provider.copilot',
   dashscope: 'provider.dashscope',
   deepseek: 'provider.deepseek',

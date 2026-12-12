@@ -56,6 +56,7 @@ export function getAllProviderIds(): string[] {
 type ProviderIdsMap = UnionToIntersection<ExtensionConfigToIdResolutionMap<AllExtensionConfigs>>
 
 const appProviderAliases = {
+  cloudflare: 'openai-compatible',
   longcat: 'longcat'
 } as const satisfies Record<string, AppProviderId>
 
