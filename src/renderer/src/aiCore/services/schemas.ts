@@ -246,7 +246,7 @@ export const CloudflareCatalogResponseSchema = z.looseObject({
 const CloudflareMarketplacePricingSchema = z.looseObject({
   type: z.string().optional(),
   unit: z.string().optional(),
-  cost_usd: z.string().optional()
+  cost_usd: z.union([z.string(), z.number()]).optional()
 })
 
 const CloudflareMarketplaceModalitySchema = z.looseObject({
