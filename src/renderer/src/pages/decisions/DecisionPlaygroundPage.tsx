@@ -1,4 +1,4 @@
-import { CopyOutlined, PlayCircleOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
+import { CopyOutlined, LoadingOutlined, PlayCircleOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
 import { loggerService } from '@logger'
 import { Navbar, NavbarCenter } from '@renderer/components/app/Navbar'
 import { useProvider } from '@renderer/hooks/useProvider'
@@ -19,8 +19,8 @@ import type {
 import { uuid } from '@renderer/utils'
 import { parseCloudflareAccountId } from '@renderer/utils/cloudflare'
 import { isAbortError } from '@renderer/utils/error'
-import { Alert, AutoComplete, Button, Collapse, Dropdown, Input, Tooltip } from 'antd'
-import { CirclePause, FolderClock } from 'lucide-react'
+import { Alert, Button, Collapse, Dropdown, Input, Select, Tooltip } from 'antd'
+import { CirclePause, FolderClock, RefreshCw } from 'lucide-react'
 import type { FC } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -59,6 +59,9 @@ const DecisionPlaygroundPage: FC = () => {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [catalogLive, setCatalogLive] = useState(false)
+  const [catalogLoading, setCatalogLoading] = useState(false)
+  const [catalogUpdatedAt, setCatalogUpdatedAt] = useState<number>()
   const abortControllerRef = useRef<AbortController | null>(null)
 
   const configured = Boolean(parseCloudflareAccountId(provider.apiHost) && provider.apiKey?.trim())
@@ -68,19 +71,41 @@ const DecisionPlaygroundPage: FC = () => {
     return () => clearTimeout(timer)
   }, [modelId, questions, stateText])
 
-  useEffect(() => {
-    const abortController = new AbortController()
-    discoverCloudflareDecisionModels(provider, abortController.signal)
-      .then((discoveredModels) => {
-        if (!abortController.signal.aborted) setModels(discoveredModels)
-      })
-      .catch((discoveryError) => {
-        if (!abortController.signal.aborted) {
+  const refreshCatalog = useCallback(
+    async (signal?: AbortSignal) => {
+      setCatalogLoading(true)
+      try {
+        const discovery = await discoverCloudflareDecisionModels(provider, signal)
+        if (signal?.aborted) return
+        setModels(discovery.models)
+        setCatalogLive(discovery.catalogLive)
+        if (discovery.catalogLive) setCatalogUpdatedAt(Date.now())
+      } catch (discoveryError) {
+        if (!signal?.aborted) {
+          setCatalogLive(false)
           logger.warn('Failed to refresh Cloudflare decision models', { error: discoveryError })
         }
-      })
+      } finally {
+        if (!signal?.aborted) setCatalogLoading(false)
+      }
+    },
+    [provider]
+  )
+
+  useEffect(() => {
+    const abortController = new AbortController()
+    void refreshCatalog(abortController.signal)
     return () => abortController.abort()
-  }, [provider])
+  }, [refreshCatalog])
+
+  const catalogStatus = useMemo(() => {
+    if (catalogLoading && !catalogUpdatedAt) return t('decisions.catalog.refreshing')
+    if (catalogLive && catalogUpdatedAt) {
+      const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(catalogUpdatedAt)
+      return t('decisions.catalog.live', { time })
+    }
+    return t('decisions.catalog.builtin')
+  }, [catalogLive, catalogLoading, catalogUpdatedAt, t])
 
   const modelOptions = useMemo(
     () =>
@@ -225,16 +250,35 @@ const DecisionPlaygroundPage: FC = () => {
                 aria-label={t('decisions.history.title')}
               />
             </Tooltip>
-            <ModelAutoComplete
-              value={modelId}
+            <ModelSelect
+              showSearch
+              value={modelId || undefined}
               options={modelOptions}
               placeholder={t('decisions.model.placeholder')}
+              optionLabelProp="value"
               filterOption={(input, option) =>
                 String(option?.value ?? '')
                   .toLowerCase()
                   .includes(input.toLowerCase())
               }
               onChange={(value) => setModelId(String(value))}
+              dropdownRender={(menu) => (
+                <>
+                  {menu}
+                  <CatalogFooter onMouseDown={(event) => event.preventDefault()}>
+                    <CatalogStatus>{catalogStatus}</CatalogStatus>
+                    <Tooltip title={t('decisions.catalog.refresh')}>
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={catalogLoading ? <LoadingOutlined /> : <RefreshCw size={13} />}
+                        aria-label={t('decisions.catalog.refresh')}
+                        onClick={() => void refreshCatalog()}
+                      />
+                    </Tooltip>
+                  </CatalogFooter>
+                </>
+              )}
             />
           </ToolbarGroup>
           <ToolbarGroup>
@@ -435,8 +479,25 @@ const ToolbarGroup = styled.div`
   min-width: 0;
 `
 
-const ModelAutoComplete = styled(AutoComplete)`
+const ModelSelect = styled(Select)`
   width: min(420px, 44vw);
+`
+
+const CatalogFooter = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-top: 1px solid var(--color-border);
+`
+
+const CatalogStatus = styled.span`
+  overflow: hidden;
+  color: var(--color-text-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `
 
 const ModelOption = styled.div`
@@ -542,10 +603,9 @@ const ResultMeta = styled.div`
 `
 
 const AnswersList = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  align-items: start;
 `
 
 export default DecisionPlaygroundPage
