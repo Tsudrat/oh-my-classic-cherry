@@ -3,7 +3,7 @@
  * 为不支持原生 Function Call 的模型提供 prompt 方式的工具调用
  * 内置默认逻辑，支持自定义覆盖
  */
-import type { TextStreamPart, ToolSet } from 'ai'
+import type { Instructions, SystemModelMessage, TextStreamPart, ToolSet } from 'ai'
 
 import { definePlugin } from '../../index'
 import type { AiPlugin, StreamTextParams, StreamTextResult } from '../../types'
@@ -327,13 +327,25 @@ export const createPromptToolUsePlugin = (
       }
 
       // 构建系统提示符（只包含非 provider 工具）
-      const userSystemPrompt = typeof params.system === 'string' ? params.system : ''
-      const systemPrompt = buildSystemPrompt(userSystemPrompt, promptTools, mcpMode)
+      const existingInstructions = params.instructions ?? params.system
+      let instructions: Instructions | undefined
+      if (!existingInstructions || typeof existingInstructions === 'string') {
+        instructions = buildSystemPrompt(existingInstructions || '', promptTools, mcpMode)
+      } else {
+        const toolInstructions = buildSystemPrompt('', promptTools, mcpMode)
+        const instructionMessages: SystemModelMessage[] = Array.isArray(existingInstructions)
+          ? existingInstructions
+          : [existingInstructions]
+        instructions = toolInstructions
+          ? [...instructionMessages, { role: 'system', content: toolInstructions }]
+          : instructionMessages
+      }
 
       // 保留 provide tools，移除其他 tools
       const transformedParams = {
         ...params,
-        ...(systemPrompt ? { system: systemPrompt } : {}),
+        ...(instructions ? { instructions } : {}),
+        system: undefined,
         tools: Object.keys(providerDefinedTools).length > 0 ? providerDefinedTools : undefined
       }
       context.originalParams = transformedParams
@@ -352,10 +364,17 @@ export const createPromptToolUsePlugin = (
       if (!context.accumulatedUsage) {
         context.accumulatedUsage = {
           inputTokens: 0,
+          inputTokenDetails: {
+            noCacheTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0
+          },
           outputTokens: 0,
-          totalTokens: 0,
-          reasoningTokens: 0,
-          cachedInputTokens: 0
+          outputTokenDetails: {
+            textTokens: 0,
+            reasoningTokens: 0
+          },
+          totalTokens: 0
         }
       }
       if (context.hasExecutedToolsInCurrentStep === undefined) {

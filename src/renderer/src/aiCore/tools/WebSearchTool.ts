@@ -45,7 +45,7 @@ export const webSearchToolWithPreExtractedKeywords = (
   const webSearchProvider = WebSearchService.getWebSearchProvider(webSearchProviderId)
   let cachedSearchResultsPromise: Promise<WebSearchProviderResponse> | undefined
 
-  return tool({
+  return tool<{ additionalContext?: string }, WebSearchProviderResponse, Record<string, unknown>>({
     description: `Web search tool for finding current information, news, and real-time data from the internet.
 
 This tool has been configured with search parameters based on the conversation context:

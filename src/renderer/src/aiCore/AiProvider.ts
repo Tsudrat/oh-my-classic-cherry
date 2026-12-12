@@ -7,10 +7,11 @@ import type { StartSpanParams } from '@renderer/trace/types/ModelSpanEntity'
 import type { Assistant, EditImageParams, GenerateImageParams, Model, Provider } from '@renderer/types'
 import type { StreamTextParams } from '@renderer/types/aiCoreTypes'
 import { getLowerBaseModelName } from '@renderer/utils'
-import { buildClaudeCodeSystemModelMessage } from '@shared/anthropic'
+import { buildClaudeCodeSystemMessage } from '@shared/anthropic'
 
 import AiSdkToChunkAdapter from './chunk/AiSdkToChunkAdapter'
 import { buildPlugins } from './plugins/PluginBuilder'
+import { normalizeInstructions, normalizePromptInstructions } from './prepareParams/promptInstructions'
 import { adaptProvider, getActualProvider, providerToAiSdkConfig } from './provider/providerConfig'
 import { listModels } from './services/listModels'
 import type { AppProviderSettingsMap, CompletionsResult, ProviderConfig } from './types'
@@ -109,20 +110,17 @@ export default class AiProvider {
 
     // 注意：模型对象将由 createExecutor 内部处理，不再需要预先创建
 
-    if (this.actualProvider.id === 'anthropic' && this.actualProvider.authType === 'oauth') {
-      // 类型守卫：确保 system 是 string、Array 或 undefined
-      const system = params.system
-      let systemParam: string | Array<any> | undefined
-      if (typeof system === 'string' || Array.isArray(system) || system === undefined) {
-        systemParam = system
-      } else {
-        // SystemModelMessage 类型，转换为 string
-        systemParam = undefined
-      }
+    normalizePromptInstructions(params)
 
-      const claudeCodeSystemMessage = buildClaudeCodeSystemModelMessage(systemParam)
-      params.system = undefined // 清除原有system，避免重复
-      params.messages = [...claudeCodeSystemMessage, ...(params.messages || [])]
+    if (this.actualProvider.id === 'anthropic' && this.actualProvider.authType === 'oauth') {
+      const instructionBlocks = normalizeInstructions(params.instructions).map((message) => ({
+        type: 'text' as const,
+        text: message.content
+      }))
+      params.instructions = buildClaudeCodeSystemMessage(instructionBlocks).map((block) => ({
+        role: 'system' as const,
+        content: block.text
+      }))
     }
 
     if (middlewareConfig.topicId && getEnableDeveloperMode()) {
@@ -262,8 +260,7 @@ export default class AiProvider {
 
       const streamResult = await executor.streamText({
         ...params,
-        model: modelId,
-        experimental_context: { onChunk: middlewareConfig.onChunk }
+        model: modelId
       })
 
       const finalText = await adapter.processStream(streamResult)
@@ -298,7 +295,7 @@ export default class AiProvider {
 
       try {
         const finalText = await streamResult.text
-        const usage = await streamResult.totalUsage
+        const usage = await streamResult.usage
 
         return {
           getText: () => finalText,

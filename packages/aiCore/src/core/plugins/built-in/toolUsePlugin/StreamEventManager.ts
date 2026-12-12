@@ -4,18 +4,18 @@
  * 负责处理 AI SDK 流事件的发送和管理
  * 从 promptToolUsePlugin.ts 中提取出来以降低复杂度
  */
-import type { SharedV3ProviderMetadata } from '@ai-sdk/provider'
-import type { EmbeddingModelUsage, ImageModelUsage, LanguageModelUsage, ModelMessage } from 'ai'
+import type { SharedV4ProviderMetadata } from '@ai-sdk/provider'
+import type { EmbeddingModelUsage, ImageModelUsage, LanguageModelUsage, ModelMessage, StepResultPerformance } from 'ai'
 
 import type { AiSdkUsage } from '../../../providers/types'
 import type { AiRequestContext, StreamTextParams, StreamTextResult } from '../../types'
 import type { StreamController } from './ToolExecutor'
 
 /**
- * 类型守卫：检查对象是否是有效的流结果（包含 ReadableStream 类型的 fullStream）
+ * 类型守卫：检查对象是否是有效的流结果（包含 ReadableStream 类型的 stream）
  */
-function hasFullStream(obj: unknown): obj is StreamTextResult & { fullStream: ReadableStream } {
-  return typeof obj === 'object' && obj !== null && 'fullStream' in obj && obj.fullStream instanceof ReadableStream
+function hasStream(obj: unknown): obj is StreamTextResult & { stream: ReadableStream } {
+  return typeof obj === 'object' && obj !== null && 'stream' in obj && obj.stream instanceof ReadableStream
 }
 
 /**
@@ -84,7 +84,9 @@ export class StreamEventManager {
     chunk: {
       usage?: Partial<AiSdkUsage>
       response?: { id: string; [key: string]: unknown }
-      providerMetadata?: SharedV3ProviderMetadata
+      providerMetadata?: SharedV4ProviderMetadata
+      rawFinishReason?: string
+      performance?: StepResultPerformance
     },
     context: AiRequestContext,
     finishReason: string = 'stop'
@@ -97,8 +99,19 @@ export class StreamEventManager {
     controller.enqueue({
       type: 'finish-step',
       finishReason,
-      response: chunk.response,
+      rawFinishReason: chunk.rawFinishReason ?? finishReason,
+      response: chunk.response ?? {},
       usage: chunk.usage,
+      performance: chunk.performance ?? {
+        effectiveOutputTokensPerSecond: 0,
+        outputTokensPerSecond: undefined,
+        inputTokensPerSecond: undefined,
+        effectiveTotalTokensPerSecond: 0,
+        stepTimeMs: 0,
+        responseTimeMs: 0,
+        toolExecutionMs: {},
+        timeToFirstOutputMs: undefined
+      },
       providerMetadata: chunk.providerMetadata
     })
   }
@@ -117,10 +130,10 @@ export class StreamEventManager {
 
     const recursiveResult = await context.recursiveCall(recursiveParams)
 
-    if (hasFullStream(recursiveResult)) {
-      await this.pipeRecursiveStream(controller, recursiveResult.fullStream)
+    if (hasStream(recursiveResult)) {
+      await this.pipeRecursiveStream(controller, recursiveResult.stream)
     } else {
-      console.warn('[MCP Prompt] No fullstream found in recursive result:', recursiveResult)
+      console.warn('[MCP Prompt] No stream found in recursive result:', recursiveResult)
     }
     // } catch (error) {
     //   this.handleRecursiveCallError(controller, error, stepId)

@@ -243,7 +243,7 @@ const startLifecycleStream = async (harness: ReturnType<typeof createHarness>) =
   await flushAsyncWork()
 
   let controller!: ReadableStreamDefaultController<Part>
-  const fullStream = new ReadableStream<Part>({
+  const stream = new ReadableStream<Part>({
     start(streamController) {
       controller = streamController
     }
@@ -259,7 +259,7 @@ const startLifecycleStream = async (harness: ReturnType<typeof createHarness>) =
     },
     onExecutionEvent: (event) => executionEvents.push(event)
   })
-  const processing = adapter.processStream({ fullStream, text: Promise.resolve('') })
+  const processing = adapter.processStream({ stream, text: Promise.resolve('') })
 
   return {
     executionEvents,

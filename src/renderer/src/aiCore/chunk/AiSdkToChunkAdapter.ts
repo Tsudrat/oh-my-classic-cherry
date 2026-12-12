@@ -57,11 +57,9 @@ export class AiSdkToChunkAdapter {
    * Process an AI SDK streaming result and return its final text.
    */
   async processStream(aiSdkResult: any): Promise<string> {
-    // AI SDK 7 names the full event stream `stream`; AI SDK 6 calls it
-    // `fullStream`. Accept both while the migration is in progress.
-    const stream = aiSdkResult.stream ?? aiSdkResult.fullStream
+    const stream = aiSdkResult.stream
     if (stream) {
-      await this.readFullStream(stream)
+      await this.readStream(stream)
     }
 
     try {
@@ -76,8 +74,8 @@ export class AiSdkToChunkAdapter {
     }
   }
 
-  private async readFullStream(fullStream: ReadableStream<TextStreamPart<ToolSet>>) {
-    const reader = fullStream.getReader()
+  private async readStream(stream: ReadableStream<TextStreamPart<ToolSet>>) {
+    const reader = stream.getReader()
 
     try {
       while (true) {

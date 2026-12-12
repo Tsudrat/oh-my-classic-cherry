@@ -120,12 +120,12 @@ describe('promptToolUsePlugin', () => {
 
       const result = await Promise.resolve(plugin.transformParams!(params, context))
 
-      expect(result.system).toBeDefined()
-      expect(typeof result.system).toBe('string')
-      expect(result.system).toContain('In this environment you have access to a set of tools')
-      expect(result.system).toContain('test_tool')
-      expect(result.system).toContain('Test tool description')
-      expect(result.system).toContain('Original system prompt')
+      expect(result.instructions).toBeDefined()
+      expect(typeof result.instructions).toBe('string')
+      expect(result.instructions).toContain('In this environment you have access to a set of tools')
+      expect(result.instructions).toContain('test_tool')
+      expect(result.instructions).toContain('Test tool description')
+      expect(result.instructions).toContain('Original system prompt')
     })
 
     it('should handle empty user system prompt', async () => {
@@ -139,8 +139,8 @@ describe('promptToolUsePlugin', () => {
 
       const result = await Promise.resolve(plugin.transformParams!(params, context))
 
-      expect(result.system).toBeDefined()
-      expect(result.system).toContain('In this environment you have access to a set of tools')
+      expect(result.instructions).toBeDefined()
+      expect(result.instructions).toContain('In this environment you have access to a set of tools')
     })
 
     it('should skip system prompt when disabled', async () => {
@@ -204,7 +204,7 @@ describe('promptToolUsePlugin', () => {
       const result = await Promise.resolve(plugin.transformParams!(params, context))
 
       expect(customBuildSystemPrompt).toHaveBeenCalled()
-      expect(result.system).toBe('Custom prompt with 1 tools and user prompt: User prompt')
+      expect(result.instructions).toBe('Custom prompt with 1 tools and user prompt: User prompt')
     })
 
     it('should save originalParams to context', async () => {
@@ -220,7 +220,7 @@ describe('promptToolUsePlugin', () => {
       await Promise.resolve(plugin.transformParams!(params, context))
 
       expect(context.originalParams).toBeDefined()
-      expect(context.originalParams.system).toBeDefined()
+      expect(context.originalParams.instructions).toBeDefined()
     })
 
     it('should NOT rebuild system prompt on recursive call', async () => {
@@ -235,7 +235,7 @@ describe('promptToolUsePlugin', () => {
 
       // First call: build the system prompt with tools
       const firstResult = await Promise.resolve(plugin.transformParams!(params, context))
-      const firstSystemPrompt = firstResult.system as string
+      const firstSystemPrompt = firstResult.instructions as string
 
       // Verify first call includes tool definitions
       expect(firstSystemPrompt).toContain('test_tool')
@@ -244,7 +244,7 @@ describe('promptToolUsePlugin', () => {
       context.isRecursiveCall = true
 
       const recursiveParams = createMockStreamParams({
-        system: firstSystemPrompt,
+        instructions: firstSystemPrompt,
         tools: {
           test_tool: createMockTool('test_tool', 'A test tool')
         }
@@ -253,10 +253,10 @@ describe('promptToolUsePlugin', () => {
       const recursiveResult = await Promise.resolve(plugin.transformParams!(recursiveParams, context))
 
       // System prompt should NOT be rebuilt - it should remain the same
-      expect(recursiveResult.system).toBe(firstSystemPrompt)
+      expect(recursiveResult.instructions).toBe(firstSystemPrompt)
 
       // Count occurrences of tool definition to ensure no duplication
-      const toolOccurrences = (recursiveResult.system as string).split('test_tool').length - 1
+      const toolOccurrences = (recursiveResult.instructions as string).split('test_tool').length - 1
       const firstToolOccurrences = firstSystemPrompt.split('test_tool').length - 1
       expect(toolOccurrences).toBe(firstToolOccurrences)
     })
@@ -318,10 +318,17 @@ describe('promptToolUsePlugin', () => {
       expect(context.accumulatedUsage).toBeDefined()
       expect(context.accumulatedUsage).toEqual({
         inputTokens: 0,
+        inputTokenDetails: {
+          noCacheTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0
+        },
         outputTokens: 0,
-        totalTokens: 0,
-        reasoningTokens: 0,
-        cachedInputTokens: 0
+        outputTokenDetails: {
+          textTokens: 0,
+          reasoningTokens: 0
+        },
+        totalTokens: 0
       })
     })
 
@@ -490,10 +497,10 @@ describe('promptToolUsePlugin', () => {
       // Pre-populate accumulated usage
       context.accumulatedUsage = {
         inputTokens: 5,
+        inputTokenDetails: { noCacheTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
         outputTokens: 10,
-        totalTokens: 15,
-        reasoningTokens: 0,
-        cachedInputTokens: 0
+        outputTokenDetails: { textTokens: 10, reasoningTokens: 0 },
+        totalTokens: 15
       }
 
       const inputChunks = [

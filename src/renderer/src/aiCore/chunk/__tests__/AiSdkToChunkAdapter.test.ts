@@ -35,7 +35,7 @@ function streamOf(parts: Part[]): ReadableStream<Part> {
 async function run(parts: Part[]): Promise<Chunk[]> {
   const chunks: Chunk[] = []
   const adapter = new AiSdkToChunkAdapter({ onChunk: (chunk) => chunks.push(chunk) })
-  await adapter.processStream({ fullStream: streamOf(parts), text: Promise.resolve('') })
+  await adapter.processStream({ stream: streamOf(parts), text: Promise.resolve('') })
   return chunks
 }
 

@@ -1,4 +1,4 @@
-import type { SharedV3ProviderMetadata } from '@ai-sdk/provider'
+import type { SharedV4ProviderMetadata } from '@ai-sdk/provider'
 import { createMockContext, createMockTool } from '@test-utils'
 import type {
   EmbeddingModelUsage,
@@ -43,7 +43,7 @@ function createMockStreamController<TOOLS extends ToolSet = EmptyToolSet>(): Moc
 interface FinishStepChunk {
   usage?: Partial<AiSdkUsage>
   response?: { id: string; [key: string]: unknown }
-  providerMetadata?: SharedV3ProviderMetadata
+  providerMetadata?: SharedV4ProviderMetadata
 }
 
 describe('StreamEventManager', () => {
@@ -341,8 +341,19 @@ describe('StreamEventManager', () => {
       expect(controller.enqueue).toHaveBeenCalledWith({
         type: 'finish-step',
         finishReason: 'tool-calls',
+        rawFinishReason: 'tool-calls',
         response: chunk.response,
         usage: chunk.usage,
+        performance: {
+          effectiveOutputTokensPerSecond: 0,
+          outputTokensPerSecond: undefined,
+          inputTokensPerSecond: undefined,
+          effectiveTotalTokensPerSecond: 0,
+          stepTimeMs: 0,
+          responseTimeMs: 0,
+          toolExecutionMs: {},
+          timeToFirstOutputMs: undefined
+        },
         providerMetadata: chunk.providerMetadata
       })
     })
@@ -429,7 +440,7 @@ describe('StreamEventManager', () => {
       const context = createMockContext({
         hasExecutedToolsInCurrentStep: true,
         recursiveCall: vi.fn().mockResolvedValue({
-          fullStream: mockStream
+          stream: mockStream
         })
       })
 
@@ -476,7 +487,17 @@ describe('StreamEventManager', () => {
               reasoningTokens: 0
             }
           },
-          providerMetadata: undefined
+          providerMetadata: undefined,
+          performance: {
+            effectiveOutputTokensPerSecond: 0,
+            outputTokensPerSecond: 0,
+            inputTokensPerSecond: 0,
+            effectiveTotalTokensPerSecond: 0,
+            stepTimeMs: 0,
+            responseTimeMs: 0,
+            toolExecutionMs: {},
+            timeToFirstOutputMs: 0
+          }
         },
         {
           type: 'finish' as const,
@@ -508,7 +529,7 @@ describe('StreamEventManager', () => {
       const context = createMockContext({
         hasExecutedToolsInCurrentStep: true,
         recursiveCall: vi.fn().mockResolvedValue({
-          fullStream: mockStream
+          stream: mockStream
         })
       })
 
@@ -541,24 +562,21 @@ describe('StreamEventManager', () => {
       })
     })
 
-    it('should warn when no fullStream is found', async () => {
+    it('should warn when no stream is found', async () => {
       const warnSpy = vi.spyOn(console, 'warn')
       const controller = createMockStreamController()
 
       const context = createMockContext({
         hasExecutedToolsInCurrentStep: true,
         recursiveCall: vi.fn().mockResolvedValue({
-          // No fullStream property
+          // No stream property
           someOtherProperty: 'value'
         })
       })
 
       await manager.handleRecursiveCall(controller, {}, context)
 
-      expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('[MCP Prompt] No fullstream found'),
-        expect.any(Object)
-      )
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('[MCP Prompt] No stream found'), expect.any(Object))
 
       warnSpy.mockRestore()
     })
