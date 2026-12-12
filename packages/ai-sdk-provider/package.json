@@ -25,14 +25,13 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "dist/index.cjs",
+  "main": "dist/index.mjs",
   "module": "dist/index.mjs",
   "types": "dist/index.d.mts",
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs",
-      "require": "./dist/index.cjs",
       "default": "./dist/index.mjs"
     }
   },
@@ -45,8 +44,9 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@ai-sdk/provider": "^3.0.8",
-    "@ai-sdk/provider-utils": "^4.0.66"
+    "@ai-sdk/provider": "^4.0.40",
+    "@ai-sdk/provider-utils": "^5.0.92",
+    "zod": "4.3.6"
   },
   "devDependencies": {
     "tsdown": "^0.20.3",
@@ -54,12 +54,12 @@
     "vitest": "^3.2.4"
   },
   "peerDependencies": {
-    "@ai-sdk/anthropic": "^3.0.71",
-    "@ai-sdk/google": "^3.0.64",
-    "@ai-sdk/openai": "^3.0.53",
-    "@ai-sdk/openai-compatible": "^2.0.37"
+    "@ai-sdk/anthropic": "^4.0.120",
+    "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/openai": "^4.0.134",
+    "@ai-sdk/openai-compatible": "^3.0.105"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.0.0"
   }
 }

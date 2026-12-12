@@ -1,5 +1,5 @@
 diff --git a/dist/index.d.mts b/dist/index.d.mts
-index d5d3afde4a7758973d29ca99e41540b878b8858a..4afa7c530fa43c60fe2238da81d66a43d04edc9b 100644
+index 78a8fa3d31d67cc20113170e887b39006cdb8df4..99c2dfea675ff50072c075bbcf9903289843217a 100644
 --- a/dist/index.d.mts
 +++ b/dist/index.d.mts
 @@ -4,7 +4,7 @@ import { z } from 'zod/v4';
@@ -11,12 +11,8 @@ index d5d3afde4a7758973d29ca99e41540b878b8858a..4afa7c530fa43c60fe2238da81d66a43
      options: z.ZodOptional<z.ZodObject<{
          num_ctx: z.ZodOptional<z.ZodNumber>;
          repeat_last_n: z.ZodOptional<z.ZodNumber>;
-@@ -27,9 +27,11 @@ interface OllamaCompletionSettings {
-      * the model's thinking from the model's output. When disabled, the model will not think
-      * and directly output the content.
+@@ -29,7 +29,7 @@ interface OllamaCompletionSettings {
       *
-+     * For gpt-oss models, you can also use 'low', 'medium', or 'high' to control the depth of thinking.
-+     *
       * Only supported by certain models like DeepSeek R1 and Qwen 3.
       */
 -    think?: boolean;
@@ -24,7 +20,7 @@ index d5d3afde4a7758973d29ca99e41540b878b8858a..4afa7c530fa43c60fe2238da81d66a43
      /**
       * Echo back the prompt in addition to the completion.
       */
-@@ -154,11 +156,11 @@ declare const ollamaEmbeddingProviderOptions: z.ZodObject<{
+@@ -154,11 +154,11 @@ declare const ollamaEmbeddingProviderOptions: z.ZodObject<{
  type OllamaEmbeddingProviderOptions = z.infer<typeof ollamaEmbeddingProviderOptions>;
  
  declare const ollamaCompletionProviderOptions: z.ZodObject<{
@@ -39,7 +35,7 @@ index d5d3afde4a7758973d29ca99e41540b878b8858a..4afa7c530fa43c60fe2238da81d66a43
 -export { type OllamaCompletionProviderOptions, type OllamaEmbeddingProviderOptions, type OllamaProvider, type OllamaProviderSettings, createOllama, ollama };
 +export { type OllamaCompletionProviderOptions, type OllamaEmbeddingProviderOptions, type OllamaProvider, type OllamaProviderOptions, type OllamaProviderSettings, createOllama, ollama };
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index d5d3afde4a7758973d29ca99e41540b878b8858a..4afa7c530fa43c60fe2238da81d66a43d04edc9b 100644
+index 78a8fa3d31d67cc20113170e887b39006cdb8df4..99c2dfea675ff50072c075bbcf9903289843217a 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -4,7 +4,7 @@ import { z } from 'zod/v4';
@@ -51,12 +47,8 @@ index d5d3afde4a7758973d29ca99e41540b878b8858a..4afa7c530fa43c60fe2238da81d66a43
      options: z.ZodOptional<z.ZodObject<{
          num_ctx: z.ZodOptional<z.ZodNumber>;
          repeat_last_n: z.ZodOptional<z.ZodNumber>;
-@@ -27,9 +27,11 @@ interface OllamaCompletionSettings {
-      * the model's thinking from the model's output. When disabled, the model will not think
-      * and directly output the content.
+@@ -29,7 +29,7 @@ interface OllamaCompletionSettings {
       *
-+     * For gpt-oss models, you can also use 'low', 'medium', or 'high' to control the depth of thinking.
-+     *
       * Only supported by certain models like DeepSeek R1 and Qwen 3.
       */
 -    think?: boolean;
@@ -64,7 +56,7 @@ index d5d3afde4a7758973d29ca99e41540b878b8858a..4afa7c530fa43c60fe2238da81d66a43
      /**
       * Echo back the prompt in addition to the completion.
       */
-@@ -154,11 +156,11 @@ declare const ollamaEmbeddingProviderOptions: z.ZodObject<{
+@@ -154,11 +154,11 @@ declare const ollamaEmbeddingProviderOptions: z.ZodObject<{
  type OllamaEmbeddingProviderOptions = z.infer<typeof ollamaEmbeddingProviderOptions>;
  
  declare const ollamaCompletionProviderOptions: z.ZodObject<{
@@ -79,21 +71,19 @@ index d5d3afde4a7758973d29ca99e41540b878b8858a..4afa7c530fa43c60fe2238da81d66a43
 -export { type OllamaCompletionProviderOptions, type OllamaEmbeddingProviderOptions, type OllamaProvider, type OllamaProviderSettings, createOllama, ollama };
 +export { type OllamaCompletionProviderOptions, type OllamaEmbeddingProviderOptions, type OllamaProvider, type OllamaProviderOptions, type OllamaProviderSettings, createOllama, ollama };
 diff --git a/dist/index.js b/dist/index.js
-index 17f75d626a15bdc7fab0c8b2f7f8cc1ea9dc4002..3cc1049da43d8ff0e8290ce338ecd2ae01101574 100644
+index aafa72c4167302af45db22e41a227cbaf02f792f..226113a91f75637820b400a88df92e0203e1fc3d 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -21,7 +21,9 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
- var index_exports = {};
- __export(index_exports, {
-   createOllama: () => createOllama,
--  ollama: () => ollama
-+  ollama: () => ollama,
-+  ollamaProviderOptions: () => ollamaProviderOptions,
-+  ollamaCompletionProviderOptions: () => ollamaCompletionProviderOptions
- });
- module.exports = __toCommonJS(index_exports);
- 
-@@ -228,7 +230,7 @@ var ollamaFailedResponseHandler = (0, import_provider_utils2.createJsonErrorResp
+@@ -154,7 +154,7 @@ function resolveOllamaThinkFlag({
+     }
+     return reasoning !== "none";
+   }
+-  return false;
++  return undefined;
+ }
+ function fileDataToBase64String(data) {
+   var _a;
+@@ -345,7 +345,7 @@ var ollamaFailedResponseHandler = (0, import_provider_utils3.createJsonErrorResp
  
  // src/completion/ollama-completion-language-model.ts
  var ollamaCompletionProviderOptions = import_v42.z.object({
@@ -102,8 +92,8 @@ index 17f75d626a15bdc7fab0c8b2f7f8cc1ea9dc4002..3cc1049da43d8ff0e8290ce338ecd2ae
    user: import_v42.z.string().optional(),
    suffix: import_v42.z.string().optional(),
    echo: import_v42.z.boolean().optional()
-@@ -729,7 +731,7 @@ function convertToOllamaChatMessages({
-         const images = content.filter((part) => part.type === "file" && part.mediaType.startsWith("image/")).map((part) => part.data);
+@@ -843,7 +843,7 @@ function convertToOllamaChatMessages({
+         }).map((part) => extractOllamaFileData(part.data));
          messages.push({
            role: "user",
 -          content: userText.length > 0 ? userText : [],
@@ -111,7 +101,7 @@ index 17f75d626a15bdc7fab0c8b2f7f8cc1ea9dc4002..3cc1049da43d8ff0e8290ce338ecd2ae
            images: images.length > 0 ? images : void 0
          });
          break;
-@@ -814,7 +816,7 @@ var ollamaProviderOptions = import_v45.z.object({
+@@ -942,7 +942,7 @@ var ollamaProviderOptions = import_v45.z.object({
     *
     * Only supported by certain models like DeepSeek R1 and Qwen 3.
     */
@@ -120,28 +110,29 @@ index 17f75d626a15bdc7fab0c8b2f7f8cc1ea9dc4002..3cc1049da43d8ff0e8290ce338ecd2ae
    options: import_v45.z.object({
      num_ctx: import_v45.z.number().optional(),
      repeat_last_n: import_v45.z.number().optional(),
-@@ -1137,14 +1139,16 @@ var OllamaRequestBuilder = class {
-         prompt,
-         systemMessageMode: "system"
+@@ -1305,8 +1305,6 @@ var OllamaRequestBuilder = class {
+         systemMessageMode: "system",
+         warnings
        }),
 -      temperature,
 -      top_p: topP,
        max_output_tokens: maxOutputTokens,
        ...(responseFormat == null ? void 0 : responseFormat.type) === "json" && {
          format: responseFormat.schema != null ? responseFormat.schema : "json"
-       },
--      think: (_a = ollamaOptions == null ? void 0 : ollamaOptions.think) != null ? _a : false,
-+      ...((_a = ollamaOptions == null ? void 0 : ollamaOptions.think) != null ? { think: _a } : {}),
--      options: (_b = ollamaOptions == null ? void 0 : ollamaOptions.options) != null ? _b : void 0
+@@ -1316,7 +1314,11 @@ var OllamaRequestBuilder = class {
+         ollamaThink: ollamaOptions == null ? void 0 : ollamaOptions.think,
+         warnings
+       }),
+-      options: (_a = ollamaOptions == null ? void 0 : ollamaOptions.options) != null ? _a : void 0
 +      options: {
 +        ...temperature !== void 0 && { temperature },
 +        ...topP !== void 0 && { top_p: topP },
-+        ...((_b = ollamaOptions == null ? void 0 : ollamaOptions.options) != null ? _b : {})
++        ...((_a = ollamaOptions == null ? void 0 : ollamaOptions.options) != null ? _a : {})
 +      }
      };
    }
  };
-@@ -1260,9 +1264,9 @@ var OllamaStreamProcessor = class {
+@@ -1439,12 +1441,12 @@ var OllamaStreamProcessor = class {
      }
    }
    processDelta(delta, controller) {
@@ -153,11 +144,23 @@ index 17f75d626a15bdc7fab0c8b2f7f8cc1ea9dc4002..3cc1049da43d8ff0e8290ce338ecd2ae
    processTextContent(delta, controller) {
 -    if ((delta == null ? void 0 : delta.content) != null) {
 +    if ((delta == null ? void 0 : delta.content)) {
+       if (!this.state.hasTextStarted) {
+         controller.enqueue({ type: "text-start", id: this.state.textId });
+         this.state.hasTextStarted = true;
 diff --git a/dist/index.mjs b/dist/index.mjs
-index 118d0642681c71c82e90d0cda2d9b79b694445e3..2bde8143d0fae9378bd2c61be4bf5d0aee143964 100644
+index 5aa396bef7354dcd523cfeabc69fe7d8ada7d4c6..2f8ac9df5bc4ca3d2632990a48c39a3e4d7a07c2 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -213,7 +213,7 @@ var ollamaFailedResponseHandler = createJsonErrorResponseHandler({
+@@ -143,7 +143,7 @@ function resolveOllamaThinkFlag({
+     }
+     return reasoning !== "none";
+   }
+-  return false;
++  return undefined;
+ }
+ function fileDataToBase64String(data) {
+   var _a;
+@@ -338,7 +338,7 @@ var ollamaFailedResponseHandler = createJsonErrorResponseHandler({
  
  // src/completion/ollama-completion-language-model.ts
  var ollamaCompletionProviderOptions = z2.object({
@@ -166,8 +169,8 @@ index 118d0642681c71c82e90d0cda2d9b79b694445e3..2bde8143d0fae9378bd2c61be4bf5d0a
    user: z2.string().optional(),
    suffix: z2.string().optional(),
    echo: z2.boolean().optional()
-@@ -725,7 +725,7 @@ function convertToOllamaChatMessages({
-         const images = content.filter((part) => part.type === "file" && part.mediaType.startsWith("image/")).map((part) => part.data);
+@@ -847,7 +847,7 @@ function convertToOllamaChatMessages({
+         }).map((part) => extractOllamaFileData(part.data));
          messages.push({
            role: "user",
 -          content: userText.length > 0 ? userText : [],
@@ -175,7 +178,7 @@ index 118d0642681c71c82e90d0cda2d9b79b694445e3..2bde8143d0fae9378bd2c61be4bf5d0a
            images: images.length > 0 ? images : void 0
          });
          break;
-@@ -810,7 +810,7 @@ var ollamaProviderOptions = z5.object({
+@@ -946,7 +946,7 @@ var ollamaProviderOptions = z5.object({
     *
     * Only supported by certain models like DeepSeek R1 and Qwen 3.
     */
@@ -184,28 +187,29 @@ index 118d0642681c71c82e90d0cda2d9b79b694445e3..2bde8143d0fae9378bd2c61be4bf5d0a
    options: z5.object({
      num_ctx: z5.number().optional(),
      repeat_last_n: z5.number().optional(),
-@@ -1137,14 +1137,16 @@ var OllamaRequestBuilder = class {
-         prompt,
-         systemMessageMode: "system"
+@@ -1313,8 +1313,6 @@ var OllamaRequestBuilder = class {
+         systemMessageMode: "system",
+         warnings
        }),
 -      temperature,
 -      top_p: topP,
        max_output_tokens: maxOutputTokens,
        ...(responseFormat == null ? void 0 : responseFormat.type) === "json" && {
          format: responseFormat.schema != null ? responseFormat.schema : "json"
-       },
--      think: (_a = ollamaOptions == null ? void 0 : ollamaOptions.think) != null ? _a : false,
-+      ...((_a = ollamaOptions == null ? void 0 : ollamaOptions.think) != null ? { think: _a } : {}),
--      options: (_b = ollamaOptions == null ? void 0 : ollamaOptions.options) != null ? _b : void 0
+@@ -1324,7 +1322,11 @@ var OllamaRequestBuilder = class {
+         ollamaThink: ollamaOptions == null ? void 0 : ollamaOptions.think,
+         warnings
+       }),
+-      options: (_a = ollamaOptions == null ? void 0 : ollamaOptions.options) != null ? _a : void 0
 +      options: {
 +        ...temperature !== void 0 && { temperature },
 +        ...topP !== void 0 && { top_p: topP },
-+        ...((_b = ollamaOptions == null ? void 0 : ollamaOptions.options) != null ? _b : {})
++        ...((_a = ollamaOptions == null ? void 0 : ollamaOptions.options) != null ? _a : {})
 +      }
      };
    }
  };
-@@ -1262,9 +1264,9 @@ var OllamaStreamProcessor = class {
+@@ -1449,12 +1451,12 @@ var OllamaStreamProcessor = class {
      }
    }
    processDelta(delta, controller) {
@@ -217,3 +221,6 @@ index 118d0642681c71c82e90d0cda2d9b79b694445e3..2bde8143d0fae9378bd2c61be4bf5d0a
    processTextContent(delta, controller) {
 -    if ((delta == null ? void 0 : delta.content) != null) {
 +    if ((delta == null ? void 0 : delta.content)) {
+       if (!this.state.hasTextStarted) {
+         controller.enqueue({ type: "text-start", id: this.state.textId });
+         this.state.hasTextStarted = true;
