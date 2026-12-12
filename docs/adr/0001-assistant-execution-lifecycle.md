@@ -204,6 +204,34 @@ Costs and limitations:
 - The current execution still runs in the renderer process; moving runtime execution to the main process remains a separate architectural decision.
 - The design does not adopt AG-UI wholesale because omcc is a desktop chat application with an existing block persistence model, not a remote agent UI protocol client.
 
+## Runtime replaceability validation
+
+Validated on 2026-12-13 against the public type surface of `@tanstack/ai` 1.13.1. Its chat stream is an AG-UI event union, which confirms that the canonical contract is aligned with a realistic replacement runtime rather than only with AI SDK.
+
+| Canonical execution event | TanStack AI / AG-UI source | Adapter work required |
+| --- | --- | --- |
+| `execution-started` | `RUN_STARTED` | Attach omcc `executionId`, `messageId`, `topicId`, and `attemptId` from call context; AG-UI `threadId`/`runId` belong in provider metadata. |
+| `execution-finished` | `RUN_FINISHED` | Normalize `finishReason` and aggregate TanStack `usage` into canonical usage. |
+| `execution-error` / `execution-aborted` | `RUN_ERROR`, run outcome/abort control | Preserve provider error type, retry data, and request id in namespaced metadata. |
+| `step-started` / `step-finished` | `STEP_STARTED` / `STEP_FINISHED` | Treat AG-UI steps as candidate model-invocation steps; synthesize stable step ids when only generic step names exist. |
+| `text-started` / `text-delta` / `text-finished` | `TEXT_MESSAGE_START` / `TEXT_MESSAGE_CONTENT` / `TEXT_MESSAGE_END` | Copy AG-UI message id to canonical `contentId`; keep omcc assistant `messageId` in the envelope. |
+| `reasoning-started` / `reasoning-delta` / `reasoning-finished` | `REASONING_MESSAGE_START` / `REASONING_MESSAGE_CONTENT` / `REASONING_MESSAGE_END` | Collapse the outer `REASONING_START`/`REASONING_END` pair into the same content lifecycle; preserve encrypted reasoning separately if ever needed. |
+| `tool-call-started` | `TOOL_CALL_START` | Mark `inputStreaming` when argument deltas follow. |
+| `tool-input-delta` / `tool-input-finished` | `TOOL_CALL_ARGS` / `TOOL_CALL_END` | Carry parsed input from `TOOL_CALL_END` when present. |
+| `tool-execution-started` | no direct AG-UI equivalent | Synthesize after input completion, as the AI SDK adapter already does for non-streaming `tool-call` events. |
+| `tool-output-available` / `tool-error` | `TOOL_CALL_RESULT` or tool failure outcome | Preserve provider-executed versus client-executed provenance in metadata. |
+| `raw-provider-event` | `RAW` | Direct mapping. |
+| `citation-available` / `file-available` | no stable first-class stream event in the inspected API | Keep these as omcc canonical extensions; extract them from provider metadata, custom events, or tool output. |
+
+The important validation result is negative as well as positive: TanStack AI would not require a different execution-state model for current omcc chat streaming. The replacement adapter would still need runtime-specific work for provider options, tool orchestration, citation extraction, file artifacts, and usage normalization, but those concerns already sit outside the canonical consumer.
+
+Current gaps that must be resolved before actually adopting TanStack AI:
+
+- Human-in-the-loop approval/interrupt events are not canonical yet; they remain an open lifecycle question.
+- TanStack/AG-UI subagent events have no omcc equivalent and should remain metadata or unsupported until omcc has a nested-agent product requirement.
+- AG-UI snapshot/state events are transport/replay concepts, not execution facts; the adapter should not turn them into durable blocks.
+- Citation and generated-file stream semantics remain runtime-specific extraction problems even though their canonical downstream representation is stable.
+
 ## Open questions
 
 - Whether canonical execution events should eventually be persisted for replay/audit, or remain ephemeral with block materialization as the only durable representation.
