@@ -65,7 +65,10 @@ const DecisionAnswerCard: FC<Props> = ({ answer, question }) => {
 
       {answer.type === 'score' && (
         <>
-          <MainValue>{answer.score.toFixed(2)}</MainValue>
+          <MainValue>
+            {answer.score.toFixed(2)}
+            {question?.type === 'score' && question.criteria.length > 0 ? ` / ${question.criteria.length - 1}` : ''}
+          </MainValue>
           {getScoreEntries(answer, question).map(([label, probability]) => (
             <DistributionRow key={label}>
               <DistributionLabel title={label}>{label}</DistributionLabel>

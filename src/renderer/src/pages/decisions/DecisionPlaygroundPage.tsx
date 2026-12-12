@@ -63,7 +63,8 @@ const DecisionPlaygroundPage: FC = () => {
   const configured = Boolean(parseCloudflareAccountId(provider.apiHost) && provider.apiKey?.trim())
 
   useEffect(() => {
-    saveDecisionRecipe({ model: modelId, stateText, questions })
+    const timer = setTimeout(() => saveDecisionRecipe({ model: modelId, stateText, questions }), 300)
+    return () => clearTimeout(timer)
   }, [modelId, questions, stateText])
 
   useEffect(() => {
@@ -200,9 +201,10 @@ const DecisionPlaygroundPage: FC = () => {
   }, [])
 
   const estimatedCost = useMemo(() => {
-    if (!response?.usage?.inputTokens || !selectedModel?.inputPricePerMillion) return undefined
-    return (response.usage.inputTokens / 1_000_000) * selectedModel.inputPricePerMillion
-  }, [response?.usage?.inputTokens, selectedModel?.inputPricePerMillion])
+    const responseModel = response ? models.find((model) => model.id === response.requestModel) : undefined
+    if (!response?.usage?.inputTokens || !responseModel?.inputPricePerMillion) return undefined
+    return (response.usage.inputTokens / 1_000_000) * responseModel.inputPricePerMillion
+  }, [models, response])
 
   return (
     <Container>

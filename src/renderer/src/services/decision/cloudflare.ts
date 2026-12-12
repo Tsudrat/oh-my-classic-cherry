@@ -445,6 +445,7 @@ export function normalizeCloudflareDecisionResponse(
 
   return {
     model,
+    requestModel: request.model.trim(),
     answers,
     usage,
     latencyMs,
