@@ -901,6 +901,88 @@ describe('reasoning utils', () => {
       expect(result).toEqual(expected)
     })
 
+    it.each([
+      [SystemProviderIds.dashscope, 'high', { reasoningEffort: 'high' }],
+      [SystemProviderIds.dashscope, 'medium', { reasoningEffort: 'high' }],
+      [SystemProviderIds.dashscope, 'max', { reasoningEffort: 'xhigh' }],
+      [SystemProviderIds.dashscope, 'none', { reasoningEffort: 'none' }],
+      [SystemProviderIds.openrouter, 'high', { reasoning: { effort: 'high' } }],
+      [SystemProviderIds.openrouter, 'medium', { reasoning: { effort: 'high' } }],
+      [SystemProviderIds.openrouter, 'max', { reasoning: { effort: 'xhigh' } }],
+      [SystemProviderIds.openrouter, 'none', { reasoning: { effort: 'none' } }]
+    ] as const)('serializes Qwen4 35B A3B effort for %s with %s', async (provider, reasoningEffort, expected) => {
+      const { isReasoningModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+
+      const result = getReasoningEffort(
+        { id: 'test', name: 'Test', settings: { reasoning_effort: reasoningEffort } } as Assistant,
+        { id: 'qwen/qwen4-35b-a3b', name: 'Qwen4 35B A3B', provider } as Model
+      )
+
+      expect(result).toEqual(expected)
+    })
+
+    it.each([
+      ['custom-provider', 'none', { reasoningEffort: 'none' }],
+      ['custom-provider', 'max', { reasoningEffort: 'max' }],
+      [SystemProviderIds.openrouter, 'none', { reasoning: { effort: 'none' } }],
+      [SystemProviderIds.openrouter, 'max', { reasoning: { effort: 'max' } }]
+    ] as const)('serializes Inkling effort for %s with %s', async (provider, reasoningEffort, expected) => {
+      const { isReasoningModel, isSupportedReasoningEffortModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedReasoningEffortModel).mockReturnValue(true)
+
+      const result = getReasoningEffort(
+        { id: 'test', name: 'Test', settings: { reasoning_effort: reasoningEffort } } as Assistant,
+        { id: 'thinkingmachines/inkling-2-mini', name: 'Inkling 2 Mini', provider } as Model
+      )
+
+      expect(result).toEqual(expected)
+    })
+
+    it("uses Vercel AI Gateway's reasoning object on its OpenAI-compatible endpoint", async () => {
+      const { isReasoningModel, isSupportedReasoningEffortModel } = await import('@renderer/config/models')
+      const { getProviderByModel } = await import('@renderer/services/AssistantService')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedReasoningEffortModel).mockReturnValue(true)
+      vi.mocked(getProviderByModel).mockReturnValue({
+        id: 'vercel-gateway-compat',
+        name: 'Vercel AI Gateway Compatible',
+        type: 'openai',
+        apiHost: 'https://ai-gateway.vercel.sh/v1'
+      } as Provider)
+
+      const result = getReasoningEffort(
+        { id: 'test', name: 'Test', settings: { reasoning_effort: 'high' } } as Assistant,
+        { id: 'thinkingmachines/inkling-2-small', name: 'Inkling 2 Small', provider: 'vercel-gateway-compat' } as Model
+      )
+
+      expect(result).toEqual({ reasoning: { effort: 'high' } })
+    })
+
+    it("uses Vercel AI Gateway's reasoning object for Qwen4 on its OpenAI-compatible endpoint", async () => {
+      const { isReasoningModel } = await import('@renderer/config/models')
+      const { getProviderByModel } = await import('@renderer/services/AssistantService')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(getProviderByModel).mockReturnValue({
+        id: 'vercel-gateway-compat',
+        name: 'Vercel AI Gateway Compatible',
+        type: 'openai',
+        apiHost: 'https://ai-gateway.vercel.sh/v1'
+      } as Provider)
+
+      const result = getReasoningEffort(
+        { id: 'test', name: 'Test', settings: { reasoning_effort: 'medium' } } as Assistant,
+        { id: 'qwen/qwen4-35b-a3b', name: 'Qwen4 35B A3B', provider: 'vercel-gateway-compat' } as Model
+      )
+
+      expect(result).toEqual({ reasoning: { effort: 'high' } })
+    })
+
     it('should map xhigh to max for DeepSeek V4+', async () => {
       const { isReasoningModel, isDeepSeekV4PlusModel } = await import('@renderer/config/models')
 
@@ -1389,6 +1471,36 @@ describe('reasoning utils', () => {
         reasoningEffort: 'medium',
         reasoningSummary: 'auto',
         reasoningMode: 'pro'
+      })
+    })
+
+    it('should not pass reasoningMode for GPT-6.3 Astra', async () => {
+      const { isReasoningModel, isOpenAIModel, isSupportedReasoningEffortOpenAIModel } =
+        await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isOpenAIModel).mockReturnValue(true)
+      vi.mocked(isSupportedReasoningEffortOpenAIModel).mockReturnValue(true)
+
+      const model: Model = {
+        id: 'gpt-6.3-astra',
+        name: 'GPT 6.3 Astra',
+        provider: SystemProviderIds.openai
+      } as Model
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: {
+          reasoning_effort: 'high',
+          customParameters: [{ name: 'reasoningMode', value: 'pro', type: 'string' }]
+        }
+      } as Assistant
+
+      const result = getOpenAIReasoningParams(assistant, model)
+      expect(result).toEqual({
+        reasoningEffort: 'high',
+        reasoningSummary: 'auto'
       })
     })
 
