@@ -4,7 +4,7 @@
  * Covers both streaming and non-streaming execution paths
  */
 
-import type { ImageModelV3, LanguageModelV3 } from '@ai-sdk/provider'
+import type { ImageModelV4, LanguageModelV4 } from '@ai-sdk/provider'
 import { createMockImageModel, createMockLanguageModel, createMockMiddleware } from '@test-utils'
 import { wrapLanguageModel } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,8 +27,8 @@ vi.mock('ai', async (importOriginal) => {
 
 describe('PluginEngine', () => {
   let engine: PluginEngine<'openai'>
-  let mockLanguageModel: LanguageModelV3
-  let mockImageModel: ImageModelV3
+  let mockLanguageModel: LanguageModelV4
+  let mockImageModel: ImageModelV4
 
   beforeEach(() => {
     vi.clearAllMocks()

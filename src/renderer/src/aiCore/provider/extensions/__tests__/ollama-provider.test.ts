@@ -1,10 +1,10 @@
-import type { LanguageModelV3CallOptions } from '@ai-sdk/provider'
+import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { createOllama } from 'ollama-ai-provider-v2'
 import { describe, expect, it } from 'vitest'
 
-const prompt: LanguageModelV3CallOptions['prompt'] = [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }]
+const prompt: LanguageModelV4CallOptions['prompt'] = [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }]
 
-async function captureRequest(options: Omit<LanguageModelV3CallOptions, 'prompt'> = {}) {
+async function captureRequest(options: Omit<LanguageModelV4CallOptions, 'prompt'> = {}) {
   let body: Record<string, unknown> | undefined
   const fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
     body = JSON.parse(String(init?.body))

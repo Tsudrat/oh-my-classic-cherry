@@ -62,7 +62,6 @@ vi.mock('@renderer/hooks/useAwsBedrock', () => ({
 import type { GoogleVertexProviderSettings } from '@ai-sdk/google-vertex/edge'
 import type { OpenAICompatibleProviderSettings } from '@ai-sdk/openai-compatible'
 import type { CherryInProviderSettings } from '@cherrystudio/ai-sdk-provider'
-import type { GitHubCopilotProviderSettings } from '@opeoginni/github-copilot-openai-compatible'
 import type { ProviderConfig } from '@renderer/aiCore/types'
 import { getAwsBedrockAuthType } from '@renderer/hooks/useAwsBedrock'
 import { isVertexAIConfigured } from '@renderer/hooks/useVertexAI'
@@ -72,6 +71,7 @@ import type { AwsBedrockAuthType, Model, Provider } from '@renderer/types'
 
 import { COPILOT_DEFAULT_HEADERS } from '../constants'
 import type { AihubmixProviderSettings } from '../custom/aihubmix-provider'
+import type { GitHubCopilotProviderSettings } from '../custom/github-copilot-provider'
 import type { NewApiProviderSettings } from '../custom/newapi-provider'
 import { adaptProvider, formatProviderApiHost, getActualProvider, providerToAiSdkConfig } from '../providerConfig'
 

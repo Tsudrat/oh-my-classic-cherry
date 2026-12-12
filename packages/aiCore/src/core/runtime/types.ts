@@ -1,7 +1,7 @@
 /**
  * Runtime 层类型定义
  */
-import type { EmbeddingModelV3, ImageModelV3, ProviderV3 } from '@ai-sdk/provider'
+import type { EmbeddingModelV4, ImageModelV4, ProviderV4 } from '@ai-sdk/provider'
 import type { embedMany, generateImage, generateText, streamText } from 'ai'
 
 import { type AiPlugin } from '../plugins'
@@ -18,7 +18,7 @@ export interface RuntimeConfig<
   T extends StringKeys<TSettingsMap> = StringKeys<TSettingsMap>
 > {
   providerId: T
-  provider: ProviderV3
+  provider: ProviderV4
   providerSettings: TSettingsMap[T]
   plugins?: AiPlugin[]
   /**
@@ -30,14 +30,14 @@ export interface RuntimeConfig<
 }
 
 export type generateImageParams = Omit<Parameters<typeof generateImage>[0], 'model'> & {
-  model: string | ImageModelV3
+  model: string | ImageModelV4
 }
 export type generateImageResult = Awaited<ReturnType<typeof generateImage>>
 export type generateTextParams = Parameters<typeof generateText>[0]
 export type streamTextParams = Parameters<typeof streamText>[0]
 
-// Embedding types (AI SDK v6 only has embedMany, no embed)
+// Embedding types
 export type EmbedManyParams = Omit<Parameters<typeof embedMany>[0], 'model'> & {
-  model: string | EmbeddingModelV3
+  model: string | EmbeddingModelV4
 }
 export type EmbedManyResult = Awaited<ReturnType<typeof embedMany>>

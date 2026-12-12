@@ -3,7 +3,7 @@
  * Tests type utilities and type inference for provider extensions
  */
 
-import type { ProviderV3 } from '@ai-sdk/provider'
+import type { ProviderV4 } from '@ai-sdk/provider'
 import { describe, expectTypeOf, it } from 'vitest'
 
 import type { ProviderExtensionConfig } from '../core/ProviderExtension'
@@ -218,12 +218,12 @@ describe('Type Utilities', () => {
 
 describe('ProviderExtensionConfig Type Constraints', () => {
   it('should accept valid minimal config', () => {
-    type ValidConfig = ProviderExtensionConfig<{ apiKey: string }, ProviderV3, 'test'>
+    type ValidConfig = ProviderExtensionConfig<{ apiKey: string }, ProviderV4, 'test'>
 
     // Should compile without errors
     const config: ValidConfig = {
       name: 'test',
-      create: () => ({}) as ProviderV3
+      create: () => ({}) as ProviderV4
     }
 
     expectTypeOf(config.name).toEqualTypeOf<'test'>()
@@ -233,13 +233,13 @@ describe('ProviderExtensionConfig Type Constraints', () => {
     type ConfigWithAliases = {
       name: 'anthropic'
       aliases: readonly ['claude']
-      create: () => ProviderV3
+      create: () => ProviderV4
     }
 
     const config: ConfigWithAliases = {
       name: 'anthropic',
       aliases: ['claude'] as const,
-      create: () => ({}) as ProviderV3
+      create: () => ({}) as ProviderV4
     }
 
     expectTypeOf(config.aliases).toEqualTypeOf<readonly ['claude']>()
@@ -248,8 +248,8 @@ describe('ProviderExtensionConfig Type Constraints', () => {
   it('should accept config with variants', () => {
     type ConfigWithVariants = {
       name: 'openai'
-      variants: readonly [{ suffix: 'chat'; name: string; transform: (p: ProviderV3) => ProviderV3 }]
-      create: () => ProviderV3
+      variants: readonly [{ suffix: 'chat'; name: string; transform: (p: ProviderV4) => ProviderV4 }]
+      create: () => ProviderV4
     }
 
     const config: ConfigWithVariants = {
@@ -261,7 +261,7 @@ describe('ProviderExtensionConfig Type Constraints', () => {
           transform: (p) => p
         }
       ] as const,
-      create: () => ({}) as ProviderV3
+      create: () => ({}) as ProviderV4
     }
 
     expectTypeOf(config.variants[0].suffix).toEqualTypeOf<'chat'>()

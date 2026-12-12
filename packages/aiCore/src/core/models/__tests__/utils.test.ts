@@ -1,8 +1,8 @@
-import type { LanguageModelV2, LanguageModelV3 } from '@ai-sdk/provider'
+import type { LanguageModelV2, LanguageModelV4 } from '@ai-sdk/provider'
 import { describe, expect, it } from 'vitest'
 
 import type { AiSdkModel } from '../../providers'
-import { hasModelId, isV2Model, isV3Model } from '../utils'
+import { hasModelId, isV2Model, isV4Model } from '../utils'
 
 describe('Model Type Guards', () => {
   describe('isV2Model', () => {
@@ -16,14 +16,14 @@ describe('Model Type Guards', () => {
       expect(isV2Model(v2Model)).toBe(true)
     })
 
-    it('should return false for V3 models', () => {
-      const v3Model: AiSdkModel = {
-        specificationVersion: 'v3',
+    it('should return false for V4 models', () => {
+      const v4Model: AiSdkModel = {
+        specificationVersion: 'v4',
         modelId: 'test-model',
         provider: 'test-provider'
-      } as LanguageModelV3
+      } as LanguageModelV4
 
-      expect(isV2Model(v3Model)).toBe(false)
+      expect(isV2Model(v4Model)).toBe(false)
     })
 
     it('should return false for non-object values', () => {
@@ -43,15 +43,15 @@ describe('Model Type Guards', () => {
     })
   })
 
-  describe('isV3Model', () => {
-    it('should return true for V3 models', () => {
-      const v3Model: AiSdkModel = {
-        specificationVersion: 'v3',
+  describe('isV4Model', () => {
+    it('should return true for V4 models', () => {
+      const v4Model: AiSdkModel = {
+        specificationVersion: 'v4',
         modelId: 'test-model',
         provider: 'test-provider'
-      } as LanguageModelV3
+      } as LanguageModelV4
 
-      expect(isV3Model(v3Model)).toBe(true)
+      expect(isV4Model(v4Model)).toBe(true)
     })
 
     it('should return false for V2 models', () => {
@@ -61,13 +61,13 @@ describe('Model Type Guards', () => {
         provider: 'test-provider'
       } as LanguageModelV2
 
-      expect(isV3Model(v2Model)).toBe(false)
+      expect(isV4Model(v2Model)).toBe(false)
     })
 
     it('should return false for non-object values', () => {
-      expect(isV3Model('model-id' as any)).toBe(false)
-      expect(isV3Model(null as any)).toBe(false)
-      expect(isV3Model(undefined as any)).toBe(false)
+      expect(isV4Model('model-id' as any)).toBe(false)
+      expect(isV4Model(null as any)).toBe(false)
+      expect(isV4Model(undefined as any)).toBe(false)
     })
 
     it('should return false for objects without specificationVersion', () => {
@@ -76,29 +76,29 @@ describe('Model Type Guards', () => {
         provider: 'test-provider'
       } as any
 
-      expect(isV3Model(invalidModel)).toBe(false)
+      expect(isV4Model(invalidModel)).toBe(false)
     })
   })
 
   describe('Type Guard Correctness', () => {
-    it('should correctly distinguish between V2 and V3 models', () => {
+    it('should correctly distinguish between V2 and V4 models', () => {
       const v2Model: AiSdkModel = {
         specificationVersion: 'v2',
         modelId: 'v2-model'
       } as LanguageModelV2
 
-      const v3Model: AiSdkModel = {
-        specificationVersion: 'v3',
-        modelId: 'v3-model'
-      } as LanguageModelV3
+      const v4Model: AiSdkModel = {
+        specificationVersion: 'v4',
+        modelId: 'v4-model'
+      } as LanguageModelV4
 
       // V2 model should only match isV2Model
       expect(isV2Model(v2Model)).toBe(true)
-      expect(isV3Model(v2Model)).toBe(false)
+      expect(isV4Model(v2Model)).toBe(false)
 
-      // V3 model should only match isV3Model
-      expect(isV2Model(v3Model)).toBe(false)
-      expect(isV3Model(v3Model)).toBe(true)
+      // V4 model should only match isV4Model
+      expect(isV2Model(v4Model)).toBe(false)
+      expect(isV4Model(v4Model)).toBe(true)
     })
 
     it('should narrow type correctly for V2 models', () => {
@@ -112,14 +112,14 @@ describe('Model Type Guards', () => {
       }
     })
 
-    it('should narrow type correctly for V3 models', () => {
+    it('should narrow type correctly for V4 models', () => {
       const model: AiSdkModel = {
-        specificationVersion: 'v3',
+        specificationVersion: 'v4',
         modelId: 'test'
-      } as LanguageModelV3
+      } as LanguageModelV4
 
-      if (isV3Model(model)) {
-        expect(model.specificationVersion).toBe('v3')
+      if (isV4Model(model)) {
+        expect(model.specificationVersion).toBe('v4')
       }
     })
   })

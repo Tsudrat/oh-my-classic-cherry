@@ -1,5 +1,5 @@
 /* oxlint-disable react-naming-convention/context-name */
-import type { ImageModelV3, LanguageModelV3 } from '@ai-sdk/provider'
+import type { ImageModelV4, LanguageModelV4 } from '@ai-sdk/provider'
 import type { generateImage, LanguageModel } from 'ai'
 import { wrapLanguageModel } from 'ai'
 
@@ -159,7 +159,7 @@ export class PluginEngine<T extends string = RegisteredProviderId> {
       // 2.5 统一应用 context.middlewares（由各插件在 configureContext 阶段写入）
       if (context.middlewares && context.middlewares.length > 0) {
         resolvedModel = wrapLanguageModel({
-          model: resolvedModel as LanguageModelV3,
+          model: resolvedModel as LanguageModelV4,
           middleware: context.middlewares
         })
       }
@@ -189,16 +189,16 @@ export class PluginEngine<T extends string = RegisteredProviderId> {
    * 提供给AiExecutor使用
    */
   async executeImageWithPlugins<
-    TParams extends Omit<Parameters<typeof generateImage>[0], 'model'> & { model: string | ImageModelV3 },
+    TParams extends Omit<Parameters<typeof generateImage>[0], 'model'> & { model: string | ImageModelV4 },
     TResult extends ReturnType<typeof generateImage>
   >(
     methodName: string,
     params: TParams,
-    executor: (model: ImageModelV3, transformedParams: TParams) => TResult,
+    executor: (model: ImageModelV4, transformedParams: TParams) => TResult,
     _context?: AiRequestContext<TParams, TResult>
   ): Promise<TResult> {
     // 统一处理模型解析
-    let resolvedModel: ImageModelV3 | undefined
+    let resolvedModel: ImageModelV4 | undefined
     let modelId: string
     const { model } = params
     if (typeof model === 'string') {
@@ -251,7 +251,7 @@ export class PluginEngine<T extends string = RegisteredProviderId> {
 
       // 2. 解析模型（如果是字符串）
       if (typeof model === 'string') {
-        const resolved = await manager.executeFirst<ImageModelV3>('resolveModel', modelId, context)
+        const resolved = await manager.executeFirst<ImageModelV4>('resolveModel', modelId, context)
         if (!resolved) {
           throw new ModelResolutionError(modelId, this.providerId)
         }
@@ -366,7 +366,7 @@ export class PluginEngine<T extends string = RegisteredProviderId> {
           throw new Error(`Model must be resolved before applying middlewares, got string: ${resolvedModel}`)
         }
         resolvedModel = wrapLanguageModel({
-          model: resolvedModel as LanguageModelV3,
+          model: resolvedModel,
           middleware: context.middlewares
         })
       }

@@ -2,7 +2,7 @@
  * 运行时执行器
  * 专注于插件化的AI调用处理
  */
-import type { ImageModelV3, LanguageModelV3, ProviderV3 } from '@ai-sdk/provider'
+import type { ImageModelV4, ProviderV4 } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
 import {
   createProviderRegistry,
@@ -12,7 +12,6 @@ import {
   streamText as _streamText
 } from 'ai'
 
-import { isV3Model } from '../models/utils'
 import { type AiPlugin, definePlugin } from '../plugins'
 import type { CoreProviderSettingsMap, StringKeys } from '../providers/types'
 import { ImageGenerationError, ImageModelResolutionError } from './errors'
@@ -40,9 +39,12 @@ export class RuntimeExecutor<
     // 创建插件客户端
     this.pluginEngine = new PluginEngine(config.providerId, config.plugins || [])
 
-    // Some v3 providers (e.g., @openrouter/ai-sdk-provider) expose textEmbeddingModel
-    // but not embeddingModel. Patch for AI SDK registry compatibility.
-    const provider = config.provider
+    // OpenRouter still names its embedding factory textEmbeddingModel. Patch it
+    // onto the standard v4 provider shape for AI SDK registry compatibility.
+    const provider = config.provider as ProviderV4 & {
+      embeddingModel?: ProviderV4['embeddingModel']
+      textEmbeddingModel?: (modelId: string) => ReturnType<ProviderV4['embeddingModel']>
+    }
     if (!provider.embeddingModel && provider.textEmbeddingModel) {
       provider.embeddingModel = (modelId: string) => provider.textEmbeddingModel!(modelId)
     }
@@ -196,27 +198,21 @@ export class RuntimeExecutor<
    * 使用 resolver 函数解析模型，而不是通过 registry.languageModel()。
    * resolver 在 extension 声明处类型安全地捕获了具体 provider 方法。
    */
-  private async resolveModel(modelOrId: LanguageModel): Promise<LanguageModelV3> {
+  private async resolveModel(modelOrId: LanguageModel): Promise<LanguageModel> {
     if (typeof modelOrId === 'string') {
       if (this.config.modelResolver) {
         return this.config.modelResolver(modelOrId)
       }
       return this.registry.languageModel(`${this.config.providerId}:${modelOrId}` as `${string}:${string}`)
-    } else {
-      if (!isV3Model(modelOrId)) {
-        throw new Error(
-          `Model must be V3. Provider "${this.config.providerId}" returned a V2 model. ` +
-            'All providers should be wrapped with wrapProvider to return V3 models.'
-        )
-      }
-      return modelOrId
     }
+
+    return modelOrId
   }
 
   /**
    * 解析图像模型：如果是字符串则创建图像模型，如果是模型则直接返回
    */
-  private async resolveImageModel(modelOrId: ImageModelV3 | string): Promise<ImageModelV3> {
+  private async resolveImageModel(modelOrId: ImageModelV4 | string): Promise<ImageModelV4> {
     try {
       if (typeof modelOrId === 'string') {
         return this.registry.imageModel(`${this.config.providerId}:${modelOrId}` as `${string}:${string}`)
@@ -242,7 +238,7 @@ export class RuntimeExecutor<
     T extends StringKeys<TSettingsMap> = StringKeys<TSettingsMap>
   >(
     providerId: T,
-    provider: ProviderV3,
+    provider: ProviderV4,
     options: TSettingsMap[T],
     plugins?: AiPlugin[],
     modelResolver?: (modelId: string) => any
@@ -261,7 +257,7 @@ export class RuntimeExecutor<
    * ✅ Now accepts provider instance directly
    */
   static createOpenAICompatible(
-    provider: ProviderV3, // ✅ Accept provider instance
+    provider: ProviderV4, // ✅ Accept provider instance
     options: CoreProviderSettingsMap['openai-compatible'],
     plugins: AiPlugin[] = []
   ): RuntimeExecutor<CoreProviderSettingsMap, 'openai-compatible'> {

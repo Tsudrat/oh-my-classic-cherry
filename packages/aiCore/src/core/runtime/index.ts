@@ -87,7 +87,7 @@ export async function generateImage<
 
 /**
  * 直接批量嵌入文本
- * AI SDK v6 只有 embedMany，没有 embed
+ * AI SDK exposes embedMany for batch embedding
  */
 export async function embedMany<
   TSettingsMap extends Record<string, any> = CoreProviderSettingsMap,

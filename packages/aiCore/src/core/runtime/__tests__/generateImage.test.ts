@@ -1,5 +1,5 @@
-import type { ImageModelV3 } from '@ai-sdk/provider'
-import { createMockImageModel, createMockProviderV3 } from '@test-utils'
+import type { ImageModelV4 } from '@ai-sdk/provider'
+import { createMockImageModel, createMockProviderV4 } from '@test-utils'
 import { generateImage as aiGenerateImage, NoImageGeneratedError } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,7 +12,6 @@ vi.mock('ai', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>()
   return {
     ...actual,
-    experimental_generateImage: vi.fn(),
     generateImage: vi.fn(),
     jsonSchema: vi.fn((schema) => schema),
     NoImageGeneratedError: class NoImageGeneratedError extends Error {
@@ -27,7 +26,7 @@ vi.mock('ai', async (importOriginal) => {
 
 describe('RuntimeExecutor.generateImage', () => {
   let executor: RuntimeExecutor
-  let mockImageModel: ImageModelV3
+  let mockImageModel: ImageModelV4
   let mockProvider: any
   let mockGenerateImageResult: any
 
@@ -42,7 +41,7 @@ describe('RuntimeExecutor.generateImage', () => {
     })
 
     // Create mock provider with imageModel as a spy
-    mockProvider = createMockProviderV3({
+    mockProvider = createMockProviderV4({
       provider: 'openai',
       imageModel: vi.fn(() => mockImageModel)
     })
@@ -264,7 +263,7 @@ describe('RuntimeExecutor.generateImage', () => {
       const customImageModel = {
         modelId: 'custom-model',
         provider: 'openai'
-      } as ImageModelV3
+      } as ImageModelV4
 
       const modelResolutionPlugin: AiPlugin = {
         name: 'model-resolver',
@@ -449,7 +448,7 @@ describe('RuntimeExecutor.generateImage', () => {
         modelId: 'imagen-3.0-generate-002'
       })
 
-      const googleProvider = createMockProviderV3({
+      const googleProvider = createMockProviderV4({
         provider: 'google',
         imageModel: vi.fn(() => googleImageModel)
       })
@@ -469,7 +468,7 @@ describe('RuntimeExecutor.generateImage', () => {
         modelId: 'grok-2-image'
       })
 
-      const xaiProvider = createMockProviderV3({
+      const xaiProvider = createMockProviderV4({
         provider: 'xai',
         imageModel: vi.fn(() => xaiImageModel)
       })
