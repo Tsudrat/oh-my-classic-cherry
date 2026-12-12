@@ -12,7 +12,7 @@ export { createExecutor, embedMany, generateImage, generateText, streamText } fr
 export type { EmbedManyParams, EmbedManyResult } from './core/runtime'
 
 // ==================== 高级API ====================
-export { isV2Model, isV3Model } from './core/models'
+export { isV2Model, isV3Model, isV4Model } from './core/models'
 
 // ==================== 插件系统 ====================
 export type {

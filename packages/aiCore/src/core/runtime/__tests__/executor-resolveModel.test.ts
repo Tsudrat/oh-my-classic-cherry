@@ -4,8 +4,8 @@
  * Covers model resolution, middleware application, and type validation
  */
 
-import type { ImageModelV3, LanguageModelV3 } from '@ai-sdk/provider'
-import { createMockImageModel, createMockLanguageModel, createMockProviderV3, mockProviderConfigs } from '@test-utils'
+import type { ImageModelV4, LanguageModelV4 } from '@ai-sdk/provider'
+import { createMockImageModel, createMockLanguageModel, createMockProviderV4, mockProviderConfigs } from '@test-utils'
 import { generateImage, generateText, streamText } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -30,26 +30,26 @@ vi.mock('ai', async (importOriginal) => {
 
 describe('RuntimeExecutor - Model Resolution', () => {
   let executor: RuntimeExecutor
-  let mockLanguageModel: LanguageModelV3
-  let mockImageModel: ImageModelV3
+  let mockLanguageModel: LanguageModelV4
+  let mockImageModel: ImageModelV4
   let mockProvider: any
 
   beforeEach(() => {
     vi.clearAllMocks()
 
     mockLanguageModel = createMockLanguageModel({
-      specificationVersion: 'v3',
+      specificationVersion: 'v4',
       provider: 'openai',
       modelId: 'gpt-4'
     })
 
     mockImageModel = createMockImageModel({
-      specificationVersion: 'v3',
+      specificationVersion: 'v4',
       provider: 'openai',
       modelId: 'dall-e-3'
     })
 
-    mockProvider = createMockProviderV3({
+    mockProvider = createMockProviderV4({
       provider: 'openai',
       languageModel: vi.fn(() => mockLanguageModel),
       imageModel: vi.fn(() => mockImageModel)
@@ -134,9 +134,9 @@ describe('RuntimeExecutor - Model Resolution', () => {
   })
 
   describe('Language Model Resolution (Direct Model Object)', () => {
-    it('should accept pre-resolved V3 model object', async () => {
-      const directModel: LanguageModelV3 = createMockLanguageModel({
-        specificationVersion: 'v3',
+    it('should accept pre-resolved V4 model object', async () => {
+      const directModel: LanguageModelV4 = createMockLanguageModel({
+        specificationVersion: 'v4',
         provider: 'openai',
         modelId: 'gpt-4'
       })
@@ -159,7 +159,7 @@ describe('RuntimeExecutor - Model Resolution', () => {
 
     it('should accept model object with streamText', async () => {
       const directModel = createMockLanguageModel({
-        specificationVersion: 'v3'
+        specificationVersion: 'v4'
       })
 
       await executor.streamText({
@@ -186,9 +186,9 @@ describe('RuntimeExecutor - Model Resolution', () => {
       expect(mockProvider.imageModel).toHaveBeenCalledWith('dall-e-3')
     })
 
-    it('should accept direct ImageModelV3 object', async () => {
-      const directImageModel: ImageModelV3 = createMockImageModel({
-        specificationVersion: 'v3',
+    it('should accept direct ImageModelV4 object', async () => {
+      const directImageModel: ImageModelV4 = createMockImageModel({
+        specificationVersion: 'v4',
         provider: 'openai',
         modelId: 'dall-e-3'
       })
@@ -267,7 +267,7 @@ describe('RuntimeExecutor - Model Resolution', () => {
   describe('Provider-Specific Model Resolution', () => {
     it('should resolve models for OpenAI provider', async () => {
       const openaiModel = createMockLanguageModel({ provider: 'openai', modelId: 'gpt-4' })
-      const openaiProvider = createMockProviderV3({
+      const openaiProvider = createMockProviderV4({
         provider: 'openai',
         languageModel: vi.fn(() => openaiModel)
       })
@@ -283,7 +283,7 @@ describe('RuntimeExecutor - Model Resolution', () => {
 
     it('should resolve models for Anthropic provider', async () => {
       const anthropicModel = createMockLanguageModel({ provider: 'anthropic', modelId: 'claude-3-5-sonnet' })
-      const anthropicProvider = createMockProviderV3({
+      const anthropicProvider = createMockProviderV4({
         provider: 'anthropic',
         languageModel: vi.fn(() => anthropicModel)
       })
@@ -299,7 +299,7 @@ describe('RuntimeExecutor - Model Resolution', () => {
 
     it('should resolve models for Google provider', async () => {
       const googleModel = createMockLanguageModel({ provider: 'google', modelId: 'gemini-2.0-flash' })
-      const googleProvider = createMockProviderV3({
+      const googleProvider = createMockProviderV4({
         provider: 'google',
         languageModel: vi.fn(() => googleModel)
       })
@@ -315,7 +315,7 @@ describe('RuntimeExecutor - Model Resolution', () => {
 
     it('should resolve models for OpenAI-compatible provider', async () => {
       const compatModel = createMockLanguageModel({ provider: 'openai-compatible', modelId: 'custom-model' })
-      const compatProvider = createMockProviderV3({
+      const compatProvider = createMockProviderV4({
         provider: 'openai-compatible',
         languageModel: vi.fn(() => compatModel)
       })
@@ -386,12 +386,12 @@ describe('RuntimeExecutor - Model Resolution', () => {
   })
 
   describe('Type Safety Validation', () => {
-    it('should ensure resolved model is LanguageModelV3', async () => {
-      const v3Model = createMockLanguageModel({
-        specificationVersion: 'v3'
+    it('should ensure resolved model is LanguageModelV4', async () => {
+      const v4Model = createMockLanguageModel({
+        specificationVersion: 'v4'
       })
 
-      mockProvider.languageModel.mockReturnValue(v3Model)
+      mockProvider.languageModel.mockReturnValue(v4Model)
 
       await executor.generateText({
         model: 'gpt-4',
@@ -401,7 +401,7 @@ describe('RuntimeExecutor - Model Resolution', () => {
       expect(generateText).toHaveBeenCalledWith(
         expect.objectContaining({
           model: expect.objectContaining({
-            specificationVersion: 'v3'
+            specificationVersion: 'v4'
           })
         })
       )

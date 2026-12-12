@@ -3,63 +3,64 @@
  * Provides mock implementations for all supported AI providers
  */
 
-import type { ImageModelV3, LanguageModelV3 } from '@ai-sdk/provider'
+import type { ImageModelV4, LanguageModelV4, LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { vi } from 'vitest'
 
 /**
  * Creates a mock language model with customizable behavior
  */
-export function createMockLanguageModel(overrides?: Partial<LanguageModelV3>): LanguageModelV3 {
+export function createMockLanguageModel(overrides?: Partial<LanguageModelV4>): LanguageModelV4 {
+  const usage = {
+    inputTokens: {
+      total: 10,
+      noCache: 10,
+      cacheRead: 0,
+      cacheWrite: 0
+    },
+    outputTokens: {
+      total: 20,
+      text: 20,
+      reasoning: 0
+    }
+  }
+
   return {
-    specificationVersion: 'v3',
+    specificationVersion: 'v4',
     provider: 'mock-provider',
     modelId: 'mock-model',
     supportedUrls: {},
 
     doGenerate: vi.fn().mockResolvedValue({
-      text: 'Mock response text',
-      finishReason: 'stop',
-      usage: {
-        inputTokens: 10,
-        outputTokens: 20,
-        totalTokens: 30,
-        inputTokenDetails: {},
-        outputTokenDetails: {}
+      content: [{ type: 'text', text: 'Mock response text' }],
+      finishReason: { unified: 'stop', raw: 'stop' },
+      usage,
+      response: {
+        id: 'mock-response',
+        timestamp: new Date(0),
+        modelId: 'mock-model',
+        headers: {}
       },
-      rawCall: { rawPrompt: null, rawSettings: {} },
-      rawResponse: { headers: {} },
       warnings: []
     }),
 
     doStream: vi.fn().mockReturnValue({
-      stream: (async function* () {
-        yield {
-          type: 'text-delta',
-          textDelta: 'Mock '
+      stream: new ReadableStream<LanguageModelV4StreamPart>({
+        start(controller) {
+          controller.enqueue({ type: 'stream-start', warnings: [] })
+          controller.enqueue({ type: 'text-start', id: 'text-1' })
+          controller.enqueue({ type: 'text-delta', id: 'text-1', delta: 'Mock streaming response' })
+          controller.enqueue({ type: 'text-end', id: 'text-1' })
+          controller.enqueue({
+            type: 'finish',
+            finishReason: { unified: 'stop', raw: 'stop' },
+            usage
+          })
+          controller.close()
         }
-        yield {
-          type: 'text-delta',
-          textDelta: 'streaming '
-        }
-        yield {
-          type: 'text-delta',
-          textDelta: 'response'
-        }
-        yield {
-          type: 'finish',
-          finishReason: 'stop',
-          usage: {
-            inputTokens: 10,
-            outputTokens: 15,
-            totalTokens: 25,
-            inputTokenDetails: {},
-            outputTokenDetails: {}
-          }
-        }
-      })(),
-      rawCall: { rawPrompt: null, rawSettings: {} },
-      rawResponse: { headers: {} },
-      warnings: []
+      }),
+      response: {
+        headers: {}
+      }
     }),
 
     ...overrides
@@ -68,24 +69,22 @@ export function createMockLanguageModel(overrides?: Partial<LanguageModelV3>): L
 
 /**
  * Creates a mock image model with customizable behavior
- * Compliant with AI SDK v3 specification
  */
-export function createMockImageModel(overrides?: Partial<ImageModelV3>): ImageModelV3 {
+export function createMockImageModel(overrides?: Partial<ImageModelV4>): ImageModelV4 {
   return {
-    specificationVersion: 'v3',
+    specificationVersion: 'v4',
     provider: 'mock-provider',
     modelId: 'mock-image-model',
     maxImagesPerCall: undefined,
 
     doGenerate: vi.fn().mockResolvedValue({
-      images: [
-        {
-          base64: 'mock-base64-image-data',
-          uint8Array: new Uint8Array([1, 2, 3, 4, 5]),
-          mimeType: 'image/png'
-        }
-      ],
-      warnings: []
+      images: [new Uint8Array([1, 2, 3, 4, 5])],
+      warnings: [],
+      response: {
+        timestamp: new Date(0),
+        modelId: 'mock-image-model',
+        headers: {}
+      }
     }),
 
     ...overrides

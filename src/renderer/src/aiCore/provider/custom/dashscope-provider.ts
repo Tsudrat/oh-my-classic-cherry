@@ -1,10 +1,10 @@
 import { OpenAICompatibleChatLanguageModel, OpenAICompatibleEmbeddingModel } from '@ai-sdk/openai-compatible'
 import type {
-  EmbeddingModelV3,
-  ImageModelV3,
-  ImageModelV3CallOptions,
-  LanguageModelV3,
-  ProviderV3
+  EmbeddingModelV4,
+  ImageModelV4,
+  ImageModelV4CallOptions,
+  LanguageModelV4,
+  ProviderV4
 } from '@ai-sdk/provider'
 import type { FetchFunction } from '@ai-sdk/provider-utils'
 import {
@@ -23,11 +23,11 @@ export interface DashScopeProviderSettings {
   fetch?: FetchFunction
 }
 
-export interface DashScopeProvider extends ProviderV3 {
-  (modelId: string): LanguageModelV3
-  languageModel(modelId: string): LanguageModelV3
-  embeddingModel(modelId: string): EmbeddingModelV3
-  imageModel(modelId: string): ImageModelV3
+export interface DashScopeProvider extends ProviderV4 {
+  (modelId: string): LanguageModelV4
+  languageModel(modelId: string): LanguageModelV4
+  embeddingModel(modelId: string): EmbeddingModelV4
+  imageModel(modelId: string): ImageModelV4
 }
 
 type DashScopeImageOptions = {
@@ -45,8 +45,8 @@ function imageBaseUrl(baseURL: string): string {
   return (withoutTrailingSlash(baseURL) ?? baseURL).replace(/\/compatible-mode\/v1$/, '')
 }
 
-class DashScopeImageModel implements ImageModelV3 {
-  readonly specificationVersion = 'v3' as const
+class DashScopeImageModel implements ImageModelV4 {
+  readonly specificationVersion = 'v4' as const
   readonly provider = `${DASHSCOPE_PROVIDER_NAME}.image`
   readonly maxImagesPerCall = 6
 
@@ -55,7 +55,7 @@ class DashScopeImageModel implements ImageModelV3 {
     private readonly settings: Required<Pick<DashScopeProviderSettings, 'baseURL'>> & DashScopeProviderSettings
   ) {}
 
-  async doGenerate(options: ImageModelV3CallOptions): Promise<Awaited<ReturnType<ImageModelV3['doGenerate']>>> {
+  async doGenerate(options: ImageModelV4CallOptions): Promise<Awaited<ReturnType<ImageModelV4['doGenerate']>>> {
     const fetch = this.settings.fetch ?? globalThis.fetch
     const apiKey = loadApiKey({
       apiKey: this.settings.apiKey,
@@ -132,7 +132,7 @@ export function createDashScope(options: DashScopeProviderSettings = {}): DashSc
     loadApiKey({ apiKey: options.apiKey, environmentVariableName: 'DASHSCOPE_API_KEY', description: 'DashScope' })
   const headers = () => ({ Authorization: `Bearer ${resolveApiKey()}`, ...options.headers })
   const url = ({ path }: { path: string }) => `${withoutTrailingSlash(baseURL)}${path}`
-  const languageModel = (modelId: string): LanguageModelV3 =>
+  const languageModel = (modelId: string): LanguageModelV4 =>
     new OpenAICompatibleChatLanguageModel(modelId, {
       provider: `${DASHSCOPE_PROVIDER_NAME}.chat`,
       url,
@@ -141,7 +141,7 @@ export function createDashScope(options: DashScopeProviderSettings = {}): DashSc
     })
 
   const provider = (modelId: string) => languageModel(modelId)
-  provider.specificationVersion = 'v3' as const
+  provider.specificationVersion = 'v4' as const
   provider.languageModel = languageModel
   provider.embeddingModel = (modelId: string) =>
     new OpenAICompatibleEmbeddingModel(modelId, {

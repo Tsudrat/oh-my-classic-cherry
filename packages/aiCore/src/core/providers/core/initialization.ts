@@ -10,13 +10,17 @@ import type { AzureOpenAIProvider, AzureOpenAIProviderSettings } from '@ai-sdk/a
 import { createAzure } from '@ai-sdk/azure'
 import type { DeepSeekProviderSettings } from '@ai-sdk/deepseek'
 import { createDeepSeek } from '@ai-sdk/deepseek'
-import type { GoogleGenerativeAIProvider, GoogleGenerativeAIProviderSettings } from '@ai-sdk/google'
-import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import type {
+  GoogleProvider as GoogleGenerativeAIProvider,
+  GoogleProviderSettings as GoogleGenerativeAIProviderSettings
+} from '@ai-sdk/google'
+import { createGoogle as createGoogleGenerativeAI } from '@ai-sdk/google'
 import type { OpenAIProvider, OpenAIProviderSettings } from '@ai-sdk/openai'
 import { createOpenAI } from '@ai-sdk/openai'
 import type { OpenAICompatibleProviderSettings } from '@ai-sdk/openai-compatible'
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import type { ProviderV3 } from '@ai-sdk/provider'
+import { createOpenAICompatible, OpenAICompatibleChatLanguageModel } from '@ai-sdk/openai-compatible'
+import type { ProviderV4 } from '@ai-sdk/provider'
+import { loadApiKey, resolve, resolveWith, withoutTrailingSlash, withUserAgentSuffix } from '@ai-sdk/provider-utils'
 import type { XaiProvider, XaiProviderSettings } from '@ai-sdk/xai'
 import { createXai } from '@ai-sdk/xai'
 import type { CherryInProvider, CherryInProviderSettings } from '@cherrystudio/ai-sdk-provider'
@@ -99,10 +103,10 @@ const AzureExtension = ProviderExtension.create({
     {
       suffix: 'anthropic',
       name: 'Azure Anthropic',
-      transform: (_provider, settings) =>
+      transform: async (_provider, settings) =>
         createAnthropic({
-          baseURL: (settings?.baseURL ?? '') + '/anthropic/v1',
-          apiKey: settings?.apiKey ?? '',
+          baseURL: ((settings?.baseURL ? await resolve(settings.baseURL) : '') ?? '') + '/anthropic/v1',
+          apiKey: settings?.apiKey ? await resolve(settings.apiKey) : '',
           headers: settings?.headers,
           fetch: settings?.fetch
         }),
@@ -144,7 +148,7 @@ const DeepSeekExtension = ProviderExtension.create({
   name: 'deepseek',
   supportsImageGeneration: false,
   create: createDeepSeek
-} as const satisfies ProviderExtensionConfig<DeepSeekProviderSettings, ProviderV3, 'deepseek'>)
+} as const satisfies ProviderExtensionConfig<DeepSeekProviderSettings, ProviderV4, 'deepseek'>)
 
 const GoogleExtension = ProviderExtension.create({
   name: 'google',
@@ -174,7 +178,7 @@ const OpenAICompatibleExtension = ProviderExtension.create({
     }
     return createOpenAICompatible(settings)
   }
-} as const satisfies ProviderExtensionConfig<OpenAICompatibleProviderSettings, ProviderV3, 'openai-compatible'>)
+} as const satisfies ProviderExtensionConfig<OpenAICompatibleProviderSettings, ProviderV4, 'openai-compatible'>)
 
 const OpenAIExtension = ProviderExtension.create({
   name: 'openai',
@@ -215,13 +219,49 @@ const OpenRouterExtension = ProviderExtension.create({
       providerOptions: { openrouter: config }
     })
   }
-} as const satisfies ProviderExtensionConfig<OpenRouterProviderSettings, ProviderV3, 'openrouter'>)
+} as const satisfies ProviderExtensionConfig<OpenRouterProviderSettings, ProviderV4, 'openrouter'>)
+
+/**
+ * AI SDK 7 makes xAI Responses the default and no longer exposes the former
+ * `xai.chat` model factory. Keep the base `xai` provider on the OpenAI-compatible
+ * chat endpoint for backwards compatibility; `xai-responses` remains the explicit
+ * Responses variant. xAI-specific non-chat capabilities are inherited from the
+ * upstream provider object.
+ */
+async function createXaiWithChatDefault(settings: XaiProviderSettings = {}): Promise<XaiProvider> {
+  const upstreamProvider = createXai(settings)
+  const baseURL = withoutTrailingSlash(settings.baseURL ?? 'https://api.x.ai/v1') ?? 'https://api.x.ai/v1'
+  const headers = () =>
+    resolveWith(settings.apiKey, (apiKey) =>
+      withUserAgentSuffix(
+        {
+          Authorization: `Bearer ${loadApiKey({
+            apiKey,
+            environmentVariableName: 'XAI_API_KEY',
+            description: 'xAI API key'
+          })}`,
+          ...settings.headers
+        },
+        'ai-sdk-xai'
+      )
+    )
+
+  const languageModel = (modelId: string) =>
+    new OpenAICompatibleChatLanguageModel(modelId, {
+      provider: 'xai.chat',
+      url: ({ path }) => `${baseURL}${path}`,
+      headers,
+      fetch: settings.fetch
+    })
+
+  return Object.assign((modelId: string) => languageModel(modelId), upstreamProvider, { languageModel })
+}
 
 const XaiExtension = ProviderExtension.create({
   name: 'xai',
   aliases: ['grok'] as const,
   supportsImageGeneration: true,
-  create: createXai,
+  create: createXaiWithChatDefault,
   variants: [
     {
       suffix: 'responses',

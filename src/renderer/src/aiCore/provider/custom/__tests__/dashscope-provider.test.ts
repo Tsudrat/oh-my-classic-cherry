@@ -1,4 +1,4 @@
-import type { ImageModelV3CallOptions } from '@ai-sdk/provider'
+import type { ImageModelV4CallOptions } from '@ai-sdk/provider'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createDashScope } from '../dashscope-provider'
@@ -33,7 +33,7 @@ describe('DashScope image provider', () => {
       files: [{ type: 'file', mediaType: 'image/png', data: 'aGVsbG8=' }],
       mask: undefined,
       providerOptions: { dashscope: { negativePrompt: 'blur', promptExtend: false } }
-    } satisfies ImageModelV3CallOptions)
+    } satisfies ImageModelV4CallOptions)
 
     expect(fetch).toHaveBeenCalledTimes(2)
     const [url, init] = fetch.mock.calls[0]

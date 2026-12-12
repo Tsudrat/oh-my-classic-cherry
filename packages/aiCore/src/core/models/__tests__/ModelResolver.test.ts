@@ -4,21 +4,21 @@
  * The registry routes 'providerId:modelId' to the correct provider
  */
 
-import type { EmbeddingModelV3, ImageModelV3, LanguageModelV3 } from '@ai-sdk/provider'
+import type { EmbeddingModelV4, ImageModelV4, LanguageModelV4 } from '@ai-sdk/provider'
 import {
   createMockEmbeddingModel,
   createMockImageModel,
   createMockLanguageModel,
-  createMockProviderV3
+  createMockProviderV4
 } from '@test-utils'
 import { createProviderRegistry } from 'ai'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 describe('ProviderRegistry Model Resolution', () => {
   let registry: ReturnType<typeof createProviderRegistry>
-  let mockLanguageModel: LanguageModelV3
-  let mockEmbeddingModel: EmbeddingModelV3
-  let mockImageModel: ImageModelV3
+  let mockLanguageModel: LanguageModelV4
+  let mockEmbeddingModel: EmbeddingModelV4
+  let mockImageModel: ImageModelV4
   let mockProvider: any
 
   beforeEach(() => {
@@ -39,7 +39,7 @@ describe('ProviderRegistry Model Resolution', () => {
       modelId: 'test-image'
     })
 
-    mockProvider = createMockProviderV3({
+    mockProvider = createMockProviderV4({
       provider: 'test-provider',
       languageModel: vi.fn(() => mockLanguageModel),
       embeddingModel: vi.fn(() => mockEmbeddingModel),
@@ -144,32 +144,32 @@ describe('ProviderRegistry Model Resolution', () => {
   })
 
   describe('Type Safety', () => {
-    it('should return properly typed LanguageModelV3', () => {
+    it('should return properly typed LanguageModelV4', () => {
       const result = registry.languageModel('test-provider:gpt-4')
 
-      expect(result.specificationVersion).toBe('v3')
+      expect(result.specificationVersion).toBe('v4')
       expect(result).toHaveProperty('doGenerate')
       expect(result).toHaveProperty('doStream')
     })
 
-    it('should return properly typed EmbeddingModelV3', () => {
+    it('should return properly typed EmbeddingModelV4', () => {
       const result = registry.embeddingModel('test-provider:text-embedding-ada-002')
 
-      expect(result.specificationVersion).toBe('v3')
+      expect(result.specificationVersion).toBe('v4')
       expect(result).toHaveProperty('doEmbed')
     })
 
-    it('should return properly typed ImageModelV3', () => {
+    it('should return properly typed ImageModelV4', () => {
       const result = registry.imageModel('test-provider:dall-e-3')
 
-      expect(result.specificationVersion).toBe('v3')
+      expect(result.specificationVersion).toBe('v4')
       expect(result).toHaveProperty('doGenerate')
     })
   })
 
   describe('Multi-provider registry', () => {
     it('should route to correct provider in multi-provider registry', () => {
-      const mockProvider2 = createMockProviderV3({
+      const mockProvider2 = createMockProviderV4({
         provider: 'second-provider',
         languageModel: vi.fn(() =>
           createMockLanguageModel({

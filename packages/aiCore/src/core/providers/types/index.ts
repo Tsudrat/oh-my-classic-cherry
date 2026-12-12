@@ -1,4 +1,4 @@
-import type { ProviderV2, ProviderV3 } from '@ai-sdk/provider'
+import type { ProviderV4 } from '@ai-sdk/provider'
 import type {
   EmbeddingModel,
   EmbeddingModelUsage,
@@ -44,7 +44,7 @@ export class ProviderError extends Error {
 }
 
 export type AiSdkModel = LanguageModel | ImageModel | EmbeddingModel | TranscriptionModel | SpeechModel
-export type AiSdkProvider = ProviderV2 | ProviderV3
+export type AiSdkProvider = ProviderV4
 export type AiSdkUsage = LanguageModelUsage | ImageModelUsage | EmbeddingModelUsage
 
 export type AiSdkModelType = 'text' | 'image' | 'embedding' | 'transcription' | 'speech'
@@ -55,7 +55,7 @@ const METHOD_MAP = {
   embedding: 'embeddingModel',
   transcription: 'transcriptionModel',
   speech: 'speechModel'
-} as const satisfies Record<AiSdkModelType, keyof ProviderV3>
+} as const satisfies Record<AiSdkModelType, keyof ProviderV4>
 
 type AiSdkModelReturnMap = {
   text: LanguageModel
@@ -84,8 +84,8 @@ export type AiSdkModelReturn<T extends AiSdkModelType> = AiSdkModelReturnMap[T]
  */
 export interface ProviderVariant<
   TSettings = any,
-  TProvider extends ProviderV3 = ProviderV3,
-  TOutput extends ProviderV3 = TProvider
+  TProvider extends ProviderV4 = ProviderV4,
+  TOutput extends ProviderV4 = TProvider
 > {
   suffix: string
   name: string
@@ -94,7 +94,7 @@ export interface ProviderVariant<
   resolveModel?: (provider: TOutput, modelId: string) => LanguageModel
 
   /** 替换整个 provider（如 azure-anthropic），简单方法切换用 resolveModel */
-  transform?: (baseProvider: TProvider, settings?: TSettings) => TOutput
+  transform?: (baseProvider: TProvider, settings?: TSettings) => TOutput | Promise<TOutput>
 
   toolFactories?: ToolFactoryMap<TOutput>
 }

@@ -215,7 +215,7 @@ const REAL_VERCEL_GATEWAY = {
       modelType: 'language',
       tags: ['tool-use', 'implicit-caching'],
       specification: {
-        specificationVersion: 'v3',
+        specificationVersion: 'v4',
         provider: 'alibaba',
         modelId: 'alibaba/qwen3-max',
         type: 'language'
@@ -227,7 +227,7 @@ const REAL_VERCEL_GATEWAY = {
       name: 'GPT-4o',
       modelType: 'language',
       specification: {
-        specificationVersion: 'v3',
+        specificationVersion: 'v4',
         provider: 'openai',
         modelId: 'openai/gpt-4o'
       }
@@ -236,7 +236,7 @@ const REAL_VERCEL_GATEWAY = {
       id: 'openai/text-embedding-3-large',
       modelType: 'embedding',
       specification: {
-        specificationVersion: 'v3',
+        specificationVersion: 'v4',
         provider: 'openai',
         modelId: 'openai/text-embedding-3-large'
       }

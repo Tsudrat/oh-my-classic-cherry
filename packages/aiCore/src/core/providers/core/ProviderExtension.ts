@@ -1,10 +1,10 @@
-import type { ProviderV3 } from '@ai-sdk/provider'
+import type { ProviderV4 } from '@ai-sdk/provider'
 import { LRUCache } from 'lru-cache'
 
 import { deepMergeObjects } from '../../utils'
 import type { ProviderVariant, ToolFactoryMap } from '../types'
 
-export type ProviderCreatorFunction<TSettings = any> = (settings?: TSettings) => ProviderV3 | Promise<ProviderV3>
+export type ProviderCreatorFunction<TSettings = any> = (settings?: TSettings) => ProviderV4 | Promise<ProviderV4>
 
 /**
  * Provider 模块类型
@@ -24,7 +24,7 @@ export type ProviderModule<TSettings = any> = Record<string, any> & {
  */
 interface ProviderExtensionConfigBase<
   TSettings = any,
-  TProvider extends ProviderV3 = ProviderV3,
+  TProvider extends ProviderV4 = ProviderV4,
   TName extends string = string
 > {
   /** Provider 唯一标识 */
@@ -58,7 +58,7 @@ interface ProviderExtensionConfigBase<
  */
 interface ProviderExtensionConfigWithCreate<
   TSettings = any,
-  TProvider extends ProviderV3 = ProviderV3,
+  TProvider extends ProviderV4 = ProviderV4,
   TName extends string = string
 > extends ProviderExtensionConfigBase<TSettings, TProvider, TName> {
   create: ProviderCreatorFunction<TSettings>
@@ -73,7 +73,7 @@ interface ProviderExtensionConfigWithCreate<
  */
 interface ProviderExtensionConfigWithImport<
   TSettings = any,
-  TProvider extends ProviderV3 = ProviderV3,
+  TProvider extends ProviderV4 = ProviderV4,
   TName extends string = string
 > extends ProviderExtensionConfigBase<TSettings, TProvider, TName> {
   create?: never
@@ -93,7 +93,7 @@ interface ProviderExtensionConfigWithImport<
  */
 export type ProviderExtensionConfig<
   TSettings = any,
-  TProvider extends ProviderV3 = ProviderV3,
+  TProvider extends ProviderV4 = ProviderV4,
   TName extends string = string
 > =
   | ProviderExtensionConfigWithCreate<TSettings, TProvider, TName>
@@ -108,7 +108,7 @@ export type ProviderExtensionConfig<
  */
 export class ProviderExtension<
   TSettings = any,
-  TProvider extends ProviderV3 = ProviderV3,
+  TProvider extends ProviderV4 = ProviderV4,
   TConfig extends ProviderExtensionConfig<TSettings, TProvider, string> = ProviderExtensionConfig<
     TSettings,
     TProvider,
@@ -138,7 +138,7 @@ export class ProviderExtension<
   static create<
     const TConfig extends ProviderExtensionConfig<any, any, string>,
     TSettings = TConfig extends ProviderExtensionConfig<infer S, any, any> ? S : any,
-    TProvider extends ProviderV3 = TConfig extends ProviderExtensionConfig<any, infer P, any> ? P : ProviderV3
+    TProvider extends ProviderV4 = TConfig extends ProviderExtensionConfig<any, infer P, any> ? P : ProviderV4
   >(config: TConfig | (() => TConfig)): ProviderExtension<TSettings, TProvider, TConfig>
   static create(config: any): ProviderExtension<any, any, any> {
     const resolvedConfig = typeof config === 'function' ? config() : config
@@ -230,7 +230,7 @@ export class ProviderExtension<
     variantSuffix: string | undefined,
     hash: string
   ): Promise<TProvider> {
-    let baseProvider: ProviderV3
+    let baseProvider: ProviderV4
 
     if (this.config.create) {
       baseProvider = await Promise.resolve(this.config.create(mergedSettings))

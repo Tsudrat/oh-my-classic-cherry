@@ -1,23 +1,24 @@
 /**
  * Model Test Utilities
- * Provides comprehensive mock creators for AI SDK v3 models and related test utilities
+ * Provides comprehensive mock creators for AI SDK models and related test utilities
  */
 
 import type {
-  EmbeddingModelV3,
-  ImageModelV3,
-  LanguageModelV3,
-  LanguageModelV3Middleware,
-  ProviderV3
+  EmbeddingModelV4,
+  ImageModelV4,
+  LanguageModelV4,
+  LanguageModelV4Middleware,
+  ProviderV4
 } from '@ai-sdk/provider'
 import type { Tool, ToolSet } from 'ai'
-import { tool } from 'ai'
-import { MockLanguageModelV3 } from 'ai/test'
+import { jsonSchema, tool } from 'ai'
+import { MockLanguageModelV4 } from 'ai/test'
 import { vi } from 'vitest'
 import * as z from 'zod'
 
 import type { StreamTextParams, StreamTextResult } from '../../src/core/plugins'
 import type { AiRequestContext } from '../../src/types'
+import { createMockImageModel, createMockLanguageModel } from '../mocks/providers'
 
 /**
  * Type for partial overrides that allows omitting the model field
@@ -40,7 +41,7 @@ type ContextOverrides = Partial<Omit<AiRequestContext<StreamTextParams, StreamTe
  * ```
  */
 export function createMockContext(overrides?: ContextOverrides): AiRequestContext<StreamTextParams, StreamTextResult> {
-  const mockModel = new MockLanguageModelV3({
+  const mockModel = new MockLanguageModelV4({
     provider: 'test-provider',
     modelId: 'test-model'
   })
@@ -83,7 +84,7 @@ export function createMockContext(overrides?: ContextOverrides): AiRequestContex
 
 /**
  * Creates a mock embedding model with customizable behavior
- * Compliant with AI SDK v3 specification
+ * Compliant with the AI SDK v4 model interface
  *
  * @example
  * ```ts
@@ -94,9 +95,9 @@ export function createMockContext(overrides?: ContextOverrides): AiRequestContex
  * })
  * ```
  */
-export function createMockEmbeddingModel(overrides?: Partial<EmbeddingModelV3>): EmbeddingModelV3 {
+export function createMockEmbeddingModel(overrides?: Partial<EmbeddingModelV4>): EmbeddingModelV4 {
   return {
-    specificationVersion: 'v3',
+    specificationVersion: 'v4',
     provider: 'mock-provider',
     modelId: 'mock-embedding-model',
     maxEmbeddingsPerCall: 100,
@@ -107,11 +108,9 @@ export function createMockEmbeddingModel(overrides?: Partial<EmbeddingModelV3>):
         [0.1, 0.2, 0.3, 0.4, 0.5],
         [0.6, 0.7, 0.8, 0.9, 1.0]
       ],
-      usage: {
-        inputTokens: 10,
-        totalTokens: 10
-      },
-      rawResponse: { headers: {} }
+      usage: { tokens: 10 },
+      response: { headers: {} },
+      warnings: []
     }),
 
     ...overrides
@@ -119,114 +118,50 @@ export function createMockEmbeddingModel(overrides?: Partial<EmbeddingModelV3>):
 }
 
 /**
- * Creates a complete mock ProviderV3 with all model types
+ * Creates a complete mock ProviderV4 with all model types
  * Useful for testing provider registration and management
  *
  * @example
  * ```ts
- * const provider = createMockProviderV3({
+ * const provider = createMockProviderV4({
  *   provider: 'openai',
  *   languageModel: customLanguageModel,
  *   imageModel: customImageModel
  * })
  * ```
  */
-export function createMockProviderV3(overrides?: {
+export function createMockProviderV4(overrides?: {
   provider?: string
-  languageModel?: (modelId: string) => LanguageModelV3
-  imageModel?: (modelId: string) => ImageModelV3
-  embeddingModel?: (modelId: string) => EmbeddingModelV3
-}): ProviderV3 {
+  languageModel?: (modelId: string) => LanguageModelV4
+  imageModel?: (modelId: string) => ImageModelV4
+  embeddingModel?: (modelId: string) => EmbeddingModelV4
+}): ProviderV4 {
   const defaultLanguageModel = (modelId: string) =>
-    ({
-      specificationVersion: 'v3',
+    createMockLanguageModel({
       provider: overrides?.provider ?? 'mock-provider',
-      modelId,
-      defaultObjectGenerationMode: 'tool',
-      supportedUrls: {},
-      doGenerate: vi.fn().mockResolvedValue({
-        text: 'Mock response text',
-        finishReason: 'stop',
-        usage: {
-          inputTokens: 10,
-          outputTokens: 20,
-          totalTokens: 30,
-          inputTokenDetails: {},
-          outputTokenDetails: {}
-        },
-        rawCall: { rawPrompt: null, rawSettings: {} },
-        rawResponse: { headers: {} },
-        warnings: []
-      }),
-      doStream: vi.fn().mockReturnValue({
-        stream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Mock ' }
-          yield { type: 'text-delta', textDelta: 'streaming ' }
-          yield { type: 'text-delta', textDelta: 'response' }
-          yield {
-            type: 'finish',
-            finishReason: 'stop',
-            usage: {
-              inputTokens: 10,
-              outputTokens: 15,
-              totalTokens: 25,
-              inputTokenDetails: {},
-              outputTokenDetails: {}
-            }
-          }
-        })(),
-        rawCall: { rawPrompt: null, rawSettings: {} },
-        rawResponse: { headers: {} },
-        warnings: []
-      })
-    }) as LanguageModelV3
+      modelId
+    })
 
   const defaultImageModel = (modelId: string) =>
-    ({
-      specificationVersion: 'v3',
+    createMockImageModel({
       provider: overrides?.provider ?? 'mock-provider',
-      modelId,
-      maxImagesPerCall: undefined,
-      doGenerate: vi.fn().mockResolvedValue({
-        images: [
-          {
-            base64: 'mock-base64-image-data',
-            uint8Array: new Uint8Array([1, 2, 3, 4, 5]),
-            mimeType: 'image/png'
-          }
-        ],
-        warnings: []
-      })
-    }) as ImageModelV3
+      modelId
+    })
 
   const defaultEmbeddingModel = (modelId: string) =>
-    ({
-      specificationVersion: 'v3',
+    createMockEmbeddingModel({
       provider: overrides?.provider ?? 'mock-provider',
-      modelId,
-      maxEmbeddingsPerCall: 100,
-      supportsParallelCalls: true,
-      doEmbed: vi.fn().mockResolvedValue({
-        embeddings: [
-          [0.1, 0.2, 0.3, 0.4, 0.5],
-          [0.6, 0.7, 0.8, 0.9, 1.0]
-        ],
-        usage: {
-          inputTokens: 10,
-          totalTokens: 10
-        },
-        rawResponse: { headers: {} }
-      })
-    }) as EmbeddingModelV3
+      modelId
+    })
 
   return {
-    specificationVersion: 'v3',
+    specificationVersion: 'v4',
     provider: overrides?.provider ?? 'mock-provider',
 
     languageModel: vi.fn(overrides?.languageModel ?? defaultLanguageModel),
     imageModel: vi.fn(overrides?.imageModel ?? defaultImageModel),
     embeddingModel: vi.fn(overrides?.embeddingModel ?? defaultEmbeddingModel)
-  } as ProviderV3
+  } as ProviderV4
 }
 
 /**
@@ -240,9 +175,9 @@ export function createMockProviderV3(overrides?: {
  * })
  * ```
  */
-export function createMockMiddleware(): LanguageModelV3Middleware {
+export function createMockMiddleware(): LanguageModelV4Middleware {
   return {
-    specificationVersion: 'v3',
+    specificationVersion: 'v4',
     wrapGenerate: vi.fn((doGenerate) => doGenerate),
     wrapStream: vi.fn((doStream) => doStream)
   }
@@ -269,10 +204,14 @@ export function createMockTool(name: string, description?: string): Tool<{ value
 /**
  * Creates a provider-defined tool for testing
  */
-export function createMockProviderTool(name: string, description?: string): { type: 'provider'; description: string } {
+export function createMockProviderTool(name: string): Tool {
   return {
-    type: 'provider' as const,
-    description: description || `Mock provider tool: ${name}`
+    type: 'provider',
+    id: `mock.${name}`,
+    args: {},
+    inputSchema: jsonSchema({ type: 'object' }),
+    outputSchema: jsonSchema({ type: 'object' }),
+    isProviderExecuted: true
   }
 }
 
@@ -295,7 +234,7 @@ export function createMockToolSet(tools: Record<string, 'function' | 'provider'>
     if (type === 'function') {
       toolSet[name] = createMockTool(name)
     } else {
-      toolSet[name] = createMockProviderTool(name) as Tool
+      toolSet[name] = createMockProviderTool(name)
     }
   }
 
@@ -325,25 +264,25 @@ export function createMockStreamParams(overrides?: Partial<StreamTextParams>): S
  */
 export const mockModels = {
   /** Standard language model for general testing */
-  language: new MockLanguageModelV3({
+  language: new MockLanguageModelV4({
     provider: 'test-provider',
     modelId: 'test-model'
   }),
 
   /** Mock OpenAI GPT-4 model */
-  gpt4: new MockLanguageModelV3({
+  gpt4: new MockLanguageModelV4({
     provider: 'openai',
     modelId: 'gpt-4'
   }),
 
   /** Mock Anthropic Claude model */
-  claude: new MockLanguageModelV3({
+  claude: new MockLanguageModelV4({
     provider: 'anthropic',
     modelId: 'claude-3-5-sonnet-20241022'
   }),
 
   /** Mock Google Gemini model */
-  gemini: new MockLanguageModelV3({
+  gemini: new MockLanguageModelV4({
     provider: 'google',
     modelId: 'gemini-2.0-flash-exp'
   })

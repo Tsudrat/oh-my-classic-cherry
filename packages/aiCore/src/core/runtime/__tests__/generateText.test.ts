@@ -5,7 +5,7 @@
 
 import {
   createMockLanguageModel,
-  createMockProviderV3,
+  createMockProviderV4,
   mockCompleteResponses,
   mockProviderConfigs,
   testMessages,
@@ -39,7 +39,7 @@ describe('RuntimeExecutor.generateText', () => {
       modelId: 'gpt-4'
     })
 
-    mockProvider = createMockProviderV3({
+    mockProvider = createMockProviderV4({
       provider: 'openai',
       languageModel: vi.fn(() => mockLanguageModel)
     })
@@ -234,7 +234,7 @@ describe('RuntimeExecutor.generateText', () => {
         modelId: 'claude-3-5-sonnet-20241022'
       })
 
-      const anthropicProvider = createMockProviderV3({
+      const anthropicProvider = createMockProviderV4({
         provider: 'anthropic',
         languageModel: vi.fn(() => anthropicModel)
       })
@@ -255,7 +255,7 @@ describe('RuntimeExecutor.generateText', () => {
         modelId: 'gemini-2.0-flash-exp'
       })
 
-      const googleProvider = createMockProviderV3({
+      const googleProvider = createMockProviderV4({
         provider: 'google',
         languageModel: vi.fn(() => googleModel)
       })
@@ -276,7 +276,7 @@ describe('RuntimeExecutor.generateText', () => {
         modelId: 'grok-2-latest'
       })
 
-      const xaiProvider = createMockProviderV3({
+      const xaiProvider = createMockProviderV4({
         provider: 'xai',
         languageModel: vi.fn(() => xaiModel)
       })
@@ -297,7 +297,7 @@ describe('RuntimeExecutor.generateText', () => {
         modelId: 'deepseek-chat'
       })
 
-      const deepseekProvider = createMockProviderV3({
+      const deepseekProvider = createMockProviderV4({
         provider: 'deepseek',
         languageModel: vi.fn(() => deepseekModel)
       })

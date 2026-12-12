@@ -38,7 +38,7 @@ describe('DeepSeek provider', () => {
           role: 'user',
           content: [
             { type: 'text', text: 'What is in this image?' },
-            { type: 'image', image: 'aGVsbG8=', mediaType: 'image/png' }
+            { type: 'file', data: 'aGVsbG8=', mediaType: 'image/png' }
           ]
         }
       ]

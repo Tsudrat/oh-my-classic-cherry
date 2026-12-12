@@ -6,7 +6,7 @@
 import {
   collectStreamChunks,
   createMockLanguageModel,
-  createMockProviderV3,
+  createMockProviderV4,
   mockProviderConfigs,
   testMessages
 } from '@test-utils'
@@ -38,7 +38,7 @@ describe('RuntimeExecutor.streamText', () => {
       modelId: 'gpt-4'
     })
 
-    mockProvider = createMockProviderV3({
+    mockProvider = createMockProviderV4({
       provider: 'openai',
       languageModel: () => mockLanguageModel
     })
@@ -54,12 +54,18 @@ describe('RuntimeExecutor.streamText', () => {
           yield ' '
           yield 'World'
         })(),
-        fullStream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Hello' }
-          yield { type: 'text-delta', textDelta: ' ' }
-          yield { type: 'text-delta', textDelta: 'World' }
+        stream: (async function* () {
+          yield { type: 'text-delta', text: 'Hello' }
+          yield { type: 'text-delta', text: ' ' }
+          yield { type: 'text-delta', text: 'World' }
         })(),
-        usage: Promise.resolve({ promptTokens: 5, completionTokens: 3, totalTokens: 8 })
+        usage: Promise.resolve({
+          inputTokens: 5,
+          inputTokenDetails: { noCacheTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          outputTokens: 3,
+          outputTokenDetails: { textTokens: 3, reasoningTokens: 0 },
+          totalTokens: 8
+        })
       }
 
       vi.mocked(streamText).mockResolvedValue(mockStream as any)
@@ -83,8 +89,8 @@ describe('RuntimeExecutor.streamText', () => {
         textStream: (async function* () {
           yield 'Response'
         })(),
-        fullStream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Response' }
+        stream: (async function* () {
+          yield { type: 'text-delta', text: 'Response' }
         })()
       }
 
@@ -106,7 +112,7 @@ describe('RuntimeExecutor.streamText', () => {
         textStream: (async function* () {
           yield 'Multi-turn response'
         })(),
-        fullStream: (async function* () {
+        stream: (async function* () {
           yield { type: 'text-delta', textDelta: 'Multi-turn response' }
         })()
       }
@@ -135,8 +141,8 @@ describe('RuntimeExecutor.streamText', () => {
         textStream: (async function* () {
           yield 'Response'
         })(),
-        fullStream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Response' }
+        stream: (async function* () {
+          yield { type: 'text-delta', text: 'Response' }
         })()
       }
 
@@ -164,8 +170,8 @@ describe('RuntimeExecutor.streamText', () => {
         textStream: (async function* () {
           yield 'Response'
         })(),
-        fullStream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Response' }
+        stream: (async function* () {
+          yield { type: 'text-delta', text: 'Response' }
         })()
       }
 
@@ -194,8 +200,8 @@ describe('RuntimeExecutor.streamText', () => {
         textStream: (async function* () {
           yield 'Response'
         })(),
-        fullStream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Response' }
+        stream: (async function* () {
+          yield { type: 'text-delta', text: 'Response' }
         })()
       }
 
@@ -226,8 +232,8 @@ describe('RuntimeExecutor.streamText', () => {
           textStream: (async function* () {
             yield 'Response'
           })(),
-          fullStream: (async function* () {
-            yield { type: 'text-delta', textDelta: 'Response' }
+          stream: (async function* () {
+            yield { type: 'text-delta', text: 'Response' }
           })()
         }
 
@@ -257,8 +263,8 @@ describe('RuntimeExecutor.streamText', () => {
           textStream: (async function* () {
             yield 'Response'
           })(),
-          fullStream: (async function* () {
-            yield { type: 'text-delta', textDelta: 'Response' }
+          stream: (async function* () {
+            yield { type: 'text-delta', text: 'Response' }
           })()
         }
 
@@ -283,8 +289,8 @@ describe('RuntimeExecutor.streamText', () => {
         textStream: (async function* () {
           yield 'Response'
         })(),
-        fullStream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Response' }
+        stream: (async function* () {
+          yield { type: 'text-delta', text: 'Response' }
         })()
       }
 
@@ -317,8 +323,8 @@ describe('RuntimeExecutor.streamText', () => {
           textStream: (async function* () {
             yield 'Response'
           })(),
-          fullStream: (async function* () {
-            yield { type: 'text-delta', textDelta: 'Response' }
+          stream: (async function* () {
+            yield { type: 'text-delta', text: 'Response' }
           })()
         }
 
@@ -347,8 +353,8 @@ describe('RuntimeExecutor.streamText', () => {
         textStream: (async function* () {
           yield 'Response'
         })(),
-        fullStream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Response' }
+        stream: (async function* () {
+          yield { type: 'text-delta', text: 'Response' }
         })()
       }
 
@@ -377,7 +383,7 @@ describe('RuntimeExecutor.streamText', () => {
           abortController.abort()
           throw new Error('Aborted')
         })(),
-        fullStream: (async function* () {
+        stream: (async function* () {
           yield { type: 'text-delta', textDelta: 'Start' }
           throw new Error('Aborted')
         })()
@@ -426,8 +432,8 @@ describe('RuntimeExecutor.streamText', () => {
         textStream: (async function* () {
           yield 'Response'
         })(),
-        fullStream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Response' }
+        stream: (async function* () {
+          yield { type: 'text-delta', text: 'Response' }
         })()
       }
 
@@ -456,18 +462,24 @@ describe('RuntimeExecutor.streamText', () => {
     })
   })
 
-  describe('Full Stream with Finish Reason', () => {
+  describe('Stream with Finish Reason', () => {
     it('should provide finish reason in full stream', async () => {
       const mockStream = {
         textStream: (async function* () {
           yield 'Response'
         })(),
-        fullStream: (async function* () {
-          yield { type: 'text-delta', textDelta: 'Response' }
+        stream: (async function* () {
+          yield { type: 'text-delta', text: 'Response' }
           yield {
             type: 'finish',
             finishReason: 'stop',
-            usage: { promptTokens: 5, completionTokens: 3, totalTokens: 8 }
+            usage: {
+              inputTokens: 5,
+              inputTokenDetails: { noCacheTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+              outputTokens: 3,
+              outputTokenDetails: { textTokens: 3, reasoningTokens: 0 },
+              totalTokens: 8
+            }
           }
         })()
       }
@@ -479,14 +491,20 @@ describe('RuntimeExecutor.streamText', () => {
         messages: testMessages.simple
       })
 
-      const fullChunks = await collectStreamChunks(result.fullStream)
+      const fullChunks = await collectStreamChunks(result.stream)
 
       expect(fullChunks).toHaveLength(2)
-      expect(fullChunks[0]).toEqual({ type: 'text-delta', textDelta: 'Response' })
+      expect(fullChunks[0]).toEqual({ type: 'text-delta', text: 'Response' })
       expect(fullChunks[1]).toEqual({
         type: 'finish',
         finishReason: 'stop',
-        usage: { promptTokens: 5, completionTokens: 3, totalTokens: 8 }
+        usage: {
+          inputTokens: 5,
+          inputTokenDetails: { noCacheTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+          outputTokens: 3,
+          outputTokenDetails: { textTokens: 3, reasoningTokens: 0 },
+          totalTokens: 8
+        }
       })
     })
   })
