@@ -212,7 +212,23 @@ export const CloudflareCatalogModelSchema = z.looseObject({
     .nullable()
     .optional()
     .transform((value) => value ?? undefined),
-  pricing: z.record(z.string(), z.number()).nullable().optional()
+  pricing: z.record(z.string(), z.number()).nullable().optional(),
+  metadata: z
+    .record(z.string(), z.unknown())
+    .nullable()
+    .optional()
+    .transform((value) =>
+      value
+        ? Object.fromEntries(
+            Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+          )
+        : undefined
+    ),
+  context_length: z
+    .number()
+    .nullable()
+    .optional()
+    .transform((value) => value ?? undefined)
 })
 
 export const CloudflareCatalogResponseSchema = z.looseObject({
