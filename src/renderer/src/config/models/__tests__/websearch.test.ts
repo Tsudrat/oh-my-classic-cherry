@@ -302,7 +302,7 @@ describe('websearch helpers', () => {
       expect(isOpenAIWebSearchModel(createModel({ id: 'o3-mini' }))).toBe(true)
     })
 
-    it.each(['gpt-4.1-preview', 'gpt-4o-2024-05-13', 'o4-mini', 'gpt-5-explorer'])(
+    it.each(['gpt-4.1-preview', 'gpt-4o-2024-05-13', 'o4-mini', 'gpt-5-explorer', 'gpt-6.3-astra'])(
       'treats %s as an OpenAI web search model',
       (id) => {
         expect(isOpenAIWebSearchModel(createModel({ id }))).toBe(true)

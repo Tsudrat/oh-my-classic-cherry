@@ -202,6 +202,8 @@ describe('isVisionModel', () => {
     'gpt-6.1-terra',
     'gpt-6.2-astra',
     'gpt-6.2-sol',
+    'gpt-6.3-astra',
+    'openai/gpt-6-3-astra',
     'gemini-4-argon',
     'gemini-4-neon',
     'gemini-4-hydrogen',
@@ -455,6 +457,8 @@ describe('isVisionModel', () => {
       expect(isVisionModel(createModel({ id: 'qwen3.8-max' }))).toBe(true)
       expect(isVisionModel(createModel({ id: 'qwen3.8-27b' }))).toBe(true)
       expect(isVisionModel(createModel({ id: 'qwen4-max' }))).toBe(true)
+      expect(isVisionModel(createModel({ id: 'qwen4-35b-a3b' }))).toBe(true)
+      expect(isVisionModel(createModel({ id: 'qwen/qwen4-35b-a3b' }))).toBe(true)
     })
 
     it('should return false for Qwen max series models (non-vision)', () => {

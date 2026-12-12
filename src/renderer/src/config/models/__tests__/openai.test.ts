@@ -15,6 +15,7 @@ import {
   isGPT56SeriesModel,
   isGPT61SolModel,
   isGPT62SeriesModel,
+  isGPT63SeriesModel,
   isOpenAIChatCompletionOnlyModel,
   isOpenAILLMModel,
   isOpenAIModel,
@@ -409,6 +410,15 @@ describe('OpenAI Model Detection', () => {
       expect(isSupportNoneReasoningEffortModel(createModel({ id: 'gpt-6.2-sol' }))).toBe(false)
     })
 
+    it('detects GPT-6.3 Astra in dotted and hyphenated gateway ids and rejects none', () => {
+      expect(isGPT63SeriesModel(createModel({ id: 'gpt-6.3-astra' }))).toBe(true)
+      expect(isGPT63SeriesModel(createModel({ id: 'openai/gpt-6-3-astra' }))).toBe(true)
+      expect(isGPT6AstraModel(createModel({ id: 'gpt-6.3-astra' }))).toBe(true)
+      expect(isGPT6FamilyModel(createModel({ id: 'openai/gpt-6.3-astra' }))).toBe(true)
+      expect(isSupportedReasoningEffortOpenAIModel(createModel({ id: 'openai/gpt-6-3-astra' }))).toBe(true)
+      expect(isSupportNoneReasoningEffortModel(createModel({ id: 'gpt-6.3-astra' }))).toBe(false)
+    })
+
     it('supports reasoning.mode on standard GPT-5.6 / GPT-6 ids but not dedicated Pro SKUs', () => {
       expect(isSupportOpenAIReasoningModeModel(createModel({ id: 'gpt-5.6-sol' }))).toBe(true)
       expect(isSupportOpenAIReasoningModeModel(createModel({ id: 'gpt-6-astra' }))).toBe(true)
@@ -416,6 +426,7 @@ describe('OpenAI Model Detection', () => {
       expect(isSupportOpenAIReasoningModeModel(createModel({ id: 'gpt-6-luna' }))).toBe(true)
       expect(isSupportOpenAIReasoningModeModel(createModel({ id: 'gpt-5.6-sol-pro' }))).toBe(false)
       expect(isSupportOpenAIReasoningModeModel(createModel({ id: 'gpt-6-astra-pro' }))).toBe(false)
+      expect(isSupportOpenAIReasoningModeModel(createModel({ id: 'gpt-6.3-astra' }))).toBe(false)
     })
   })
 })

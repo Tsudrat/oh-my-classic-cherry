@@ -132,6 +132,10 @@ describe('isFunctionCallingModel', () => {
     'hy4-preview',
     'gpt-6-sol',
     'gpt-6.1-terra',
+    'gpt-6.3-astra',
+    'openai/gpt-6-3-astra',
+    'qwen4-max',
+    'qwen/qwen4-35b-a3b',
     'gemini-4-hydrogen',
     'solar-pro4',
     'voxtral-small-latest'

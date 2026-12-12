@@ -19,6 +19,7 @@ export const FUNCTION_CALLING_MODELS = [
   'claude',
   'qwen',
   'qwen3',
+  'qwen4(?:-[\\w-]+)?',
   'hunyuan',
   'deepseek',
   'glm-4(?:-[\\w-]+)?',

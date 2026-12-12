@@ -108,7 +108,7 @@ export const MODEL_SUPPORTED_REASONING_EFFORT = {
   gemma4_hosted: ['minimal', 'high'] as const,
   qwen: ['low', 'medium', 'high'] as const,
   qwen_thinking: ['low', 'medium', 'high'] as const,
-  // Qwen4-Max: hybrid thinking with low|high|xhigh (medium maps upstream to high)
+  // Qwen4-Max / Qwen4-35B-A3B: hybrid thinking with low|high|xhigh (medium maps upstream to high)
   qwen4: ['none', 'low', 'high', 'xhigh'] as const,
   qwen3_8_large: ['low', 'medium', 'xhigh'] as const,
   // Qwen3.8 Max / 27B / Flash(+Next): low | medium | xhigh (high/max map upstream to xhigh)
@@ -156,8 +156,8 @@ export const MODEL_SUPPORTED_REASONING_EFFORT = {
   // Meta API Muse models (Wonder / Ember / Spark): reasoning_effort minimal..max.
   muse: ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const,
   muse_openrouter: ['minimal', 'low', 'medium', 'high', 'xhigh'] as const,
-  // Thinking Machines Inkling (Tinker): none|minimal|low|medium|high|xhigh
-  inkling: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'] as const,
+  // Thinking Machines Inkling (Tinker): none|minimal|low|medium|high|xhigh|max (xhigh and max are aliases)
+  inkling: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const,
   // Reflection AI Beam: always-on reasoning, low..max (default max)
   beam: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
   namazu_openrouter: ['none', 'high'] as const,
@@ -274,7 +274,7 @@ export function getCurrentCatalogThinkingType(model: Model): ThinkingModelType |
   // Grok 4.6+ share the same effort ladder (low/medium/high/xhigh, no none)
   if (/^grok-4[.-]([6-9]|\d{2,})(?:-|$)/.test(modelId)) return 'grok_4_6'
 
-  if (/^qwen4(?:[.-]\d+)?-max(?:-|$)/.test(modelId)) return 'qwen4'
+  if (/^qwen4(?:[.-]\d+)?-max(?:-|$)/.test(modelId) || /^qwen4-35b-a3b(?:[-:]|$)/.test(modelId)) return 'qwen4'
   if (/^qwen3[.-]8-2[.-]4t-a95b(?:-|$)/.test(modelId)) return 'qwen3_8_large'
   if (/^qwen3[.-]8-27b(?:-|$)/.test(modelId)) {
     return providerId === 'openrouter' ? 'qwen3_8_large' : 'qwen3_8_hybrid'
@@ -352,7 +352,7 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
   } else if (isOpenAIDeepResearchModel(model)) {
     return 'openai_deep_research'
   } else if (isGPT6FamilyModel(model)) {
-    // Astra, 6.1 Sol, and the 6.2 series reject `none`; Sol / Luna / Terra keep the full ladder.
+    // Astra, 6.1 Sol, and the 6.2+ series reject `none`; Sol / Luna / Terra keep the full ladder.
     if (isGPT62SeriesModel(model)) {
       thinkingModelType = 'gpt6_2'
     } else if (isGPT6AstraModel(model)) {
@@ -805,8 +805,12 @@ export function isSupportedThinkingTokenQwenModel(model?: Model): boolean {
     return false
   }
 
-  // Qwen4-Max and Qwen 3.5~3.9 series models support thinking control
-  if (/^qwen4(?:[.-]\d+)?-max(?:-|$)/.test(modelId) || /^qwen3\.[5-9]/.test(modelId)) {
+  // Qwen4-Max, Qwen4-35B-A3B, and Qwen 3.5~3.9 series models support thinking control
+  if (
+    /^qwen4(?:[.-]\d+)?-max(?:-|$)/.test(modelId) ||
+    /^qwen4-35b-a3b(?:[-:]|$)/.test(modelId) ||
+    /^qwen3\.[5-9]/.test(modelId)
+  ) {
     return true
   }
 

@@ -66,11 +66,11 @@ describe('Built-in model catalog', () => {
       expect.arrayContaining(['qwen-image-3.0', 'qwen-image-3.0-pro'])
     )
     expect(SYSTEM_MODELS.dashscope.map((model) => model.id)).toEqual(
-      expect.arrayContaining(['qwen4-max', 'qwen3.8-max', 'qwen3.8-max-preview', 'qwen3.8-flash'])
+      expect.arrayContaining(['qwen4-max', 'qwen4-35b-a3b', 'qwen3.8-max', 'qwen3.8-max-preview', 'qwen3.8-flash'])
     )
     expect(SYSTEM_MODELS.gemini.some((model) => model.id === 'gemini-4-neon')).toBe(true)
     expect(SYSTEM_MODELS.openai.map((model) => model.id)).toEqual(
-      expect.arrayContaining(['gpt-6.2-astra', 'gpt-6.2-sol'])
+      expect.arrayContaining(['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol'])
     )
     expect(SYSTEM_MODELS.gemini.some((model) => model.id === 'gemini-3.1-flash-image')).toBe(true)
     expect(SYSTEM_MODELS.gemini.some((model) => model.id === 'gemini-3.7-flash')).toBe(true)
@@ -127,6 +127,8 @@ describe('Qwen Model Detection', () => {
     expect(isSupportedThinkingTokenQwenModel({ id: 'qwen3.5-397b-a17b' } as Model)).toBe(true)
     expect(isSupportedThinkingTokenQwenModel({ id: 'qwen3.5-thinking' } as Model)).toBe(false)
     expect(isSupportedThinkingTokenQwenModel({ id: 'qwen3.5-instruct' } as Model)).toBe(false)
+    expect(isSupportedThinkingTokenQwenModel({ id: 'qwen4-35b-a3b' } as Model)).toBe(true)
+    expect(isSupportedThinkingTokenQwenModel({ id: 'qwen/qwen4-35b-a3b:tee' } as Model)).toBe(true)
   })
 
   test('isVisionModel', () => {
