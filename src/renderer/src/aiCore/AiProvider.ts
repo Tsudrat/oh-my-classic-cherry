@@ -250,14 +250,15 @@ export default class AiProvider {
     // 创建带有中间件的执行器
     if (middlewareConfig.onChunk) {
       const accumulate = this.model!.supported_text_delta !== false // true and undefined
-      const adapter = new AiSdkToChunkAdapter(
-        middlewareConfig.onChunk,
-        middlewareConfig.mcpTools,
+      const adapter = new AiSdkToChunkAdapter({
+        onChunk: middlewareConfig.onChunk,
+        mcpTools: middlewareConfig.mcpTools,
         accumulate,
-        middlewareConfig.enableWebSearch,
-        providerConfig.providerId,
-        middlewareConfig.idleTimeout
-      )
+        enableWebSearch: middlewareConfig.enableWebSearch,
+        providerId: providerConfig.providerId,
+        idleTimeout: middlewareConfig.idleTimeout,
+        executionContext: middlewareConfig.executionContext
+      })
 
       const streamResult = await executor.streamText({
         ...params,

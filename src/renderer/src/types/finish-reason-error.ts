@@ -1,4 +1,4 @@
-import { AISDKError, type FinishReason } from 'ai'
+import { AISDKError } from 'ai'
 
 const name = 'AI_FinishReasonError'
 const marker = `vercel.ai.error.${name}`
@@ -21,12 +21,12 @@ export class FinishReasonError extends AISDKError {
   private readonly [symbol] = true
 
   /** Normalized AI SDK finish reason, e.g. 'content-filter' | 'length' | 'error' | 'other'. */
-  readonly finishReason: FinishReason
+  readonly finishReason: string
 
   /** Raw provider finish reason when available, e.g. 'content_filter' | 'refusal'. */
   readonly rawFinishReason?: string
 
-  constructor(finishReason: FinishReason, rawFinishReason?: string) {
+  constructor(finishReason: string, rawFinishReason?: string) {
     super({
       name,
       message: `Response ended with finish reason "${rawFinishReason ?? finishReason}"`
