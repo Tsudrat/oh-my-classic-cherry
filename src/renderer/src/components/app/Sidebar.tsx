@@ -20,6 +20,7 @@ import {
   Moon,
   NotepadText,
   Palette,
+  Scale,
   Settings,
   Sun
 } from 'lucide-react'
@@ -103,6 +104,7 @@ const MainMenus: FC = () => {
     assistants: <MessageSquare size={18} className="icon" />,
     paintings: <Palette size={18} className="icon" />,
     translate: <Languages size={18} className="icon" />,
+    decisions: <Scale size={18} className="icon" />,
     knowledge: <FileSearch size={18} className="icon" />,
     files: <Folder size={18} className="icon" />,
     notes: <NotepadText size={18} className="icon" />
@@ -112,6 +114,7 @@ const MainMenus: FC = () => {
     assistants: '/',
     paintings: `/paintings/${defaultPaintingProvider}`,
     translate: '/translate',
+    decisions: '/decisions',
     knowledge: '/knowledge',
     files: '/files',
     notes: '/notes'

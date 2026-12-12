@@ -994,6 +994,65 @@
     "warning": "Warning",
     "you": "You"
   },
+  "decisions": {
+    "error": {
+      "aborted": "Decision run stopped."
+    },
+    "history": {
+      "clear": "Clear",
+      "empty": "No decision runs yet.",
+      "no_input": "(empty input)",
+      "question_count": "{{count}} questions",
+      "title": "Run history"
+    },
+    "input": {
+      "hint": "Text or valid JSON is sent as shared input.",
+      "placeholder": "Paste a ticket, chat transcript, application state, or JSON object...",
+      "title": "Shared input"
+    },
+    "model": {
+      "manual_help": "Choose a discovered decision model or type a Cloudflare model ID manually.",
+      "max_questions": "up to {{count}} questions",
+      "placeholder": "Select or enter a decision model"
+    },
+    "provider": {
+      "configure": "Configure",
+      "not_configured": "Configure a Cloudflare account ID and API token before running decisions."
+    },
+    "question": {
+      "add_option": "Add",
+      "description_placeholder": "Description shown to the model",
+      "id": "Question ID",
+      "instructions": "Instructions",
+      "instructions_placeholder": "Ask a bounded question with clear evaluation criteria...",
+      "level_placeholder": "Level label",
+      "levels": "Score levels",
+      "options": "Choice options",
+      "type": {
+        "boolean": "Yes / No",
+        "choice": "Choice",
+        "score": "Score"
+      }
+    },
+    "questions": {
+      "title": "Questions"
+    },
+    "raw_response": "Raw response",
+    "request_preview": "Request preview",
+    "result": {
+      "confidence": "Confidence",
+      "empty": "Run a decision to inspect probabilities, usage, and raw output.",
+      "estimated_cost": "Est. cost",
+      "input_tokens": "Input tokens",
+      "latency": "Latency",
+      "model": "Model",
+      "no": "No",
+      "output_tokens": "Output tokens",
+      "yes": "Yes"
+    },
+    "run": "Run decision",
+    "title": "Decision Playground"
+  },
   "dialog": {
     "all_files": "All Files",
     "html_files": "HTML Files",
@@ -4921,6 +4980,7 @@
   },
   "title": {
     "code": "Code",
+    "decisions": "Decision Playground",
     "files": "Files",
     "home": "Home",
     "knowledge": "Knowledge Base",

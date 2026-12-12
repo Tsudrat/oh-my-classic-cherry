@@ -23,6 +23,7 @@ import {
   Moon,
   NotepadText,
   Palette,
+  Scale,
   Settings,
   Sun,
   X
@@ -45,6 +46,8 @@ const getTabIcon = (tabId: string): React.ReactNode | undefined => {
       return <Home size={14} />
     case 'translate':
       return <Languages size={14} />
+    case 'decisions':
+      return <Scale size={14} />
     case 'paintings':
       return <Palette size={14} />
     case 'notes':

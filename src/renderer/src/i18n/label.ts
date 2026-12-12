@@ -144,6 +144,7 @@ const titleKeyMap = {
   // TODO: update i18n key
   store: 'title.store',
   code: 'title.code',
+  decisions: 'title.decisions',
   files: 'title.files',
   home: 'title.home',
   knowledge: 'title.knowledge',
@@ -185,6 +186,7 @@ const sidebarIconKeyMap = {
   assistants: 'assistants.title',
   paintings: 'paintings.title',
   translate: 'translate.title',
+  decisions: 'decisions.title',
   knowledge: 'knowledge.title',
   files: 'files.title',
   notes: 'notes.title'

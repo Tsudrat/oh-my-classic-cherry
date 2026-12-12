@@ -3592,6 +3592,24 @@ const migrateConfig = {
       logger.error('migrate 215 error', error as Error)
       return state
     }
+  },
+  '216': (state: RootState) => {
+    try {
+      const sidebarIcons = state.settings?.sidebarIcons
+      if (sidebarIcons && !sidebarIcons.visible.includes('decisions') && !sidebarIcons.disabled.includes('decisions')) {
+        const translateIndex = sidebarIcons.visible.indexOf('translate')
+        sidebarIcons.visible.splice(
+          translateIndex >= 0 ? translateIndex + 1 : sidebarIcons.visible.length,
+          0,
+          'decisions'
+        )
+      }
+      logger.info('migrate 216 success')
+      return state
+    } catch (error) {
+      logger.error('migrate 216 error', error as Error)
+      return state
+    }
   }
 }
 

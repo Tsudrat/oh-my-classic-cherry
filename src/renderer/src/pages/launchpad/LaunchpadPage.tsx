@@ -1,5 +1,5 @@
 import { useSettings } from '@renderer/hooks/useSettings'
-import { FileSearch, Folder, Languages, NotepadText, Palette } from 'lucide-react'
+import { FileSearch, Folder, Languages, NotepadText, Palette, Scale } from 'lucide-react'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -28,6 +28,12 @@ const LaunchpadPage: FC = () => {
       text: t('title.translate'),
       path: '/translate',
       bgColor: 'linear-gradient(135deg, #06B6D4, #0EA5E9)' // 翻译：明亮的青蓝色，代表沟通和流畅
+    },
+    {
+      icon: <Scale size={32} className="icon" />,
+      text: t('title.decisions'),
+      path: '/decisions',
+      bgColor: 'linear-gradient(135deg, #8B5CF6, #A78BFA)' // 决策：紫色，代表判断和权衡
     },
     {
       icon: <Folder size={32} className="icon" />,
