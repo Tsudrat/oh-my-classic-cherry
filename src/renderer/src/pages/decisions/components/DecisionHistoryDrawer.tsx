@@ -1,5 +1,5 @@
 import type { DecisionRunRecord } from '@renderer/types/decision'
-import { Button, Drawer, Empty, Typography } from 'antd'
+import { Button, Drawer, Empty, Popconfirm, Typography } from 'antd'
 import type { FC } from 'react'
 import { useTranslation } from 'react-i18next'
 import styled from 'styled-components'
@@ -23,9 +23,15 @@ const DecisionHistoryDrawer: FC<Props> = ({ open, history, onClose, onClear, onS
       width={420}
       extra={
         history.length > 0 ? (
-          <Button size="small" danger onClick={onClear}>
-            {t('decisions.history.clear')}
-          </Button>
+          <Popconfirm
+            title={t('common.delete_confirm')}
+            okText={t('common.confirm')}
+            cancelText={t('common.cancel')}
+            onConfirm={onClear}>
+            <Button size="small" danger>
+              {t('decisions.history.clear')}
+            </Button>
+          </Popconfirm>
         ) : null
       }>
       {history.length === 0 ? (
