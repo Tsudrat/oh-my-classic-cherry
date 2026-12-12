@@ -34,6 +34,7 @@ import QuestionEditor from './components/QuestionEditor'
 import {
   appendDecisionHistory,
   createDecisionQuestion,
+  DECISION_HISTORY_KEY,
   formatTokenCount,
   loadDecisionHistory,
   loadDecisionRecipe,
@@ -54,6 +55,7 @@ const DecisionPlaygroundPage: FC = () => {
   const [questions, setQuestions] = useState<DecisionQuestion[]>(initialRecipe.questions)
   const [models, setModels] = useState<DecisionModelDefinition[]>(CLOUDFLARE_DECISION_MODELS)
   const [response, setResponse] = useState<DecisionResponse | null>(null)
+  const [responseQuestions, setResponseQuestions] = useState<DecisionQuestion[]>([])
   const [history, setHistory] = useState<DecisionRunRecord[]>(() => loadDecisionHistory())
   const [historyOpen, setHistoryOpen] = useState(false)
   const [running, setRunning] = useState(false)
@@ -111,7 +113,10 @@ const DecisionPlaygroundPage: FC = () => {
     [modelId, questions, stateValue]
   )
 
-  const questionMap = useMemo(() => new Map(questions.map((question) => [question.id, question])), [questions])
+  const responseQuestionMap = useMemo(
+    () => new Map(responseQuestions.map((question) => [question.id, question])),
+    [responseQuestions]
+  )
 
   const addQuestion = useCallback((type: DecisionQuestionType) => {
     setQuestions((current) => {
@@ -149,6 +154,7 @@ const DecisionPlaygroundPage: FC = () => {
         { signal: abortController.signal }
       )
       setResponse(result)
+      setResponseQuestions(questions)
       const record: DecisionRunRecord = {
         id: uuid(),
         createdAt: Date.now(),
@@ -191,12 +197,13 @@ const DecisionPlaygroundPage: FC = () => {
     setStateText(record.recipe.stateText)
     setQuestions(record.recipe.questions)
     setResponse(record.response)
+    setResponseQuestions(record.recipe.questions)
     setError(null)
     setHistoryOpen(false)
   }, [])
 
   const clearHistory = useCallback(() => {
-    window.keyv.set('decision:playground:history', [])
+    window.keyv.set(DECISION_HISTORY_KEY, [])
     setHistory([])
   }, [])
 
@@ -264,7 +271,10 @@ const DecisionPlaygroundPage: FC = () => {
             showIcon
             message={t('decisions.provider.not_configured')}
             action={
-              <Button size="small" icon={<SettingOutlined />} onClick={() => navigate('/settings/provider')}>
+              <Button
+                size="small"
+                icon={<SettingOutlined />}
+                onClick={() => navigate('/settings/provider?id=cloudflare')}>
                 {t('decisions.provider.configure')}
               </Button>
             }
@@ -377,7 +387,7 @@ const DecisionPlaygroundPage: FC = () => {
                     <DecisionAnswerCard
                       key={answer.questionId}
                       answer={answer}
-                      question={questionMap.get(answer.questionId)}
+                      question={responseQuestionMap.get(answer.questionId)}
                     />
                   ))}
                 </AnswersList>

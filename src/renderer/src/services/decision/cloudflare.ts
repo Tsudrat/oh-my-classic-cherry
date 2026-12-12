@@ -13,7 +13,9 @@ import type {
   DecisionUsage
 } from '@renderer/types/decision'
 import {
+  CLOUDFLARE_GATEWAY_ID_HEADER,
   getCloudflareAiBaseUrl,
+  getCloudflareGatewayId,
   isCloudflareDecisionModelId,
   parseCloudflareAccountId
 } from '@renderer/utils/cloudflare'
@@ -130,8 +132,8 @@ export function getCloudflareDecisionModel(modelId: string): DecisionModelDefini
 }
 
 export function inferCloudflareDecisionDialect(modelId: string): DecisionDialect {
-  if (modelId === 'openai/decisions') return 'openai'
-  if (modelId === 'google/gemini-decision-1') return 'gemini'
+  if (modelId.startsWith('openai/')) return 'openai'
+  if (modelId.startsWith('google/')) return 'gemini'
   return 'system-one'
 }
 
@@ -488,11 +490,15 @@ async function parseJsonResponse(response: Response): Promise<unknown> {
 }
 
 function decisionHeaders(provider: Provider, apiKey: string): Record<string, string> {
+  const extraHeaders = Object.fromEntries(
+    Object.entries(provider.extra_headers ?? {}).filter(([key]) => key.toLowerCase() !== CLOUDFLARE_GATEWAY_ID_HEADER)
+  )
   return {
     ...defaultAppHeaders(),
     'Content-Type': 'application/json',
     ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-    ...provider.extra_headers
+    ...extraHeaders,
+    [CLOUDFLARE_GATEWAY_ID_HEADER]: getCloudflareGatewayId(provider)
   }
 }
 
