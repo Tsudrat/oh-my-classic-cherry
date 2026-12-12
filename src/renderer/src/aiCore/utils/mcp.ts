@@ -130,9 +130,9 @@ export function convertMcpToolsToAiSdkTools(mcpTools: MCPTool[], allowedTools?: 
   for (const mcpTool of mcpTools) {
     // Use mcpTool.id (which includes serverId suffix) to ensure uniqueness
     // when multiple instances of the same MCP server type are configured
-    tools[mcpTool.id] = tool({
+    tools[mcpTool.id] = tool<Record<string, unknown>, MCPCallToolResponse, Record<string, unknown>>({
       description: mcpTool.description || `Tool from ${mcpTool.serverName}`,
-      inputSchema: jsonSchema(mcpTool.inputSchema as JSONSchema7),
+      inputSchema: jsonSchema<Record<string, unknown>>(mcpTool.inputSchema as JSONSchema7),
       execute: async (params, { toolCallId }) => {
         // 检查是否启用自动批准
         const server = getMcpServerByTool(mcpTool)
@@ -144,7 +144,7 @@ export function convertMcpToolsToAiSdkTools(mcpTools: MCPTool[], allowedTools?: 
           mcpTool.serverId === 'hub' &&
           (mcpTool.name === 'invoke' || mcpTool.name === 'exec')
         ) {
-          const underlyingToolName = (params as Record<string, unknown>)?.name as string | undefined
+          const underlyingToolName = params?.name as string | undefined
           if (underlyingToolName) {
             try {
               const resolved = await window.api.mcp.resolveHubTool(underlyingToolName)
@@ -168,7 +168,7 @@ export function convertMcpToolsToAiSdkTools(mcpTools: MCPTool[], allowedTools?: 
           // same underlying server+tool are grouped together.
           const mappingName =
             mcpTool.serverId === 'hub' && (mcpTool.name === 'invoke' || mcpTool.name === 'exec')
-              ? ((params as Record<string, unknown>)?.name as string) || mcpTool.name
+              ? (params?.name as string) || mcpTool.name
               : mcpTool.name
           setToolIdToNameMapping(toolCallId, mappingName)
 
@@ -223,11 +223,9 @@ export function convertMcpToolsToAiSdkTools(mcpTools: MCPTool[], allowedTools?: 
       // 将多模态结果 (image/audio/resource blob) 转为文本摘要，避免 base64 超出消息大小限制。
       // 图片/音频已通过 IMAGE_COMPLETE chunk 展示给用户。
       // TODO: 待 AI SDK 支持 provider 感知后，可按 provider 返回 media 格式。
-      toModelOutput(rawOutput: unknown) {
-        // rawOutput 来自上方 execute 的 return result，类型始终为 MCPCallToolResponse
+      toModelOutput({ output }) {
         // mcpResultToTextSummary 内部已有 null/content 校验，不会因意外输入崩溃
-        const result = rawOutput as MCPCallToolResponse
-        return { type: 'text' as const, value: mcpResultToTextSummary(result) }
+        return { type: 'text' as const, value: mcpResultToTextSummary(output) }
       }
     })
   }

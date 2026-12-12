@@ -128,6 +128,58 @@ type WebResearchSearchResult = {
   publishedAt?: string
 }
 
+type ArtifactEvidence = { text: string; start: number; end: number }
+
+type WebSearchOutput = {
+  query: string
+  providerId: string
+  results: WebResearchSearchResult[]
+  omittedResultCount: number
+}
+
+type WebOpenOutput = {
+  citationId: string
+  artifactId: string
+  question: string
+  source: ReturnType<typeof artifactSource>
+  evidence: ArtifactEvidence[]
+  contentLength: number
+  discovery: WebArtifact['discovery']
+  representationMode: WebArtifact['representationMode']
+  agentResources: WebArtifact['agentResources']
+  kind: WebArtifact['kind']
+  indexEntries: ReturnType<typeof selectLlmsIndexEntries>
+}
+
+type WebReadMoreOutput = {
+  artifactId: string
+  citationId: string
+  title: string
+  url: string
+  requestedUrl?: string
+  evidence: ArtifactEvidence[]
+  contentLength: number
+  start: number
+  end: number
+  nextStart: number
+  hasMore: boolean
+}
+
+type WebFindInPageOutput = {
+  artifactId: string
+  citationId: string
+  title: string
+  url: string
+  requestedUrl?: string
+  query: string
+  evidence: ArtifactEvidence[]
+  contentLength: number
+  exactMatchCount: number
+  shownEvidenceCount: number
+  matchesTruncated: boolean
+  usedRelevantPassages: boolean
+}
+
 async function buildSearchResults(
   topicId: string,
   results: Array<{
@@ -166,7 +218,7 @@ async function buildSearchResults(
 }
 
 export const webSearchTool = (webSearchProviderId: string, topicId: string) =>
-  tool({
+  tool<{ query: string }, WebSearchOutput, Record<string, unknown>>({
     description: `Search the web for current or external information. You may call this multiple times with refined or complementary queries. Results are compact candidates with query-relevant evidence, not full pages. Use web_open to read pages in more depth. Cite returned sources with their [cite:id] markers.`,
 
     inputSchema: z.object({
@@ -212,66 +264,68 @@ export const webSearchTool = (webSearchProviderId: string, topicId: string) =>
   })
 
 export const webOpenTool = (topicId: string) =>
-  tool({
-    description: `Open a web page, extract its readable content into a local artifact, and return evidence relevant to the given question. Use this after web_search when snippets are insufficient, when exact details need verification, or when the user provides a URL.`,
+  tool<{ url: string; question: string; representation?: 'auto' | 'original' }, WebOpenOutput, Record<string, unknown>>(
+    {
+      description: `Open a web page, extract its readable content into a local artifact, and return evidence relevant to the given question. Use this after web_search when snippets are insufficient, when exact details need verification, or when the user provides a URL.`,
 
-    inputSchema: z.object({
-      url: z.url().describe('The http(s) URL to open'),
-      question: z
-        .string()
-        .min(1)
-        .describe("What you want to verify or learn from this page; use key terms in the page's language when known"),
-      representation: z
-        .enum(['auto', 'original'])
-        .optional()
-        .describe(
-          "Use 'original' to force extraction from the original HTML page instead of a Markdown/text representation"
-        )
-    }),
+      inputSchema: z.object({
+        url: z.url().describe('The http(s) URL to open'),
+        question: z
+          .string()
+          .min(1)
+          .describe("What you want to verify or learn from this page; use key terms in the page's language when known"),
+        representation: z
+          .enum(['auto', 'original'])
+          .optional()
+          .describe(
+            "Use 'original' to force extraction from the original HTML page instead of a Markdown/text representation"
+          )
+      }),
 
-    execute: async ({ url, question, representation }) => {
-      const { createWebArtifactId, fetchAndSaveWebArtifact, selectArtifactEvidence } =
-        await import('@renderer/services/WebArtifactService')
-      const artifact = await fetchAndSaveWebArtifact(topicId, url, representation ?? 'auto')
-      const urlCitationId = await createWebArtifactId(topicId, url)
-      const citationId = artifact.id
-      const evidence = selectArtifactEvidence(artifact, question)
-      const firstEvidence = evidence[0]?.text || artifact.content.slice(0, SEARCH_RESULT_EVIDENCE_MAX_CHARS)
-      const indexEntries =
-        artifact.kind === 'llms-index' ? selectLlmsIndexEntries(artifact.content, artifact.contentUrl, question) : []
+      execute: async ({ url, question, representation }) => {
+        const { createWebArtifactId, fetchAndSaveWebArtifact, selectArtifactEvidence } =
+          await import('@renderer/services/WebArtifactService')
+        const artifact = await fetchAndSaveWebArtifact(topicId, url, representation ?? 'auto')
+        const urlCitationId = await createWebArtifactId(topicId, url)
+        const citationId = artifact.id
+        const evidence = selectArtifactEvidence(artifact, question)
+        const firstEvidence = evidence[0]?.text || artifact.content.slice(0, SEARCH_RESULT_EVIDENCE_MAX_CHARS)
+        const indexEntries =
+          artifact.kind === 'llms-index' ? selectLlmsIndexEntries(artifact.content, artifact.contentUrl, question) : []
 
-      return {
-        citationId,
-        artifactId: artifact.id,
-        question,
-        source: artifactSource(artifact, citationId, firstEvidence, [urlCitationId]),
-        evidence,
-        contentLength: artifact.content.length,
-        discovery: artifact.discovery,
-        representationMode: artifact.representationMode,
-        agentResources: artifact.agentResources,
-        kind: artifact.kind,
-        indexEntries
-      }
-    },
+        return {
+          citationId,
+          artifactId: artifact.id,
+          question,
+          source: artifactSource(artifact, citationId, firstEvidence, [urlCitationId]),
+          evidence,
+          contentLength: artifact.content.length,
+          discovery: artifact.discovery,
+          representationMode: artifact.representationMode,
+          agentResources: artifact.agentResources,
+          kind: artifact.kind,
+          indexEntries
+        }
+      },
 
-    toModelOutput: ({ output }) => {
-      const metadata = `${representationNote(output)}${agentResourcesNote(output.agentResources)}`
-      if (output.indexEntries.length > 0) {
-        const links = output.indexEntries.map((entry) => formatLlmsIndexEntry(entry)).join('\n')
+      toModelOutput: ({ output }) => {
+        const metadata = `${representationNote(output)}${agentResourcesNote(output.agentResources)}`
+        if (output.indexEntries.length > 0) {
+          const links = output.indexEntries.map((entry) => formatLlmsIndexEntry(entry)).join('\n')
+          return asModelText(
+            `Opened llms.txt site index "${output.source.title}".\nURL: ${output.source.url}\nArtifact: ${output.artifactId}\n${citationInstruction(output.citationId)}${metadata}\nRelevant links:\n${links}\n\nUse web_open to read linked pages.`
+          )
+        }
+
         return asModelText(
-          `Opened llms.txt site index "${output.source.title}".\nURL: ${output.source.url}\nArtifact: ${output.artifactId}\n${citationInstruction(output.citationId)}${metadata}\nRelevant links:\n${links}\n\nUse web_open to read linked pages.`
+          `Opened "${output.source.title}".\nURL: ${output.source.url}\nArtifact: ${output.artifactId}\n${citationInstruction(output.citationId)}${metadata}\nContent length: ${output.contentLength} chars. Evidence tags include character offsets; use web_read_more for adjacent ranges or web_find_in_page for exact terms.\n\n${formatEvidence(output.evidence)}`
         )
       }
-
-      return asModelText(
-        `Opened "${output.source.title}".\nURL: ${output.source.url}\nArtifact: ${output.artifactId}\n${citationInstruction(output.citationId)}${metadata}\nContent length: ${output.contentLength} chars. Evidence tags include character offsets; use web_read_more for adjacent ranges or web_find_in_page for exact terms.\n\n${formatEvidence(output.evidence)}`
-      )
     }
-  })
+  )
 
 export const webReadMoreTool = () =>
-  tool({
+  tool<{ artifactId: string; start: number; length?: number }, WebReadMoreOutput, Record<string, unknown>>({
     description: `Read another bounded range from a previously opened web artifact. Use the start/end offsets returned by web_open or web_find_in_page.`,
 
     inputSchema: z.object({
@@ -316,7 +370,7 @@ export const webReadMoreTool = () =>
   })
 
 export const webFindInPageTool = () =>
-  tool({
+  tool<{ artifactId: string; query: string }, WebFindInPageOutput, Record<string, unknown>>({
     description: `Find exact terms or relevant passages inside a previously opened web artifact without rereading the whole page.`,
 
     inputSchema: z.object({

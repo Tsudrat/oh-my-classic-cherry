@@ -494,7 +494,10 @@ describe('mcp utils', () => {
 
       const tools = convertMcpToolsToAiSdkTools(mcpTools)
       const tool = tools['test-exec-tool-id']
-      const result = await tool.execute!({}, { messages: [], abortSignal: undefined, toolCallId: 'test-call-123' })
+      const result = await tool.execute!(
+        {},
+        { messages: [], abortSignal: undefined, toolCallId: 'test-call-123', context: {} }
+      )
 
       expect(requestToolConfirmation).toHaveBeenCalled()
       expect(callMCPTool).toHaveBeenCalled()
@@ -527,7 +530,10 @@ describe('mcp utils', () => {
 
       const tools = convertMcpToolsToAiSdkTools(mcpTools)
       const tool = tools['cancelled-tool-id']
-      const result = await tool.execute!({}, { messages: [], abortSignal: undefined, toolCallId: 'cancel-call-123' })
+      const result = await tool.execute!(
+        {},
+        { messages: [], abortSignal: undefined, toolCallId: 'cancel-call-123', context: {} }
+      )
 
       expect(requestToolConfirmation).toHaveBeenCalled()
       expect(callMCPTool).not.toHaveBeenCalled()
@@ -571,7 +577,7 @@ describe('mcp utils', () => {
       const tool = tools['error-tool-id']
 
       await expect(
-        tool.execute!({}, { messages: [], abortSignal: undefined, toolCallId: 'error-call-123' })
+        tool.execute!({}, { messages: [], abortSignal: undefined, toolCallId: 'error-call-123', context: {} })
       ).rejects.toEqual({
         content: [{ type: 'text', text: 'Error occurred' }],
         isError: true
@@ -605,7 +611,10 @@ describe('mcp utils', () => {
 
       const tools = convertMcpToolsToAiSdkTools(mcpTools)
       const tool = tools['auto-approve-tool-id']
-      const result = await tool.execute!({}, { messages: [], abortSignal: undefined, toolCallId: 'auto-call-123' })
+      const result = await tool.execute!(
+        {},
+        { messages: [], abortSignal: undefined, toolCallId: 'auto-call-123', context: {} }
+      )
 
       expect(requestToolConfirmation).not.toHaveBeenCalled()
       expect(callMCPTool).toHaveBeenCalled()

@@ -6,6 +6,11 @@ import { type InferToolInput, type InferToolOutput, tool } from 'ai'
 import { isEmpty } from 'lodash'
 import * as z from 'zod'
 
+type KnowledgeSearchReferenceData = Pick<
+  KnowledgeReference,
+  'id' | 'content' | 'sourceUrl' | 'type' | 'file' | 'metadata'
+>
+
 /**
  * 知识库搜索工具
  * 使用预提取关键词，直接使用插件阶段分析的搜索意图，避免重复分析
@@ -16,7 +21,7 @@ export const knowledgeSearchTool = (
   topicId: string,
   userMessage?: string
 ) => {
-  return tool({
+  return tool<{ additionalContext?: string }, KnowledgeSearchReferenceData[], Record<string, unknown>>({
     description: `Knowledge base search tool for retrieving information from user's private knowledge base. This searches your local collection of documents, web content, notes, and other materials you have stored.
 
 This tool has been configured with search parameters based on the conversation context:

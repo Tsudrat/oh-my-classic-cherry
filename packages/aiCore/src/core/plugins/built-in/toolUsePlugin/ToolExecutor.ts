@@ -54,11 +54,27 @@ export class ToolExecutor {
           input: toolUse.arguments
         })
 
-        const result = await tool.execute(toolUse.arguments, {
+        const execute = tool.execute as (
+          input: unknown,
+          options: {
+            toolCallId: string
+            messages: []
+            abortSignal: AbortSignal
+            context: unknown
+          }
+        ) => unknown
+        const execution = await execute(toolUse.arguments, {
           toolCallId: toolUse.id,
           messages: [],
-          abortSignal: new AbortController().signal
+          abortSignal: new AbortController().signal,
+          context: {}
         })
+        let result: unknown = execution
+        if (execution != null && typeof execution === 'object' && Symbol.asyncIterator in execution) {
+          for await (const output of execution as AsyncIterable<unknown>) {
+            result = output
+          }
+        }
 
         // 发送 tool-result 事件
         controller.enqueue({

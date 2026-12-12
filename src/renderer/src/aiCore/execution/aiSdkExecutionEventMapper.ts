@@ -238,6 +238,7 @@ export class AiSdkExecutionEventMapper {
         }
         break
       case 'file':
+      case 'reasoning-file':
         this.ensureStep(events)
         events.push(
           this.event({
@@ -247,6 +248,8 @@ export class AiSdkExecutionEventMapper {
             providerMetadata: part.providerMetadata
           })
         )
+        break
+      case 'ping':
         break
       case 'raw':
         events.push(this.event({ type: 'raw-provider-event', event: part.rawValue }))
