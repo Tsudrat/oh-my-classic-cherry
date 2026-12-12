@@ -68,6 +68,27 @@ describe('store migrations', () => {
     })
   })
 
+  describe('migration 216: decision playground sidebar registration', () => {
+    it('inserts decisions after translate without duplicating it', async () => {
+      const state = {
+        settings: {
+          sidebarIcons: {
+            visible: ['assistants', 'translate', 'knowledge'],
+            disabled: []
+          }
+        },
+        _persist: { version: 215, rehydrated: false }
+      }
+
+      const migrated: any = await migrate(state, 216)
+
+      expect(migrated.settings.sidebarIcons.visible).toEqual(['assistants', 'translate', 'decisions', 'knowledge'])
+
+      const migratedAgain: any = await migrate(migrated, 216)
+      expect(migratedAgain.settings.sidebarIcons.visible).toEqual(['assistants', 'translate', 'decisions', 'knowledge'])
+    })
+  })
+
   describe('migration 209: mcp-auto-install package repair', () => {
     it('replaces only the stale package name while preserving command and extra args', async () => {
       const state = {

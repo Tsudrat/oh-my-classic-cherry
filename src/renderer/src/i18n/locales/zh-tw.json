@@ -994,6 +994,65 @@
     "warning": "警告",
     "you": "您"
   },
+  "decisions": {
+    "error": {
+      "aborted": "決策執行已停止。"
+    },
+    "history": {
+      "clear": "清空",
+      "empty": "尚無決策執行紀錄。",
+      "no_input": "（空輸入）",
+      "question_count": "{{count}} 個問題",
+      "title": "執行紀錄"
+    },
+    "input": {
+      "hint": "文字或合法 JSON 會作為共享輸入送出。",
+      "placeholder": "貼上工單、聊天紀錄、應用程式狀態或 JSON 物件……",
+      "title": "共享輸入"
+    },
+    "model": {
+      "manual_help": "選擇已發現的 decision model，或手動輸入 Cloudflare 模型 ID。",
+      "max_questions": "最多 {{count}} 個問題",
+      "placeholder": "選擇或輸入 decision model"
+    },
+    "provider": {
+      "configure": "前往設定",
+      "not_configured": "執行決策前，請先設定 Cloudflare Account ID 和 API Token。"
+    },
+    "question": {
+      "add_option": "新增",
+      "description_placeholder": "展示給模型的描述",
+      "id": "問題 ID",
+      "instructions": "判定指令",
+      "instructions_placeholder": "提出邊界清楚、評估標準明確的問題……",
+      "level_placeholder": "等級標籤",
+      "levels": "評分等級",
+      "options": "選項",
+      "type": {
+        "boolean": "是 / 否",
+        "choice": "單選",
+        "score": "評分"
+      }
+    },
+    "questions": {
+      "title": "問題"
+    },
+    "raw_response": "原始回應",
+    "request_preview": "請求預覽",
+    "result": {
+      "confidence": "置信度",
+      "empty": "執行一次決策，查看機率分布、用量和原始輸出。",
+      "estimated_cost": "估算成本",
+      "input_tokens": "輸入 Token",
+      "latency": "延遲",
+      "model": "模型",
+      "no": "否",
+      "output_tokens": "輸出 Token",
+      "yes": "是"
+    },
+    "run": "執行決策",
+    "title": "決策工作台"
+  },
   "dialog": {
     "all_files": "所有檔案",
     "html_files": "HTML 檔案",
@@ -4921,6 +4980,7 @@
   },
   "title": {
     "code": "程式碼",
+    "decisions": "決策工作台",
     "files": "檔案",
     "home": "首頁",
     "knowledge": "知識庫",

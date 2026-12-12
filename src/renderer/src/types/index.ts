@@ -722,7 +722,7 @@ export const isAutoDetectionMethod = (method: string): method is AutoDetectionMe
   return Object.hasOwn(AutoDetectionMethods, method)
 }
 
-export type SidebarIcon = 'assistants' | 'paintings' | 'translate' | 'knowledge' | 'files' | 'notes'
+export type SidebarIcon = 'assistants' | 'paintings' | 'translate' | 'decisions' | 'knowledge' | 'files' | 'notes'
 
 export type ExternalToolResult = {
   mcpTools?: MCPTool[]

@@ -21,6 +21,7 @@ export const DEFAULT_SIDEBAR_ICONS: SidebarIcon[] = [
   'assistants',
   'paintings',
   'translate',
+  'decisions',
   'knowledge',
   'files',
   'notes'
