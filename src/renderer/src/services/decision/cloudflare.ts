@@ -327,10 +327,19 @@ function missingAnswer(model: string, questionId: string): Error {
   return new Error(`Decision model ${model} did not answer question "${questionId}".`)
 }
 
+function shapeSummary(value: unknown): string {
+  if (Array.isArray(value)) return `array(${value.length})`
+  if (!isRecord(value)) return typeof value
+  const keys = Object.keys(value)
+  if (keys.length === 0) return 'object with no keys'
+  const shown = keys.slice(0, 8).join(', ')
+  return `object keys: ${shown}${keys.length > 8 ? ', …' : ''}`
+}
+
 function normalizeObjectAnswers(result: unknown, request: DecisionRequest): DecisionAnswer[] {
   const rows = isRecord(result) && isRecord(result.answers) ? result.answers : undefined
   if (!rows) {
-    throw new Error('Decision response did not contain an answers object.')
+    throw new Error(`Decision response did not contain an answers object. Received ${shapeSummary(result)}.`)
   }
 
   return request.questions.map((question) => {
@@ -401,7 +410,7 @@ function legendFromProbabilityArray(value: unknown): Record<string, string> {
 function normalizeOpenAIAnswers(result: unknown, request: DecisionRequest): DecisionAnswer[] {
   const rows = isRecord(result) && Array.isArray(result.answers) ? result.answers : undefined
   if (!rows) {
-    throw new Error('Decision response did not contain an answers array.')
+    throw new Error(`Decision response did not contain an answers array. Received ${shapeSummary(result)}.`)
   }
 
   return request.questions.map((question) => {
