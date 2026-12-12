@@ -66,6 +66,7 @@ export type DecisionUsage = {
 
 export type DecisionResponse = {
   model: string
+  requestModel: string
   answers: DecisionAnswer[]
   usage?: DecisionUsage
   latencyMs: number
