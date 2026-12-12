@@ -82,7 +82,7 @@ export type DecisionModelDefinition = {
   dialect: DecisionDialect
   description?: string
   inputModalities: string[]
-  maxQuestions: number
+  maxQuestions?: number
   contextLength?: number
   inputPricePerMillion?: number
 }
