@@ -488,15 +488,27 @@ function firstErrorMessage(value: unknown): string | undefined {
 }
 
 export function unwrapCloudflareRunEnvelope(value: unknown): unknown {
-  if (!isRecord(value)) return value
-  if ('success' in value && 'result' in value) {
-    if (value.success === true) return value.result
-    throw new Error(firstErrorMessage(value) || 'Cloudflare AI Gateway request failed.')
+  let current = value
+  for (let depth = 0; depth < 3; depth += 1) {
+    if (!isRecord(current)) return current
+    if ('success' in current && 'result' in current) {
+      if (current.success === true) {
+        current = current.result
+        continue
+      }
+      throw new Error(firstErrorMessage(current) || 'Cloudflare AI Gateway request failed.')
+    }
+    if (current.success === false) {
+      throw new Error(firstErrorMessage(current) || 'Cloudflare AI Gateway request failed.')
+    }
+    // `/ai/run` can wrap a model-native answer it cannot map to a known wire format as `{ state, result }`.
+    if ('state' in current && 'result' in current && isRecord(current.result) && 'answers' in current.result) {
+      current = current.result
+      continue
+    }
+    return current
   }
-  if (value.success === false) {
-    throw new Error(firstErrorMessage(value) || 'Cloudflare AI Gateway request failed.')
-  }
-  return value
+  return current
 }
 
 async function parseJsonResponse(response: Response): Promise<unknown> {

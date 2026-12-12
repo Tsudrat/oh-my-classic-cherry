@@ -136,6 +136,8 @@ const DecisionPlaygroundPage: FC = () => {
     abortControllerRef.current = abortController
     setRunning(true)
     setError(null)
+    setResponse(null)
+    setResponseQuestions([])
 
     try {
       const result = await runCloudflareDecision(
