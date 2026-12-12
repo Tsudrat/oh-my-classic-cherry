@@ -635,7 +635,6 @@ export type CloudflareDecisionModelDiscovery = {
 }
 
 export async function discoverCloudflareDecisionModels(
-  provider: Provider,
   signal?: AbortSignal
 ): Promise<CloudflareDecisionModelDiscovery> {
   const discovered = new Map(CLOUDFLARE_DECISION_MODELS.map((model) => [model.id, model]))
@@ -650,7 +649,7 @@ export async function discoverCloudflareDecisionModels(
       const httpResponse = await fetch(
         `https://api.cloudflare.com/client/v4/ai/catalog/models?${searchParams.toString()}`,
         {
-          headers: decisionHeaders(provider, ''),
+          headers: defaultAppHeaders(),
           signal
         }
       )
@@ -660,7 +659,7 @@ export async function discoverCloudflareDecisionModels(
           firstErrorMessage(payload) || `Cloudflare model catalog failed with HTTP ${httpResponse.status}.`
         )
       }
-      const response = CloudflareCatalogResponseSchema.parse(unwrapCloudflareRunEnvelope(payload))
+      const response = CloudflareCatalogResponseSchema.parse(payload)
 
       for (const model of response.result) {
         const decisionModel = mergeCatalogDecisionModel(model)
