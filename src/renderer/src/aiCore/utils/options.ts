@@ -5,11 +5,14 @@ import type { OpenAIResponsesProviderOptions } from '@ai-sdk/openai'
 import type { XaiResponsesProviderOptions } from '@ai-sdk/xai'
 import { loggerService } from '@logger'
 import {
+  getCurrentCatalogThinkingType,
   getModelSupportedVerbosity,
   isAnthropicModel,
   isGeminiModel,
   isGrokModel,
   isOpenAIModel,
+  isQwen4EffortModel,
+  isQwen38EffortModel,
   isQwenMTModel,
   isReasoningModel,
   isSupportFlexServiceTierModel,
@@ -615,6 +618,29 @@ function buildAIGatewayOptions(
     return buildGeminiProviderOptions(assistant, model, capabilities)
   } else if (isGrokModel(model)) {
     return buildXAIProviderOptions(assistant, model, capabilities)
+  } else if (
+    model.provider === SystemProviderIds.gateway &&
+    (isQwen38EffortModel(model) || isQwen4EffortModel(model))
+  ) {
+    // Vercel AI Gateway documents provider-native options under the serving
+    // provider's namespace; these Alibaba models use the Alibaba adapter.
+    return buildGenericProviderOptions('alibaba', assistant, model, capabilities)
+  } else if (model.provider === SystemProviderIds.gateway && getCurrentCatalogThinkingType(model) === 'inkling') {
+    // Inkling is multi-provider on AI Gateway, and AI SDK v6 has no portable
+    // top-level reasoning option. DeepInfra, Fireworks, and Boundless all use
+    // OpenAI-compatible reasoning_effort-shaped options; Fireworks rejects
+    // Inkling's minimal tier, so clamp that namespace to low.
+    const deepinfraOptions = buildGenericProviderOptions('deepinfra', assistant, model, capabilities)
+      .deepinfra as Record<string, unknown>
+    const fireworksOptions = { ...deepinfraOptions }
+    if (fireworksOptions.reasoningEffort === 'minimal') {
+      fireworksOptions.reasoningEffort = 'low'
+    }
+    return {
+      deepinfra: deepinfraOptions,
+      fireworks: fireworksOptions,
+      boundless: { ...deepinfraOptions }
+    }
   } else {
     return buildGenericProviderOptions('openai-compatible', assistant, model, capabilities)
   }

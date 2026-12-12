@@ -840,6 +840,49 @@ describe('options utils', () => {
         expect(result.providerOptions.xai).toBeDefined()
       })
 
+      it('should build Alibaba options for Qwen4 models through AI Gateway', async () => {
+        const { getReasoningEffort } = await import('../reasoning')
+        vi.mocked(getReasoningEffort).mockReturnValue({ reasoningEffort: 'high' })
+
+        const qwenModel: Model = {
+          id: 'alibaba/qwen4-35b-a3b',
+          name: 'Qwen4 35B A3B',
+          provider: SystemProviderIds.gateway
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, qwenModel, gatewayProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions).toHaveProperty('alibaba')
+        expect(result.providerOptions.alibaba).toEqual({ reasoningEffort: 'high' })
+        expect(result.providerOptions).not.toHaveProperty('openai-compatible')
+      })
+
+      it('should fan out Inkling reasoning options across AI Gateway serving providers', async () => {
+        const { getReasoningEffort } = await import('../reasoning')
+        vi.mocked(getReasoningEffort).mockReturnValue({ reasoningEffort: 'minimal' })
+
+        const inklingModel: Model = {
+          id: 'thinkingmachines/inkling-2-mini',
+          name: 'Inkling 2 Mini',
+          provider: SystemProviderIds.gateway
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, inklingModel, gatewayProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions.deepinfra).toEqual({ reasoningEffort: 'minimal' })
+        expect(result.providerOptions.fireworks).toEqual({ reasoningEffort: 'low' })
+        expect(result.providerOptions.boundless).toEqual({ reasoningEffort: 'minimal' })
+        expect(result.providerOptions).not.toHaveProperty('openai-compatible')
+      })
+
       it('should include reasoning parameters for Anthropic models when enabled', () => {
         const anthropicModel: Model = {
           id: 'anthropic/claude-3-5-sonnet-20241022',

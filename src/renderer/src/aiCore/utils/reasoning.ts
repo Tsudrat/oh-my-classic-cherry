@@ -59,11 +59,12 @@ import {
   isSupportedThinkingTokenModel,
   isSupportedThinkingTokenQwenModel,
   isSupportedThinkingTokenZhipuModel,
-  isSupportNoneReasoningEffortModel
+  isSupportNoneReasoningEffortModel,
+  isSupportOpenAIReasoningModeModel
 } from '@renderer/config/models'
 import { getStoreSetting } from '@renderer/hooks/useSettings'
 import { getAssistantSettings, getProviderByModel } from '@renderer/services/AssistantService'
-import type { Assistant, Model, ReasoningEffortOption } from '@renderer/types'
+import type { Assistant, Model, Provider, ReasoningEffortOption } from '@renderer/types'
 import { EFFORT_RATIO, isSystemProvider, SystemProviderIds } from '@renderer/types'
 import type { OpenAIReasoningEffort, OpenAIReasoningSummary } from '@renderer/types/aiCoreTypes'
 import { getLowerBaseModelName } from '@renderer/utils'
@@ -75,6 +76,25 @@ import { resolveGoogleIncludeThoughts } from '../reasoning/googleIncludeThoughts
 import { resolveReasoningDialectExtractors } from '../reasoning/resolveStreamPolicy'
 
 const logger = loggerService.withContext('reasoning')
+
+function isVercelAIGatewayOpenAICompatibleProvider(provider: Provider): boolean {
+  return (
+    provider.type === 'openai' &&
+    /^(?:https?:\/\/)?(?:ai-gateway\.vercel\.sh|gateway\.vercel\.com)(?:\/|$)/.test(provider.apiHost)
+  )
+}
+
+function normalizeQwen4ReasoningEffort(reasoningEffort: ReasoningEffortOption): 'low' | 'high' | 'xhigh' | undefined {
+  const effortMap = {
+    minimal: 'low',
+    low: 'low',
+    medium: 'high',
+    high: 'high',
+    xhigh: 'xhigh',
+    max: 'xhigh'
+  } as const
+  return effortMap[reasoningEffort as keyof typeof effortMap]
+}
 
 function getEffortRatio(reasoningEffort: string | undefined): number {
   return reasoningEffort && reasoningEffort in EFFORT_RATIO
@@ -210,14 +230,24 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
       if (isKimiK31Model(model)) return {}
       if (provider.id !== SystemProviderIds.dashscope) return { reasoningEffort: 'none' }
     }
-    // Inkling (Tinker / OpenAI-compatible endpoints) accepts `reasoning_effort: 'none'`.
+    // Inkling accepts `none` as its lowest effort. OpenRouter normalizes the
+    // reasoning object, while OpenAI-compatible endpoints take reasoning_effort.
     if (getCurrentCatalogThinkingType(model) === 'inkling') {
+      if (provider.id === SystemProviderIds.openrouter || isVercelAIGatewayOpenAICompatibleProvider(provider)) {
+        return { reasoning: { effort: 'none' } }
+      }
       return { reasoningEffort: 'none' }
     }
     if (isGLM52Model(model) && provider.id === SystemProviderIds.openrouter) {
       return {}
     }
-    if (isQwen38EffortModel(model) || isQwen4EffortModel(model)) {
+    if (isQwen4EffortModel(model)) {
+      if (provider.id === SystemProviderIds.openrouter || isVercelAIGatewayOpenAICompatibleProvider(provider)) {
+        return { reasoning: { effort: 'none' } }
+      }
+      return { reasoningEffort: 'none' }
+    }
+    if (isQwen38EffortModel(model)) {
       if (getLowerBaseModelName(model.id).includes('max-preview')) return {}
       if (provider.id === SystemProviderIds.openrouter) return {}
       return { reasoningEffort: 'none' }
@@ -438,6 +468,10 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
       const effort = effortMap[reasoningEffort as keyof typeof effortMap]
       return effort ? { reasoning: { effort } } : {}
     }
+    if (isQwen4EffortModel(model)) {
+      const effort = normalizeQwen4ReasoningEffort(reasoningEffort)
+      return effort ? { reasoning: { effort } } : {}
+    }
 
     // Grok 4 Fast doesn't support effort levels, always use enabled: true
     if (isGrok4FastReasoningModel(model)) {
@@ -511,7 +545,19 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     return ['low', 'medium', 'high', 'max'].includes(effort) ? { reasoningEffort: effort } : {}
   }
 
-  if (isQwen38EffortModel(model) || isQwen4EffortModel(model)) {
+  if (isQwen4EffortModel(model)) {
+    // Alibaba documents compatibility aliases for Qwen4: minimal/low → low,
+    // medium/high → high, xhigh/max → xhigh. Normalize them rather than falling
+    // through to enable_thinking + thinking_budget, especially on gateways.
+    const effort = normalizeQwen4ReasoningEffort(reasoningEffort)
+    if (!effort) return {}
+    if (provider.id === SystemProviderIds.openrouter || isVercelAIGatewayOpenAICompatibleProvider(provider)) {
+      return { reasoning: { effort } }
+    }
+    return { reasoningEffort: effort }
+  }
+
+  if (isQwen38EffortModel(model)) {
     const supportedOptions = getModelSupportedReasoningEffortOptions(model)
     if (!supportedOptions?.includes(reasoningEffort)) return {}
     if (provider.id === SystemProviderIds.openrouter) {
@@ -697,19 +743,18 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     }
   }
 
-  // Grok models/Perplexity models/OpenAI models, use reasoning_effort
+  // Grok models/Perplexity models/OpenAI models, use reasoning_effort.
+  // Vercel AI Gateway's OpenAI Chat-compatible endpoint instead follows its
+  // cross-provider reasoning contract and expects a reasoning object.
   if (isSupportedReasoningEffortModel(model)) {
     // 检查模型是否支持所选选项
     const supportedOptions = getModelSupportedReasoningEffortOptions(model)?.filter((option) => option !== 'default')
-    if (supportedOptions?.includes(reasoningEffort)) {
-      return {
-        reasoningEffort
-      }
-    } else {
-      // 如果不支持，fallback到第一个支持的值
-      return {
-        reasoningEffort: supportedOptions?.[0]
-      }
+    const effort = supportedOptions?.includes(reasoningEffort) ? reasoningEffort : supportedOptions?.[0]
+    if (isVercelAIGatewayOpenAICompatibleProvider(provider)) {
+      return effort ? { reasoning: { effort } } : {}
+    }
+    return {
+      reasoningEffort: effort
     }
   }
 
@@ -904,7 +949,7 @@ export function getOpenAIReasoningParams(
     return {
       reasoningEffort,
       reasoningSummary,
-      ...(reasoningMode ? { reasoningMode } : {})
+      ...(reasoningMode && isSupportOpenAIReasoningModeModel(model) ? { reasoningMode } : {})
     }
   }
 
