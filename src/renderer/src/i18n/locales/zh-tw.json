@@ -995,6 +995,12 @@
     "you": "您"
   },
   "decisions": {
+    "catalog": {
+      "builtin": "內建目錄",
+      "live": "Cloudflare 目錄 · {{time}}",
+      "refresh": "立即重新整理；開啟時自動更新",
+      "refreshing": "重新整理中…"
+    },
     "error": {
       "aborted": "已停止。"
     },
@@ -1037,7 +1043,6 @@
     "request_preview": "請求",
     "result": {
       "confidence": "置信度",
-      "confidence_hint": "置信度反映機率分布的集中程度，並不代表正確率保證。",
       "empty": "尚無執行",
       "no": "否",
       "refusal_type": "已拒絕",

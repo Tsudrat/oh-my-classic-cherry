@@ -405,8 +405,8 @@ describe('cloudflare decision service', () => {
     )
     vi.stubGlobal('fetch', mockFetch)
 
-    const models = await discoverCloudflareDecisionModels(makeProvider())
-    const future = models.find((model) => model.id === 'acme/future-decision')
+    const discovery = await discoverCloudflareDecisionModels(makeProvider())
+    const future = discovery.models.find((model) => model.id === 'acme/future-decision')
 
     expect(future).toMatchObject({
       name: 'Future Decision',
@@ -417,6 +417,7 @@ describe('cloudflare decision service', () => {
       contextLength: 128000,
       inputPricePerMillion: 0.2
     })
-    expect(models.some((model) => model.id === '@cf/cloudflare/clef-2')).toBe(true)
+    expect(discovery.catalogLive).toBe(true)
+    expect(discovery.models.some((model) => model.id === '@cf/cloudflare/clef-2')).toBe(true)
   })
 })

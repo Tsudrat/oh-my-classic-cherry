@@ -1,4 +1,3 @@
-import { InfoCircleOutlined } from '@ant-design/icons'
 import type { DecisionAnswer, DecisionQuestion } from '@renderer/types/decision'
 import { Tooltip, Typography } from 'antd'
 import type { FC } from 'react'
@@ -85,9 +84,6 @@ const DecisionAnswerCard: FC<Props> = ({ answer, question }) => {
       {'confidence' in answer && answer.confidence !== undefined && (
         <ConfidenceText>
           {t('decisions.result.confidence')}: {formatPercent(answer.confidence)}
-          <Tooltip title={t('decisions.result.confidence_hint')}>
-            <InfoCircleOutlined />
-          </Tooltip>
         </ConfidenceText>
       )}
     </Container>

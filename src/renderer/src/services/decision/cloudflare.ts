@@ -629,11 +629,17 @@ function mergeCatalogDecisionModel(model: z.infer<typeof CloudflareCatalogRespon
   } satisfies DecisionModelDefinition
 }
 
+export type CloudflareDecisionModelDiscovery = {
+  models: DecisionModelDefinition[]
+  catalogLive: boolean
+}
+
 export async function discoverCloudflareDecisionModels(
   provider: Provider,
   signal?: AbortSignal
-): Promise<DecisionModelDefinition[]> {
+): Promise<CloudflareDecisionModelDiscovery> {
   const discovered = new Map(CLOUDFLARE_DECISION_MODELS.map((model) => [model.id, model]))
+  let catalogLive = true
 
   try {
     let page = 1
@@ -666,10 +672,11 @@ export async function discoverCloudflareDecisionModels(
       page += 1
     }
   } catch (error) {
+    catalogLive = false
     logger.warn('Cloudflare decision model discovery failed; using built-in catalog', {
       error: error instanceof Error ? error.message : String(error)
     })
   }
 
-  return [...discovered.values()]
+  return { models: [...discovered.values()], catalogLive }
 }

@@ -995,6 +995,12 @@
     "you": "You"
   },
   "decisions": {
+    "catalog": {
+      "builtin": "Built-in catalog",
+      "live": "Cloudflare catalog · {{time}}",
+      "refresh": "Refresh now · auto on open",
+      "refreshing": "Refreshing…"
+    },
     "error": {
       "aborted": "Stopped."
     },
@@ -1037,7 +1043,6 @@
     "request_preview": "Request",
     "result": {
       "confidence": "Confidence",
-      "confidence_hint": "Confidence reflects how concentrated the probability distribution is; it is not a correctness guarantee.",
       "empty": "No run yet",
       "no": "No",
       "refusal_type": "Refused",
