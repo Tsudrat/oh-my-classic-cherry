@@ -325,6 +325,20 @@ describe('cloudflare decision service', () => {
     )
   })
 
+  it('unwraps the state/result fallback shape returned for model-native answers', () => {
+    const answers = { urgent: { type: 'noul', noul: 0.9 } }
+
+    expect(
+      unwrapCloudflareRunEnvelope({ state: 'completed', result: { answers, usage: { input_tokens: 10 } } })
+    ).toEqual({
+      answers,
+      usage: { input_tokens: 10 }
+    })
+    expect(unwrapCloudflareRunEnvelope({ success: true, result: { state: 'completed', result: { answers } } })).toEqual(
+      { answers }
+    )
+  })
+
   it('posts the canonical run body to the modern REST endpoint', async () => {
     const mockFetch = vi.fn().mockResolvedValue(
       new Response(
