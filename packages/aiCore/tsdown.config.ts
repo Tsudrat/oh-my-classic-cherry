@@ -18,7 +18,7 @@ export default defineConfig({
     'provider/index': 'src/core/providers/index.ts'
   },
   outDir: 'dist',
-  format: ['esm', 'cjs'],
+  format: ['esm'],
   clean: true,
   dts: { tsgo: { path: tsrsBin } },
   tsconfig: 'tsconfig.json'

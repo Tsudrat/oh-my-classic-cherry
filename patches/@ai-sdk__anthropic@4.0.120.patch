@@ -1,0 +1,88 @@
+diff --git a/dist/index.js b/dist/index.js
+index 8259644c0802d4238895cbdf0ea6640d858bd8d8..9f8f0834792cad7b5a36f22b93aeae9bcc3a0dde 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1241,7 +1241,7 @@ const anthropicResponseSchema = lazySchema(() => zodSchema(z.object({
+ 		z.object({
+ 			type: z.literal("thinking"),
+ 			thinking: z.string(),
+-			signature: z.string()
++			signature: z.string().optional()
+ 		}),
+ 		z.object({
+ 			type: z.literal("redacted_thinking"),
+@@ -5257,10 +5257,10 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+ 		const sendThinking = isThinking || thinkingType === "disabled" || thinkingBlockBinding != null;
+ 		let thinkingBudget = thinkingType === "enabled" ? anthropicOptions?.thinking?.budgetTokens : void 0;
+ 		const thinkingDisplay = thinkingType === "adaptive" ? anthropicOptions?.thinking?.display : void 0;
+-		const maxTokens = maxOutputTokens ?? maxOutputTokensForModel;
++		const maxTokens = maxOutputTokens ?? (isAnthropicModel ? maxOutputTokensForModel : void 0);
+ 		const baseArgs = {
+ 			model: modelId,
+-			max_tokens: maxTokens,
++			...maxTokens != null && { max_tokens: maxTokens },
+ 			temperature,
+ 			top_k: topK,
+ 			top_p: topP,
+@@ -5389,7 +5389,7 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+ 					details: "topP is not supported when thinking is enabled"
+ 				});
+ 			}
+-			baseArgs.max_tokens = maxTokens + (thinkingBudget ?? 0);
++			if (maxTokens != null) baseArgs.max_tokens = maxTokens + (thinkingBudget ?? 0);
+ 		} else if (isAnthropicModel && topP != null && temperature != null) {
+ 			warnings.push({
+ 				type: "unsupported",
+@@ -5398,7 +5398,7 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+ 			});
+ 			baseArgs.top_p = void 0;
+ 		}
+-		if (isKnownModel && baseArgs.max_tokens > maxOutputTokensForModel) {
++		if (isKnownModel && baseArgs.max_tokens != null && baseArgs.max_tokens > maxOutputTokensForModel) {
+ 			if (maxOutputTokens != null) warnings.push({
+ 				type: "unsupported",
+ 				feature: "maxOutputTokens",
+diff --git a/dist/internal/index.js b/dist/internal/index.js
+index becc2d4efcbb5a9b48506b4e1eec9020bfe1bf99..4844f16c01f2b0920b7875a3d840ab02f82213fd 100644
+--- a/dist/internal/index.js
++++ b/dist/internal/index.js
+@@ -1216,7 +1216,7 @@ const anthropicResponseSchema = lazySchema(() => zodSchema(z.object({
+ 		z.object({
+ 			type: z.literal("thinking"),
+ 			thinking: z.string(),
+-			signature: z.string()
++			signature: z.string().optional()
+ 		}),
+ 		z.object({
+ 			type: z.literal("redacted_thinking"),
+@@ -5232,10 +5232,10 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+ 		const sendThinking = isThinking || thinkingType === "disabled" || thinkingBlockBinding != null;
+ 		let thinkingBudget = thinkingType === "enabled" ? anthropicOptions?.thinking?.budgetTokens : void 0;
+ 		const thinkingDisplay = thinkingType === "adaptive" ? anthropicOptions?.thinking?.display : void 0;
+-		const maxTokens = maxOutputTokens ?? maxOutputTokensForModel;
++		const maxTokens = maxOutputTokens ?? (isAnthropicModel ? maxOutputTokensForModel : void 0);
+ 		const baseArgs = {
+ 			model: modelId,
+-			max_tokens: maxTokens,
++			...maxTokens != null && { max_tokens: maxTokens },
+ 			temperature,
+ 			top_k: topK,
+ 			top_p: topP,
+@@ -5364,7 +5364,7 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+ 					details: "topP is not supported when thinking is enabled"
+ 				});
+ 			}
+-			baseArgs.max_tokens = maxTokens + (thinkingBudget ?? 0);
++			if (maxTokens != null) baseArgs.max_tokens = maxTokens + (thinkingBudget ?? 0);
+ 		} else if (isAnthropicModel && topP != null && temperature != null) {
+ 			warnings.push({
+ 				type: "unsupported",
+@@ -5373,7 +5373,7 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+ 			});
+ 			baseArgs.top_p = void 0;
+ 		}
+-		if (isKnownModel && baseArgs.max_tokens > maxOutputTokensForModel) {
++		if (isKnownModel && baseArgs.max_tokens != null && baseArgs.max_tokens > maxOutputTokensForModel) {
+ 			if (maxOutputTokens != null) warnings.push({
+ 				type: "unsupported",
+ 				feature: "maxOutputTokens",

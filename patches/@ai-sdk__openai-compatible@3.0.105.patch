@@ -1,0 +1,124 @@
+diff --git a/dist/index.js b/dist/index.js
+index 78671c68d62c8d40d0c1d12362a50ecf14798cd6..6e3d8d468ad208cd5cff3451d48a311a1ea74f11 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -446,6 +446,44 @@ function prepareTools({ tools, toolChoice }) {
+ }
+ //#endregion
+ //#region src/chat/openai-compatible-chat-language-model.ts
++const GOOGLE_THOUGHT_OPEN_TAG = "<thought>";
++const GOOGLE_THOUGHT_CLOSE_TAG = "</thought>";
++function splitGoogleThoughtContent(text) {
++	let thoughtText = text.startsWith(GOOGLE_THOUGHT_OPEN_TAG) ? text.slice(GOOGLE_THOUGHT_OPEN_TAG.length) : text;
++	let visibleText = "";
++	const closeIndex = thoughtText.indexOf(GOOGLE_THOUGHT_CLOSE_TAG);
++	if (closeIndex >= 0) {
++		visibleText = thoughtText.slice(closeIndex + GOOGLE_THOUGHT_CLOSE_TAG.length);
++		thoughtText = thoughtText.slice(0, closeIndex);
++	}
++	const content = [];
++	if (thoughtText.length > 0) content.push({
++		type: "reasoning",
++		text: thoughtText
++	});
++	if (visibleText.length > 0) content.push({
++		type: "text",
++		text: visibleText
++	});
++	return content;
++}
++function convertOpenAICompatibleImage(image) {
++	const url = image.image_url?.url;
++	if (typeof url !== "string") return;
++	const mediaTypeMatch = url.match(/^data:([^;]+)/);
++	const base64Match = url.match(/^data:[^;]*;base64,(.+)$/);
++	return {
++		type: "file",
++		mediaType: mediaTypeMatch?.[1] ?? "image/jpeg",
++		data: base64Match ? {
++			type: "data",
++			data: base64Match[1]
++		} : {
++			type: "url",
++			url: new URL(url)
++		}
++	};
++}
+ var OpenAICompatibleChatLanguageModel = class OpenAICompatibleChatLanguageModel {
+ 	static [WORKFLOW_SERIALIZE](model) {
+ 		return serializeModelOptions({
+@@ -611,7 +649,12 @@ var OpenAICompatibleChatLanguageModel = class OpenAICompatibleChatLanguageModel
+ 			type: "reasoning",
+ 			text: reasoning
+ 		});
+-		content.push(...convertOpenAICompatibleContent(choice.message.content));
++		if (choice.message.extra_content?.google?.thought === true && typeof choice.message.content === "string") content.push(...splitGoogleThoughtContent(choice.message.content));
++		else content.push(...convertOpenAICompatibleContent(choice.message.content));
++		if (choice.message.images) for (const image of choice.message.images) {
++			const file = convertOpenAICompatibleImage(image);
++			if (file) content.push(file);
++		}
+ 		const refusal = choice.message.refusal;
+ 		const hasRefusal = refusal != null && refusal.length > 0;
+ 		if (hasRefusal) content.push({
+@@ -743,6 +786,7 @@ var OpenAICompatibleChatLanguageModel = class OpenAICompatibleChatLanguageModel
+ 		let metadataExtracted = false;
+ 		let isActiveReasoning = false;
+ 		let isActiveText = false;
++		let isGeminiThought = false;
+ 		let hasRefusal = false;
+ 		const convertUsage = (usage) => this.convertUsage(usage);
+ 		return {
+@@ -851,8 +895,27 @@ var OpenAICompatibleChatLanguageModel = class OpenAICompatibleChatLanguageModel
+ 					};
+ 					const reasoningContent = delta.reasoning_content ?? delta.reasoning;
+ 					if (reasoningContent) enqueueReasoningDelta(reasoningContent);
+-					for (const contentPart of convertOpenAICompatibleContent(delta.content)) if (contentPart.type === "reasoning") enqueueReasoningDelta(contentPart.text);
++					const isGoogleThoughtDelta = delta.extra_content?.google?.thought === true;
++					let contentParts;
++					if (isGoogleThoughtDelta && typeof delta.content === "string") {
++						const thoughtText = !isGeminiThought && delta.content.startsWith(GOOGLE_THOUGHT_OPEN_TAG) ? delta.content.slice(GOOGLE_THOUGHT_OPEN_TAG.length) : delta.content;
++						contentParts = thoughtText.length > 0 ? [{
++							type: "reasoning",
++							text: thoughtText
++						}] : [];
++						isGeminiThought = true;
++					} else {
++						let content = delta.content;
++						if (isGeminiThought && typeof content === "string") content = content.startsWith(GOOGLE_THOUGHT_CLOSE_TAG) ? content.slice(GOOGLE_THOUGHT_CLOSE_TAG.length) : content;
++						isGeminiThought = false;
++						contentParts = convertOpenAICompatibleContent(content);
++					}
++					for (const contentPart of contentParts) if (contentPart.type === "reasoning") enqueueReasoningDelta(contentPart.text);
+ 					else enqueueTextDelta(contentPart.text);
++					if (delta.images) for (const image of delta.images) {
++						const file = convertOpenAICompatibleImage(image);
++						if (file) controller.enqueue(file);
++					}
+ 					const refusal = delta.refusal;
+ 					if (refusal != null && refusal.length > 0) {
+ 						hasRefusal = true;
+@@ -968,6 +1031,11 @@ const OpenAICompatibleChatResponseSchema = lazySchema(() => zodSchema(z.looseObj
+ 			refusal: z.unknown().nullish().transform((value) => typeof value === "string" ? value : void 0),
+ 			reasoning_content: z.string().nullish(),
+ 			reasoning: z.string().nullish(),
++			extra_content: z.object({ google: z.object({ thought: z.boolean().nullish() }).nullish() }).nullish(),
++			images: z.array(z.object({
++				type: z.literal("image_url"),
++				image_url: z.object({ url: z.string() })
++			})).nullish(),
+ 			tool_calls: z.array(z.object({
+ 				id: z.string().nullish(),
+ 				function: z.object({
+@@ -992,6 +1060,11 @@ const chunkBaseSchema = () => z.looseObject({
+ 			refusal: z.unknown().nullish().transform((value) => typeof value === "string" ? value : void 0),
+ 			reasoning_content: z.string().nullish(),
+ 			reasoning: z.string().nullish(),
++			extra_content: z.object({ google: z.object({ thought: z.boolean().nullish() }).nullish() }).nullish(),
++			images: z.array(z.object({
++				type: z.literal("image_url"),
++				image_url: z.object({ url: z.string() })
++			})).nullish(),
+ 			tool_calls: z.array(z.object({
+ 				index: z.number().nullish(),
+ 				id: z.string().nullish(),
