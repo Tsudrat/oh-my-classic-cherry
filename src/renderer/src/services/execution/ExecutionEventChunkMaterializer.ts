@@ -318,10 +318,31 @@ export class ExecutionEventChunkMaterializer {
       return
     }
 
+    const inputDetails = event.usage?.inputTokenDetails
+    const outputDetails = event.usage?.outputTokenDetails
+    const inputTokens = event.usage?.inputTokens ?? 0
+    const outputTokens = event.usage?.outputTokens ?? 0
     const usage = {
-      completion_tokens: event.usage?.outputTokens || 0,
-      prompt_tokens: event.usage?.inputTokens || 0,
-      total_tokens: event.usage?.totalTokens || 0
+      completion_tokens: outputTokens,
+      prompt_tokens: inputTokens,
+      total_tokens: event.usage?.totalTokens ?? inputTokens + outputTokens,
+      ...(inputDetails?.cacheReadTokens !== undefined || inputDetails?.cacheWriteTokens !== undefined
+        ? {
+            prompt_tokens_details: {
+              ...(inputDetails.cacheReadTokens !== undefined ? { cached_tokens: inputDetails.cacheReadTokens } : {})
+            },
+            ...(inputDetails.cacheWriteTokens !== undefined
+              ? { cache_write_tokens: inputDetails.cacheWriteTokens }
+              : {})
+          }
+        : {}),
+      ...(outputDetails?.reasoningTokens !== undefined
+        ? {
+            completion_tokens_details: {
+              reasoning_tokens: outputDetails.reasoningTokens
+            }
+          }
+        : {})
     }
     const metrics = this.buildMetrics(event.usage)
     const baseResponse = {

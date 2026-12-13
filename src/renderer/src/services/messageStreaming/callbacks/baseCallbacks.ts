@@ -274,8 +274,18 @@ export const createBaseCallbacks = (deps: BaseCallbacksDependencies) => {
             response?.usage?.prompt_tokens === 0 ||
             response?.usage?.completion_tokens === 0)
         ) {
-          const usage = await estimateMessagesUsage({ assistant, messages: finalContextWithAssistant })
-          response.usage = usage
+          const estimatedUsage = await estimateMessagesUsage({ assistant, messages: finalContextWithAssistant })
+          const currentUsage = response.usage
+          const promptTokens = currentUsage?.prompt_tokens || estimatedUsage.prompt_tokens
+          const completionTokens = currentUsage?.completion_tokens || estimatedUsage.completion_tokens
+          response.usage = {
+            ...currentUsage,
+            prompt_tokens: promptTokens,
+            completion_tokens: completionTokens,
+            total_tokens: currentUsage?.total_tokens || promptTokens + completionTokens,
+            estimated: true,
+            estimated_prompt: !currentUsage?.prompt_tokens
+          }
         }
       }
 
