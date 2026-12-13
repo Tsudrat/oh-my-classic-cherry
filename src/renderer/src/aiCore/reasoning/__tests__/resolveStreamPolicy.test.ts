@@ -70,6 +70,23 @@ describe('resolveReasoningStreamPolicy', () => {
     expect(policy.extractors).toEqual([])
   })
 
+  it('skips text extraction for Cloudflare native Claude and Gemini routes', () => {
+    const provider = openaiProvider({ id: 'cloudflare', name: 'Cloudflare' })
+
+    expect(
+      resolveReasoningStreamPolicy(model('google/gemini-3-flash', { provider: 'cloudflare' }), provider).extractors
+    ).toEqual([])
+    expect(
+      resolveReasoningStreamPolicy(model('anthropic/claude-opus-4.8', { provider: 'cloudflare' }), provider).extractors
+    ).toEqual([])
+    expect(
+      resolveReasoningStreamPolicy(
+        model('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { provider: 'cloudflare' }),
+        provider
+      ).extractors
+    ).toEqual([{ kind: 'xml-tag', tagName: 'think' }])
+  })
+
   it('extracts for Ollama', () => {
     const provider = openaiProvider({ id: 'ollama', type: 'ollama', name: 'Ollama' })
     expect(shouldExtractReasoningFromText(provider, model('qwen3:8b'))).toBe(true)

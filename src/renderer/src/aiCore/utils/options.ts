@@ -46,6 +46,7 @@ import { merge } from 'lodash'
 import type { OllamaProviderOptions } from 'ollama-ai-provider-v2'
 
 import { addAnthropicHeaders } from '../prepareParams/header'
+import { isCloudflareAnthropicModelId, isCloudflareGeminiModelId } from '../provider/custom/cloudflare-provider'
 import { getAiSdkProviderId } from '../provider/factory'
 import type { ProviderCapabilities } from '../types'
 import { buildGeminiGenerateImageParams } from './image'
@@ -198,6 +199,9 @@ export function buildProviderOptions(
       break
     case SystemProviderIds.ollama:
       providerSpecificOptions = buildOllamaProviderOptions(assistant, model, capabilities)
+      break
+    case 'cloudflare':
+      providerSpecificOptions = buildCloudflareProviderOptions(assistant, model, capabilities)
       break
     case 'cherryin':
     case 'newapi':
@@ -523,6 +527,99 @@ function buildOllamaProviderOptions(
   }
 
   return { ollama: options }
+}
+
+function normalizeCloudflareReasoningEffort(value: unknown): 'low' | 'medium' | 'high' | null | undefined {
+  switch (value) {
+    case 'none':
+      return null
+    case 'minimal':
+    case 'low':
+      return 'low'
+    case 'medium':
+      return 'medium'
+    case 'high':
+    case 'xhigh':
+    case 'max':
+      return 'high'
+    default:
+      return undefined
+  }
+}
+
+function normalizeCloudflareCatalogOptions(options: Record<string, unknown>): Record<string, unknown> {
+  const cloudflareOptions = { ...options }
+
+  const chatTemplateKwargs = cloudflareOptions.chat_template_kwargs
+  if (chatTemplateKwargs && typeof chatTemplateKwargs === 'object' && !Array.isArray(chatTemplateKwargs)) {
+    cloudflareOptions.chatTemplateKwargs = chatTemplateKwargs
+    delete cloudflareOptions.chat_template_kwargs
+  }
+
+  if (typeof cloudflareOptions.enable_thinking === 'boolean') {
+    cloudflareOptions.chatTemplateKwargs = {
+      ...(cloudflareOptions.chatTemplateKwargs as Record<string, unknown> | undefined),
+      enable_thinking: cloudflareOptions.enable_thinking
+    }
+    delete cloudflareOptions.enable_thinking
+  }
+
+  const reasoning = cloudflareOptions.reasoning
+  const reasoningEffort =
+    reasoning && typeof reasoning === 'object' && !Array.isArray(reasoning)
+      ? (reasoning as Record<string, unknown>).effort
+      : undefined
+  const configuredEffort = Object.hasOwn(cloudflareOptions, 'reasoningEffort')
+    ? cloudflareOptions.reasoningEffort
+    : (cloudflareOptions.reasoning_effort ?? reasoningEffort)
+  const normalizedEffort = normalizeCloudflareReasoningEffort(configuredEffort)
+  const reasoningDisabled =
+    reasoning && typeof reasoning === 'object' && !Array.isArray(reasoning)
+      ? (reasoning as Record<string, unknown>).enabled === false
+      : false
+  if (normalizedEffort !== undefined) {
+    cloudflareOptions.reasoningEffort = normalizedEffort
+  } else if (reasoningDisabled) {
+    cloudflareOptions.reasoningEffort = null
+  } else {
+    delete cloudflareOptions.reasoningEffort
+  }
+  delete cloudflareOptions.reasoning_effort
+  delete cloudflareOptions.reasoning
+  delete cloudflareOptions.thinking
+  delete cloudflareOptions.extra_body
+
+  return cloudflareOptions
+}
+
+/**
+ * Build Cloudflare providerOptions. Claude and Gemini catalog entries use their
+ * native provider dialects on Cloudflare's provider-native gateway path. The
+ * empty cloudflare namespace keeps explicitly scoped gateway/custom options
+ * available to the pre-output catalog fallback; other catalog models use
+ * Cloudflare's chat-completions option namespace directly.
+ */
+function buildCloudflareProviderOptions(
+  assistant: Assistant,
+  model: Model,
+  capabilities: Pick<ProviderCapabilities, 'enableReasoning' | 'enableWebSearch' | 'enableGenerateImage'>
+): Record<string, any> {
+  if (isCloudflareAnthropicModelId(model.id)) {
+    return {
+      ...buildAnthropicProviderOptions(assistant, model, capabilities),
+      cloudflare: {}
+    }
+  }
+
+  if (isCloudflareGeminiModelId(model.id)) {
+    return {
+      ...buildGeminiProviderOptions(assistant, model, capabilities),
+      cloudflare: {}
+    }
+  }
+
+  const genericOptions = buildGenericProviderOptions('cloudflare', assistant, model, capabilities)
+  return { cloudflare: normalizeCloudflareCatalogOptions(genericOptions.cloudflare) }
 }
 
 /**

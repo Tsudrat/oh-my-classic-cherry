@@ -1,6 +1,7 @@
 import type { Model, Provider } from '@renderer/types'
 import { isOllamaProvider } from '@renderer/utils/provider'
 
+import { isCloudflareAnthropicModelId, isCloudflareGeminiModelId } from '../provider/custom/cloudflare-provider'
 import type { ReasoningExtractor, ReasoningStreamPolicy } from './types'
 
 /**
@@ -8,6 +9,10 @@ import type { ReasoningExtractor, ReasoningStreamPolicy } from './types'
  * (XML tags or channel tokens) instead of structured reasoning fields.
  */
 export function shouldExtractReasoningFromText(provider: Provider, model: Model): boolean {
+  if (provider.id === 'cloudflare' && (isCloudflareAnthropicModelId(model.id) || isCloudflareGeminiModelId(model.id))) {
+    return false
+  }
+
   return (
     provider.type === 'openai' ||
     provider.type === 'azure-openai' ||

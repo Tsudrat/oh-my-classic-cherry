@@ -343,6 +343,100 @@ describe('options utils', () => {
       })
     })
 
+    describe('Cloudflare provider', () => {
+      const cloudflareProvider = {
+        id: 'cloudflare',
+        name: 'Cloudflare',
+        type: 'openai',
+        apiKey: 'test-key',
+        apiHost: 'https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1',
+        isSystem: true,
+        models: [] as Model[]
+      } as Provider
+
+      it('uses native Anthropic options for Claude catalog models', () => {
+        const claudeModel = {
+          id: 'anthropic/claude-opus-4.8',
+          name: 'Claude Opus 4.8',
+          provider: 'cloudflare'
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, claudeModel, cloudflareProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions).toHaveProperty('anthropic')
+        expect(result.providerOptions).toHaveProperty('cloudflare')
+      })
+
+      it('uses native Google options for Gemini catalog models', () => {
+        const geminiModel = {
+          id: 'google/gemini-3-flash',
+          name: 'Gemini 3 Flash',
+          provider: 'cloudflare'
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, geminiModel, cloudflareProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions).toHaveProperty('google')
+        expect(result.providerOptions).toHaveProperty('cloudflare')
+      })
+
+      it('normalizes catalog reasoning effort to Cloudflare chat-completions levels', async () => {
+        const { getReasoningEffort } = await import('../reasoning')
+        vi.mocked(getReasoningEffort).mockReturnValueOnce({ reasoningEffort: 'xhigh' } as any)
+
+        const workersModel = {
+          id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+          name: 'Llama 3.3 70B',
+          provider: 'cloudflare'
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, workersModel, cloudflareProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions).toHaveProperty('cloudflare')
+        expect(result.providerOptions.cloudflare.reasoningEffort).toBe('high')
+        expect(result.providerOptions.cloudflare).not.toHaveProperty('reasoning_effort')
+      })
+
+      it('maps nested reasoning effort and template kwargs to Cloudflare catalog options', async () => {
+        const { getReasoningEffort } = await import('../reasoning')
+        vi.mocked(getReasoningEffort).mockReturnValueOnce({
+          reasoning: { effort: 'max' },
+          chat_template_kwargs: { enable_thinking: true }
+        })
+
+        const workersModel = {
+          id: '@cf/qwen/qwen3-30b-a3b-instruct-2507',
+          name: 'Qwen3 30B',
+          provider: 'cloudflare'
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, workersModel, cloudflareProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions.cloudflare).toMatchObject({
+          reasoningEffort: 'high',
+          chatTemplateKwargs: { enable_thinking: true }
+        })
+        expect(result.providerOptions.cloudflare).not.toHaveProperty('reasoning')
+        expect(result.providerOptions.cloudflare).not.toHaveProperty('chat_template_kwargs')
+      })
+    })
+
     describe('xAI provider', () => {
       const xaiProvider = {
         id: SystemProviderIds.grok,
