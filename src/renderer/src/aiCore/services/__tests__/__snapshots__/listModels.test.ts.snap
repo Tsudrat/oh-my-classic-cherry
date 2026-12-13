@@ -3,6 +3,7 @@
 exports[`listModels > AIHubMix > should convert real AIHubMix response with model_id and model_name 1`] = `
 [
   {
+    "contextWindow": 991000,
     "description": "Qwen 3.6, the native vision-language Plus series model.",
     "group": "aihubmix",
     "id": "qwen3.6-plus",
@@ -10,6 +11,7 @@ exports[`listModels > AIHubMix > should convert real AIHubMix response with mode
     "provider": "aihubmix",
   },
   {
+    "contextWindow": 1000000,
     "description": "Claude Sonnet 4.6 delivers frontier intelligence at scale.",
     "group": "aihubmix",
     "id": "claude-sonnet-4-6",
@@ -17,6 +19,7 @@ exports[`listModels > AIHubMix > should convert real AIHubMix response with mode
     "provider": "aihubmix",
   },
   {
+    "contextWindow": 400000,
     "description": "GPT-5.4 is our frontier model for complex professional work.",
     "group": "aihubmix",
     "id": "gpt-5.4",
