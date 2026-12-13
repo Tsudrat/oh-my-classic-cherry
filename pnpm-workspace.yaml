@@ -84,6 +84,7 @@ allowBuilds:
   '@swc/core': true
   # postinstall is only a funding banner; no real build step
   core-js: false
+  core-js-pure: false
   electron: true
   electron-winstaller: true
   esbuild: true
