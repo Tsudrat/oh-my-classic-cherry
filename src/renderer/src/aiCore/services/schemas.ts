@@ -262,6 +262,7 @@ export const CloudflareWorkersModelSchema = z.looseObject({
   description: z.string().nullable().optional(),
   task: z.string().optional(),
   author: z.string().optional(),
+  context_length: z.unknown().optional(),
   input_modalities: z.array(CloudflareMarketplaceModalitySchema).optional(),
   output_modalities: z.array(CloudflareMarketplaceModalitySchema).optional()
 })

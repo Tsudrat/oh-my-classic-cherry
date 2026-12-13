@@ -61,6 +61,11 @@ type ModelFetcher = {
   fetch: (provider: Provider, signal?: AbortSignal) => Promise<Model[]>
 }
 
+function parseContextWindow(value: unknown): number | undefined {
+  const parsed = typeof value === 'string' ? Number(value) : value
+  return typeof parsed === 'number' && Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
+}
+
 // === API Layer ===
 
 const ApiErrorSchema = z.object({
@@ -143,13 +148,17 @@ function defaultGroup(modelId: string, provider: Provider): string {
 }
 
 function toModel(id: string, provider: Provider, extra?: Partial<Model>): Model {
-  return {
+  const model = {
     id,
     name: extra?.name || id,
     provider: provider.id,
     group: extra?.group || defaultGroup(id, provider),
     ...extra
   }
+  if (model.contextWindow === undefined) {
+    delete model.contextWindow
+  }
+  return model
 }
 
 function dedup<T>(items: T[], getId: (item: T) => string | undefined): T[] {
@@ -281,7 +290,11 @@ const geminiFetcher: ModelFetcher = {
     })
     return dedup(response.models, (m) => m.name).map((m) => {
       const id = m.name.startsWith('models/') ? m.name.slice(7) : m.name
-      return toModel(id, provider, { name: m.displayName || id, description: m.description })
+      return toModel(id, provider, {
+        name: m.displayName || id,
+        description: m.description,
+        contextWindow: m.inputTokenLimit
+      })
     })
   }
 }
@@ -511,7 +524,8 @@ const togetherFetcher: ModelFetcher = {
       toModel(m.id, provider, {
         name: m.display_name || m.id,
         description: m.description,
-        owned_by: m.organization
+        owned_by: m.organization,
+        contextWindow: m.context_length
       })
     )
   }
@@ -554,7 +568,9 @@ const openRouterFetcher: ModelFetcher = {
       }).catch(() => ({ data: [] }))
     ])
     const all = [...modelsResponse.data, ...embedModelsResponse.data]
-    return dedup(all, (m) => m.id).map((m) => toModel(m.id, provider, { owned_by: m.owned_by }))
+    return dedup(all, (m) => m.id).map((m) =>
+      toModel(m.id, provider, { owned_by: m.owned_by, contextWindow: parseContextWindow(m.context_length) })
+    )
   }
 }
 
@@ -583,7 +599,9 @@ const ppioFetcher: ModelFetcher = {
       }).catch(() => ({ data: [] }))
     ])
     const all = [...chat.data, ...embed.data, ...reranker.data]
-    return dedup(all, (m) => m.id).map((m) => toModel(m.id, provider, { owned_by: m.owned_by }))
+    return dedup(all, (m) => m.id).map((m) =>
+      toModel(m.id, provider, { owned_by: m.owned_by, contextWindow: parseContextWindow(m.context_length) })
+    )
   }
 }
 
@@ -599,7 +617,8 @@ const aiHubMixFetcher: ModelFetcher = {
     return dedup(response.data, (m) => m.model_id).map((m) =>
       toModel(m.model_id, provider, {
         name: m.model_name || m.model_id,
-        description: m.desc
+        description: m.desc,
+        contextWindow: m.context_length || undefined
       })
     )
   }
@@ -721,7 +740,8 @@ async function fetchCloudflareCatalogModels(provider: Provider, signal?: AbortSi
       description: model.description || undefined,
       owned_by: model.author,
       group: getCloudflareModelGroup(model.model_id),
-      pricing: getCloudflareTokenPricing(model.pricing)
+      pricing: getCloudflareTokenPricing(model.pricing),
+      contextWindow: model.context_length
     })
   )
 }
@@ -770,7 +790,8 @@ async function fetchCloudflareWorkersModels(provider: Provider, signal?: AbortSi
       owned_by: model.author || model.id.split('/')[1],
       group: getCloudflareModelGroup(model.id),
       pricing: getCloudflareMarketplaceTokenPricing(model),
-      providerCapabilities: getCloudflareWorkersCapabilities(model)
+      providerCapabilities: getCloudflareWorkersCapabilities(model),
+      contextWindow: parseContextWindow(model.context_length)
     })
   )
 }
@@ -810,7 +831,9 @@ const openAICompatibleFetcher: ModelFetcher = {
       responseSchema: OpenAIModelsResponseSchema,
       abortSignal: signal
     })
-    return dedup(response.data, (m) => m.id).map((m) => toModel(m.id, provider, { owned_by: m.owned_by }))
+    return dedup(response.data, (m) => m.id).map((m) =>
+      toModel(m.id, provider, { owned_by: m.owned_by, contextWindow: parseContextWindow(m.context_length) })
+    )
   }
 }
 

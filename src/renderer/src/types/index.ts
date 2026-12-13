@@ -393,6 +393,8 @@ export type Model = {
    */
   type?: ModelType[]
   pricing?: ModelPricing
+  /** Input context window size in tokens, when reported by the provider/model registry. */
+  contextWindow?: number
   endpoint_type?: EndpointType
   supported_endpoint_types?: EndpointType[]
   supported_text_delta?: boolean
