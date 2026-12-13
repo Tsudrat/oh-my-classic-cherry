@@ -75,10 +75,41 @@ const MessageTokens: React.FC<MessageTokensProps> = ({ message }) => {
       })
     }
 
+    const usageDetails = [
+      {
+        label: t('chat.message.usage.cached'),
+        value: message.usage.prompt_tokens_details?.cached_tokens
+      },
+      {
+        label: t('chat.message.usage.cache_write'),
+        value: message.usage.cache_write_tokens
+      },
+      {
+        label: t('chat.message.usage.reasoning'),
+        value: message.usage.completion_tokens_details?.reasoning_tokens ?? message.usage.thoughts_tokens
+      }
+    ].filter((detail) => detail.value !== undefined && detail.value > 0)
+
+    const detailsContent =
+      hasMetrics || usageDetails.length > 0 ? (
+        <UsageDetails>
+          {hasMetrics && <div>{metrixs}</div>}
+          {usageDetails.map((detail) => (
+            <UsageDetailRow key={detail.label}>
+              <span>{detail.label}</span>
+              <span>{detail.value}</span>
+            </UsageDetailRow>
+          ))}
+        </UsageDetails>
+      ) : null
+
     const tokensInfo = (
       <span className="tokens">
         Tokens:
-        <span>{message?.usage?.total_tokens}</span>
+        <span>
+          {message.usage.estimated ? '~' : ''}
+          {message?.usage?.total_tokens}
+        </span>
         <span>↑{message?.usage?.prompt_tokens}</span>
         <span>↓{message?.usage?.completion_tokens}</span>
         <span>{getPriceString()}</span>
@@ -87,8 +118,8 @@ const MessageTokens: React.FC<MessageTokensProps> = ({ message }) => {
 
     return (
       <MessageMetadata className="message-tokens" onClick={locateMessage}>
-        {hasMetrics ? (
-          <Popover content={metrixs} placement="top" trigger="hover" styles={{ root: { fontSize: 11 } }}>
+        {detailsContent ? (
+          <Popover content={detailsContent} placement="top" trigger="hover" styles={{ root: { fontSize: 11 } }}>
             {tokensInfo}
           </Popover>
         ) : (
@@ -100,6 +131,20 @@ const MessageTokens: React.FC<MessageTokensProps> = ({ message }) => {
 
   return null
 }
+
+const UsageDetails = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 150px;
+`
+
+const UsageDetailRow = styled.div`
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-variant-numeric: tabular-nums;
+`
 
 const MessageMetadata = styled.div`
   font-size: 10px;

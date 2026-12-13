@@ -313,6 +313,9 @@ export type LegacyMessage = {
 
 export type Usage = OpenAI.Completions.CompletionUsage & {
   thoughts_tokens?: number
+  cache_write_tokens?: number
+  estimated?: boolean
+  estimated_prompt?: boolean
   // OpenRouter specific fields
   cost?: number
 }

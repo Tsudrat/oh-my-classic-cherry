@@ -153,9 +153,9 @@ export async function estimateMessagesUsage({
   assistant: Assistant
   messages: Message[]
 }): Promise<Usage> {
-  const outputMessage = messages.pop()!
+  const outputMessage = messages[messages.length - 1]
 
-  const prompt_tokens = await estimateHistoryTokens(assistant, messages)
+  const prompt_tokens = await estimateHistoryTokens(assistant, messages.slice(0, -1))
   const { completion_tokens } = await estimateMessageUsage(outputMessage)
 
   return {
