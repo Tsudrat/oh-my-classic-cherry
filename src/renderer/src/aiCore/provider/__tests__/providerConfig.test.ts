@@ -71,6 +71,7 @@ import type { AwsBedrockAuthType, Model, Provider } from '@renderer/types'
 
 import { COPILOT_DEFAULT_HEADERS } from '../constants'
 import type { AihubmixProviderSettings } from '../custom/aihubmix-provider'
+import type { CloudflareProviderSettings } from '../custom/cloudflare-provider'
 import type { GitHubCopilotProviderSettings } from '../custom/github-copilot-provider'
 import type { NewApiProviderSettings } from '../custom/newapi-provider'
 import { adaptProvider, formatProviderApiHost, getActualProvider, providerToAiSdkConfig } from '../providerConfig'
@@ -637,10 +638,11 @@ describe('providerToAiSdkConfig', () => {
   })
 
   describe('Cloudflare builder', () => {
-    it('uses the modern /ai/v1 chat base URL and forwards the gateway header', async () => {
+    it('passes account, token, and gateway settings to the native Cloudflare provider', async () => {
       const rawProvider = makeProvider({
         id: 'cloudflare',
         type: 'openai',
+        apiKey: 'cloudflare-token',
         apiHost: 'https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1#',
         extra_headers: { 'cf-aig-gateway-id': 'test-gateway' }
       })
@@ -648,11 +650,11 @@ describe('providerToAiSdkConfig', () => {
 
       const config = await providerToAiSdkConfig(provider, makeModel('openai/gpt-4.1', 'cloudflare'))
 
-      expect(config.providerId).toBe('openai-compatible')
-      const settings = config.providerSettings as OpenAICompatibleProviderSettings
-      expect(settings.baseURL).toBe('https://api.cloudflare.com/client/v4/accounts/test-account/ai/v1')
-      expect(settings.name).toBe('cloudflare')
-      expect(settings.headers?.['cf-aig-gateway-id']).toBe('test-gateway')
+      expect(config.providerId).toBe('cloudflare')
+      const settings = config.providerSettings as CloudflareProviderSettings
+      expect(settings.accountId).toBe('test-account')
+      expect(settings.apiToken).toBe('cloudflare-token')
+      expect(settings.gatewayId).toBe('test-gateway')
     })
   })
 

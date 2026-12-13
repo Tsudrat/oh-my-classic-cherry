@@ -22,6 +22,11 @@ import { createOllama } from 'ollama-ai-provider-v2'
 import { createVoyage, type VoyageProviderSettings } from 'voyage-ai-provider'
 
 import { type AihubmixProviderSettings, createAihubmix } from '../custom/aihubmix-provider'
+import {
+  type CloudflareProvider,
+  type CloudflareProviderSettings,
+  createCloudflare
+} from '../custom/cloudflare-provider'
 import { createDashScope, type DashScopeProvider, type DashScopeProviderSettings } from '../custom/dashscope-provider'
 import {
   createGitHubCopilotOpenAICompatible,
@@ -147,6 +152,15 @@ export const GatewayExtension = ProviderExtension.create({
 } as const satisfies ProviderExtensionConfig<GatewayProviderSettings, ProviderV4, 'gateway'>)
 
 /**
+ * Cloudflare AI Gateway Extension
+ */
+export const CloudflareExtension = ProviderExtension.create({
+  name: 'cloudflare',
+  supportsImageGeneration: true,
+  create: createCloudflare
+} as const satisfies ProviderExtensionConfig<CloudflareProviderSettings, CloudflareProvider, 'cloudflare'>)
+
+/**
  * Cerebras Extension
  */
 export const CerebrasExtension = ProviderExtension.create({
@@ -230,6 +244,7 @@ export const extensions = [
   MistralExtension,
   HuggingFaceExtension,
   GatewayExtension,
+  CloudflareExtension,
   CerebrasExtension,
   OllamaExtension,
   DashScopeExtension,
