@@ -21,7 +21,11 @@ export class ConversationService {
    * Applies the filtering pipeline that prepares UI messages for model consumption.
    * This keeps the logic testable and prevents future regressions when the pipeline changes.
    */
-  static filterMessagesPipeline(messages: Message[], contextCount: number): Message[] {
+  static filterMessagesPipeline(
+    messages: Message[],
+    contextCount: number,
+    options?: { nonEmptyMessageIds?: readonly string[] }
+  ): Message[] {
     const messagesAfterContextClear = filterAfterContextClearMessages(messages)
     const usefulMessages = filterUsefulMessages(messagesAfterContextClear)
     // Run the error-only filter before trimming trailing assistant responses so the pair is removed together.
@@ -30,7 +34,7 @@ export class ConversationService {
     const withoutAdjacentUsers = filterAdjacentUserMessaegs(withoutTrailingAssistant)
     const limitedByContext = takeRight(withoutAdjacentUsers, contextCount + 2)
     const contextClearFiltered = filterAfterContextClearMessages(limitedByContext)
-    const nonEmptyMessages = filterEmptyMessages(contextClearFiltered)
+    const nonEmptyMessages = filterEmptyMessages(contextClearFiltered, new Set(options?.nonEmptyMessageIds))
     const userRoleStartMessages = filterUserRoleStartMessages(nonEmptyMessages)
     return userRoleStartMessages
   }
