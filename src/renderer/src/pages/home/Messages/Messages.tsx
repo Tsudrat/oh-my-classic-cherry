@@ -14,8 +14,7 @@ import { autoRenameTopic } from '@renderer/hooks/useTopic'
 import SelectionBox from '@renderer/pages/home/Messages/SelectionBox'
 import { getDefaultTopic } from '@renderer/services/AssistantService'
 import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
-import { getContextCount, getGroupedMessages, getUserMessage } from '@renderer/services/MessagesService'
-import { estimateHistoryTokens } from '@renderer/services/TokenService'
+import { getGroupedMessages, getUserMessage } from '@renderer/services/MessagesService'
 import store, { useAppDispatch } from '@renderer/store'
 import { messageBlocksSelectors, updateOneBlock } from '@renderer/store/messageBlock'
 import { newMessagesActions } from '@renderer/store/newMessage'
@@ -26,8 +25,7 @@ import { type Message, MessageBlockType } from '@renderer/types/newMessage'
 import {
   captureScrollableAsBlob,
   captureScrollableAsDataURL,
-  removeSpecialCharactersForFileName,
-  runAsyncFunction
+  removeSpecialCharactersForFileName
 } from '@renderer/utils'
 import { updateCodeBlock } from '@renderer/utils/markdown'
 import { getMainTextContent } from '@renderer/utils/messageUtils/find'
@@ -245,12 +243,7 @@ const Messages: React.FC<MessagesProps> = ({ assistant, topic, setActiveTopic, o
   }, [assistant, dispatch, scrollToBottom, topic, isProcessingContext])
 
   useEffect(() => {
-    void runAsyncFunction(async () => {
-      void EventEmitter.emit(EVENT_NAMES.ESTIMATED_TOKEN_COUNT, {
-        tokensCount: await estimateHistoryTokens(assistant, messages),
-        contextCount: getContextCount(assistant, messages)
-      })
-    }).then(() => onFirstUpdate?.())
+    onFirstUpdate?.()
   }, [assistant, messages, onFirstUpdate])
 
   const loadMoreMessages = useCallback(() => {

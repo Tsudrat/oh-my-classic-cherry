@@ -56,8 +56,10 @@ export function filterUserRoleStartMessages(messages: Message[]): Message[] {
 /**
  * Filters out messages considered "empty" based on block content.
  */
-export function filterEmptyMessages(messages: Message[]): Message[] {
+export function filterEmptyMessages(messages: Message[], nonEmptyMessageIds?: ReadonlySet<string>): Message[] {
   return messages.filter((message) => {
+    if (nonEmptyMessageIds?.has(message.id)) return true
+
     const state = store.getState()
     let hasContent = false
     for (const blockId of message.blocks) {

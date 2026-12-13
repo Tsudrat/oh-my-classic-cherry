@@ -434,6 +434,18 @@
       "context_count": {
         "tip": "Context / Max Context"
       },
+      "context_estimate": {
+        "anchored": "Actual + estimate",
+        "basis": "Basis",
+        "context_window": "Context window",
+        "draft": "Draft",
+        "estimated": "Estimated",
+        "history": "History",
+        "messages": "Messages",
+        "next_prompt": "Next prompt",
+        "system_tools": "System + tools",
+        "unknown": "Unknown"
+      },
       "estimated_tokens": {
         "tip": "Estimated tokens"
       },

@@ -1,4 +1,5 @@
 import { loggerService } from '@logger'
+import { DEFAULT_CONTEXTCOUNT } from '@renderer/config/constant'
 import {
   isAutoEnableImageGenerationModel,
   isGenerateImageModel,
@@ -11,7 +12,7 @@ import {
 import db from '@renderer/databases'
 import { useAssistant } from '@renderer/hooks/useAssistant'
 import { useInputText } from '@renderer/hooks/useInputText'
-import { useMessageOperations, useTopicLoading } from '@renderer/hooks/useMessageOperations'
+import { useMessageOperations, useTopicLoading, useTopicMessages } from '@renderer/hooks/useMessageOperations'
 import { useSettings } from '@renderer/hooks/useSettings'
 import { useShortcut } from '@renderer/hooks/useShortcuts'
 import { useTextareaResize } from '@renderer/hooks/useTextareaResize'
@@ -28,7 +29,11 @@ import { EVENT_NAMES, EventEmitter } from '@renderer/services/EventService'
 import FileManager from '@renderer/services/FileManager'
 import { checkRateLimit, getUserMessage } from '@renderer/services/MessagesService'
 import { spanManagerService } from '@renderer/services/SpanManagerService'
-import { estimateTextTokens as estimateTxtTokens, estimateUserPromptUsage } from '@renderer/services/TokenService'
+import {
+  estimateNextContextUsage,
+  estimateUserPromptUsage,
+  type NextContextEstimate
+} from '@renderer/services/TokenService'
 import WebSearchService from '@renderer/services/WebSearchService'
 import { useAppDispatch, useAppSelector } from '@renderer/store'
 import { sendMessage as _sendMessage } from '@renderer/store/thunk/messageThunk'
@@ -160,8 +165,8 @@ const InputbarInner: FC<InputbarInnerProps> = ({ assistant: initialAssistant, se
 
   const { assistant, addTopic, model, setModel, updateAssistant } = useAssistant(initialAssistant.id)
   const { sendMessageShortcut, showInputEstimatedTokens, enableQuickPanelTriggers } = useSettings()
-  const [estimateTokenCount, setEstimateTokenCount] = useState(0)
-  const [contextCount, setContextCount] = useState({ current: 0, max: 0 })
+  const [contextEstimate, setContextEstimate] = useState<NextContextEstimate>()
+  const messages = useTopicMessages(topic.id)
 
   const { t } = useTranslation()
   const { pauseMessages } = useMessageOperations(topic)
@@ -287,17 +292,18 @@ const InputbarInner: FC<InputbarInnerProps> = ({ assistant: initialAssistant, se
     focusTextarea
   ])
 
+  const maxContextCount = assistant.settings?.contextCount ?? DEFAULT_CONTEXTCOUNT
+
   const tokenCountProps = useMemo(() => {
-    if (!config.showTokenCount || estimateTokenCount === undefined || !showInputEstimatedTokens) {
+    if (!config.showTokenCount || !contextEstimate || !showInputEstimatedTokens) {
       return undefined
     }
 
     return {
-      estimateTokenCount,
-      inputTokenCount: estimateTokenCount,
-      contextCount
+      estimate: contextEstimate,
+      maxContextCount
     }
-  }, [config.showTokenCount, contextCount, estimateTokenCount, showInputEstimatedTokens])
+  }, [config.showTokenCount, contextEstimate, maxContextCount, showInputEstimatedTokens])
 
   const onPause = useCallback(async () => {
     await pauseMessages()
@@ -388,31 +394,35 @@ const InputbarInner: FC<InputbarInnerProps> = ({ assistant: initialAssistant, se
   })
 
   useEffect(() => {
-    const _setEstimateTokenCount = debounce(setEstimateTokenCount, 100, { leading: false, trailing: true })
-    const unsubscribes = [
-      EventEmitter.on(EVENT_NAMES.ESTIMATED_TOKEN_COUNT, ({ tokensCount, contextCount }) => {
-        _setEstimateTokenCount(tokensCount)
-        setContextCount({ current: contextCount.current, max: contextCount.max })
-      }),
-      ...[EventEmitter.on(EVENT_NAMES.ADD_NEW_TOPIC, addNewTopic)]
-    ]
-
-    return () => {
-      unsubscribes.forEach((unsubscribe) => unsubscribe())
-    }
+    return EventEmitter.on(EVENT_NAMES.ADD_NEW_TOPIC, addNewTopic)
   }, [addNewTopic])
 
   useEffect(() => {
-    const debouncedEstimate = debounce((value: string) => {
-      if (showInputEstimatedTokens) {
-        const count = estimateTxtTokens(value) || 0
-        setEstimateTokenCount(count)
-      }
-    }, 500)
+    if (!showInputEstimatedTokens) {
+      setContextEstimate(undefined)
+      return
+    }
 
-    debouncedEstimate(text)
-    return () => debouncedEstimate.cancel()
-  }, [showInputEstimatedTokens, text])
+    let cancelled = false
+    const debouncedEstimate = debounce(() => {
+      void estimateNextContextUsage({
+        assistant,
+        messages,
+        draft: { content: text, files },
+        targetModels: mentionedModels
+      })
+        .then((estimate) => {
+          if (!cancelled) setContextEstimate(estimate)
+        })
+        .catch((error) => logger.warn('Failed to estimate next context usage:', error as Error))
+    }, 200)
+
+    debouncedEstimate()
+    return () => {
+      cancelled = true
+      debouncedEstimate.cancel()
+    }
+  }, [assistant, files, mentionedModels, messages, showInputEstimatedTokens, text])
 
   useEffect(() => {
     if (!document.querySelector('.topview-fullscreen-container')) {
@@ -484,12 +494,7 @@ const InputbarInner: FC<InputbarInnerProps> = ({ assistant: initialAssistant, se
   const rightToolbar = (
     <>
       {tokenCountProps && (
-        <TokenCount
-          estimateTokenCount={tokenCountProps.estimateTokenCount}
-          inputTokenCount={tokenCountProps.inputTokenCount}
-          contextCount={tokenCountProps.contextCount}
-          onClick={onNewContext}
-        />
+        <TokenCount estimate={tokenCountProps.estimate} maxContextCount={tokenCountProps.maxContextCount} />
       )}
     </>
   )

@@ -5,6 +5,7 @@ import { createErrorBlock, createMainTextBlock, createMessage } from '@renderer/
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ConversationService } from '../ConversationService'
+import { estimateNextContextUsage, estimateTextTokens } from '../TokenService'
 
 // Create a lightweight mock store for selectors used in the filtering pipeline
 const reducer = combineReducers({
@@ -162,5 +163,73 @@ describe('ConversationService.filterMessagesPipeline', () => {
     expect(filtered.find((m) => m.id === 'user-2')).toBeUndefined()
     expect(filtered[0].role).toBe('user')
     expect(filtered[filtered.length - 1].role).toBe('user')
+  })
+
+  it('keeps explicitly non-empty structural messages in the send pipeline', () => {
+    const topicId = 'topic-1'
+    const assistantId = 'assistant-1'
+    const userBlock = createMainTextBlock('user-1', 'Question', { status: MessageBlockStatus.SUCCESS })
+    const user = createMessage('user', topicId, assistantId, { id: 'user-1', blocks: [userBlock.id] })
+    const assistantBlock = createMainTextBlock('assistant-1', 'Answer', { status: MessageBlockStatus.SUCCESS })
+    const assistantMessage = createMessage('assistant', topicId, assistantId, {
+      id: 'assistant-1',
+      askId: 'user-1',
+      blocks: [assistantBlock.id]
+    })
+    const structuralDraft = createMessage('user', topicId, assistantId, { id: 'draft', blocks: [] })
+
+    mockStore.dispatch(messageBlocksSlice.actions.upsertOneBlock(userBlock))
+    mockStore.dispatch(messageBlocksSlice.actions.upsertOneBlock(assistantBlock))
+
+    const filtered = ConversationService.filterMessagesPipeline([user, assistantMessage, structuralDraft], 10, {
+      nonEmptyMessageIds: ['draft']
+    })
+
+    expect(filtered.map((message) => message.id)).toEqual(['user-1', 'assistant-1', 'draft'])
+  })
+})
+
+describe('estimateNextContextUsage', () => {
+  beforeEach(() => {
+    mockStore = createMockStore()
+    vi.clearAllMocks()
+  })
+
+  it('anchors the next prompt estimate to the latest real prompt usage', async () => {
+    const topicId = 'topic-1'
+    const assistantId = 'assistant-1'
+    const userBlock = createMainTextBlock('user-1', 'First question', { status: MessageBlockStatus.SUCCESS })
+    const user = createMessage('user', topicId, assistantId, { id: 'user-1', blocks: [userBlock.id] })
+    const assistantBlock = createMainTextBlock('assistant-1', 'First answer', { status: MessageBlockStatus.SUCCESS })
+    const assistantMessage = createMessage('assistant', topicId, assistantId, {
+      id: 'assistant-1',
+      askId: 'user-1',
+      blocks: [assistantBlock.id],
+      usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 }
+    })
+
+    mockStore.dispatch(messageBlocksSlice.actions.upsertOneBlock(userBlock))
+    mockStore.dispatch(messageBlocksSlice.actions.upsertOneBlock(assistantBlock))
+
+    const estimate = await estimateNextContextUsage({
+      assistant: {
+        id: assistantId,
+        prompt: 'system',
+        model: { id: 'model-a', provider: 'provider-a', contextWindow: 1000 }
+      } as any,
+      messages: [user, assistantMessage],
+      draft: { content: 'next' },
+      targetModels: [
+        { id: 'model-a', provider: 'provider-a', contextWindow: 1000 } as any,
+        { id: 'model-b', provider: 'provider-b', contextWindow: 800 } as any
+      ]
+    })
+
+    const expectedDraftTokens = estimateTextTokens('next') + 4
+    expect(estimate.totalTokens).toBe(100 + 20 + 4 + expectedDraftTokens)
+    expect(estimate.draftTokens).toBe(expectedDraftTokens)
+    expect(estimate.messageCount).toBe(3)
+    expect(estimate.contextWindow).toBe(800)
+    expect(estimate.anchored).toBe(true)
   })
 })
