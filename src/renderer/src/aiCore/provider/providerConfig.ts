@@ -20,6 +20,11 @@ import {
   routeToEndpoint
 } from '@renderer/utils/api'
 import {
+  CLOUDFLARE_GATEWAY_ID_HEADER,
+  getCloudflareGatewayId,
+  parseCloudflareAccountId
+} from '@renderer/utils/cloudflare'
+import {
   isAnthropicProvider,
   isAzureOpenAIProvider,
   isCherryAIProvider,
@@ -130,7 +135,8 @@ export function providerToAiSdkConfig(
     { match: (_, id) => id === 'google-vertex', build: buildVertexConfig },
     { match: (_, id) => id === 'cherryin', build: buildCherryinConfig },
     { match: (_, id) => id === 'newapi', build: buildNewApiConfig },
-    { match: (_, id) => id === 'aihubmix', build: buildAiHubMixConfig }
+    { match: (_, id) => id === 'aihubmix', build: buildAiHubMixConfig },
+    { match: (_, id) => id === 'cloudflare', build: buildCloudflareConfig }
   ]
 
   const builder = builders.find((b) => b.match(actualProvider, aiSdkProviderId))
@@ -385,6 +391,25 @@ function buildAiHubMixConfig(ctx: BuilderContext): ProviderConfig<'aihubmix'> {
     providerSettings: {
       ...ctx.baseConfig,
       headers: { ...defaultAppHeaders(), ...ctx.actualProvider.extra_headers }
+    }
+  }
+}
+
+function buildCloudflareConfig(ctx: BuilderContext): ProviderConfig<'cloudflare'> {
+  const headers = Object.fromEntries(
+    Object.entries({ ...defaultAppHeaders(), ...ctx.actualProvider.extra_headers }).filter(
+      ([key]) => key.toLowerCase() !== CLOUDFLARE_GATEWAY_ID_HEADER
+    )
+  )
+
+  return {
+    providerId: 'cloudflare',
+    endpoint: ctx.endpoint,
+    providerSettings: {
+      accountId: parseCloudflareAccountId(ctx.actualProvider.apiHost),
+      apiToken: ctx.baseConfig.apiKey,
+      gatewayId: getCloudflareGatewayId(ctx.actualProvider),
+      headers
     }
   }
 }
