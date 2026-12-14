@@ -435,11 +435,8 @@
         "tip": "上下文數 / 最大上下文數"
       },
       "context_estimate": {
-        "anchored": "實測 + 估算",
-        "basis": "依據",
         "context_window": "上下文視窗",
         "draft": "草稿",
-        "estimated": "估算",
         "history": "歷史",
         "messages": "訊息",
         "next_prompt": "下次請求",
