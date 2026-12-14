@@ -69,10 +69,6 @@ const TokenCount: FC<Props> = ({ estimate, maxContextCount }) => {
           <MaxContextCount maxContext={maxContextCount} size={12} />
         </HStack>
       )}
-      {detailRow(
-        t('chat.input.context_estimate.basis'),
-        estimate.anchored ? t('chat.input.context_estimate.anchored') : t('chat.input.context_estimate.estimated')
-      )}
     </VStack>
   )
 
