@@ -143,6 +143,16 @@ function scalarMetadata(value: unknown): Record<string, string | number | boolea
   return Object.keys(metadata).length > 0 ? metadata : undefined
 }
 
+function latin1JsonStringify(value: unknown): string {
+  const json = JSON.stringify(value)
+  let output = ''
+  for (let index = 0; index < json.length; index++) {
+    const code = json.charCodeAt(index)
+    output += code > 0xff ? `\\u${code.toString(16).padStart(4, '0')}` : json[index]
+  }
+  return output
+}
+
 function stringHeaders(value: unknown): Record<string, string> {
   if (!isRecord(value)) return {}
   const headers: Record<string, string> = {}
@@ -183,7 +193,7 @@ function cloudflareGatewayOverrideHeaders(providerOptions: unknown): Record<stri
   if (typeof gateway.skipCache === 'boolean') headers['cf-aig-skip-cache'] = String(gateway.skipCache)
   if (typeof gateway.cacheKey === 'string') headers['cf-aig-cache-key'] = gateway.cacheKey
   const metadata = scalarMetadata(gateway.metadata)
-  if (metadata) headers['cf-aig-metadata'] = JSON.stringify(metadata)
+  if (metadata) headers['cf-aig-metadata'] = latin1JsonStringify(metadata)
   if (typeof gateway.collectLog === 'boolean') headers['cf-aig-collect-log'] = String(gateway.collectLog)
   if (typeof gateway.eventId === 'string') headers['cf-aig-event-id'] = gateway.eventId
   if (typeof gateway.requestTimeoutMs === 'number') headers['cf-aig-request-timeout'] = String(gateway.requestTimeoutMs)

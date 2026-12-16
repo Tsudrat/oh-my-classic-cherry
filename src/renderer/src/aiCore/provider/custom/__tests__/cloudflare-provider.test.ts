@@ -176,7 +176,7 @@ describe('cloudflare provider', () => {
         cloudflare: {
           gateway: { id: 'override-gw', cacheTtl: 60 },
           skipCache: true,
-          metadata: { tag: 'review', nested: { dropped: true } },
+          metadata: { tag: 'review', note: '中文', nested: { dropped: true } },
           retries: { maxAttempts: 2, retryDelayMs: 250, backoff: 'linear' },
           headers: { 'cf-aig-event-id': 'event-1' }
         }
@@ -188,7 +188,8 @@ describe('cloudflare provider', () => {
     expect(headers['cf-aig-gateway-id']).toBe('override-gw')
     expect(headers['cf-aig-cache-ttl']).toBe('60')
     expect(headers['cf-aig-skip-cache']).toBe('true')
-    expect(headers['cf-aig-metadata']).toBe('{"tag":"review"}')
+    expect(JSON.parse(headers['cf-aig-metadata'])).toEqual({ tag: 'review', note: '中文' })
+    expect(headers['cf-aig-metadata']).not.toContain('中文')
     expect(headers['cf-aig-max-attempts']).toBe('2')
     expect(headers['cf-aig-retry-delay']).toBe('250')
     expect(headers['cf-aig-backoff']).toBe('linear')
