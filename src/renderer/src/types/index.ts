@@ -316,6 +316,9 @@ export type Usage = OpenAI.Completions.CompletionUsage & {
   cache_write_tokens?: number
   estimated?: boolean
   estimated_prompt?: boolean
+  last_step_prompt_tokens?: number
+  last_step_completion_tokens?: number
+  last_step_cached_tokens?: number
   // OpenRouter specific fields
   cost?: number
 }

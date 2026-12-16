@@ -435,6 +435,7 @@
         "tip": "上下文数 / 最大上下文数"
       },
       "context_estimate": {
+        "cache_hit_rate": "上轮缓存命中",
         "context_window": "上下文窗口",
         "draft": "草稿",
         "history": "历史",

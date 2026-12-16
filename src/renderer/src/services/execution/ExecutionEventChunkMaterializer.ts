@@ -53,6 +53,7 @@ export class ExecutionEventChunkMaterializer {
   private responseStartTimestamp: number | null = null
   private firstTokenTimestamp: number | null = null
   private hasEmittedError = false
+  private lastStepUsage?: ExecutionUsage
 
   constructor(
     private readonly onChunk: (chunk: Chunk) => void,
@@ -256,6 +257,10 @@ export class ExecutionEventChunkMaterializer {
   }
 
   private handleStepFinished(event: StepFinishedEvent) {
+    if (event.usage) {
+      this.lastStepUsage = event.usage
+    }
+
     const providerMetadata = event.providerMetadata
 
     const googleMetadata = providerMetadata?.google as { groundingMetadata?: WebSearchResults } | undefined
@@ -322,10 +327,16 @@ export class ExecutionEventChunkMaterializer {
     const outputDetails = event.usage?.outputTokenDetails
     const inputTokens = event.usage?.inputTokens ?? 0
     const outputTokens = event.usage?.outputTokens ?? 0
+    const lastStepInputTokens = this.lastStepUsage?.inputTokens
+    const lastStepOutputTokens = this.lastStepUsage?.outputTokens
+    const lastStepCachedTokens = this.lastStepUsage?.inputTokenDetails?.cacheReadTokens
     const usage = {
       completion_tokens: outputTokens,
       prompt_tokens: inputTokens,
       total_tokens: event.usage?.totalTokens ?? inputTokens + outputTokens,
+      ...(lastStepInputTokens !== undefined ? { last_step_prompt_tokens: lastStepInputTokens } : {}),
+      ...(lastStepOutputTokens !== undefined ? { last_step_completion_tokens: lastStepOutputTokens } : {}),
+      ...(lastStepCachedTokens !== undefined ? { last_step_cached_tokens: lastStepCachedTokens } : {}),
       ...(inputDetails?.cacheReadTokens !== undefined || inputDetails?.cacheWriteTokens !== undefined
         ? {
             prompt_tokens_details: {
