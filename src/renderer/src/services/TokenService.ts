@@ -309,8 +309,15 @@ function getAnchorCompletionTokens(usage: Usage | undefined): number {
 }
 
 function getCacheHitRate(usage: Usage | undefined): number | undefined {
-  const promptTokens = usage?.last_step_prompt_tokens ?? usage?.prompt_tokens
-  const cachedTokens = usage?.last_step_cached_tokens ?? usage?.prompt_tokens_details?.cached_tokens
+  if (usage?.last_step_prompt_tokens !== undefined) {
+    const promptTokens = usage.last_step_prompt_tokens
+    const cachedTokens = usage.last_step_cached_tokens
+    if (!promptTokens || cachedTokens === undefined) return undefined
+    return cachedTokens / promptTokens
+  }
+
+  const promptTokens = usage?.prompt_tokens
+  const cachedTokens = usage?.prompt_tokens_details?.cached_tokens
   if (!promptTokens || cachedTokens === undefined) return undefined
   return cachedTokens / promptTokens
 }
