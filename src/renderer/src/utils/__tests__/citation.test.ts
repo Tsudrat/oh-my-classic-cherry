@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   determineCitationSource,
   generateCitationTag,
+  getHttpUrlHostname,
   mapCitationMarksToTags,
   normalizeCitationMarks,
   withCitationTags
@@ -31,6 +32,17 @@ vi.mock('@renderer/utils/formats', () => ({
 
 describe('citation', () => {
   const createCitationMap = (citations: Citation[]) => new Map(citations.map((c) => [c.number, c]))
+
+  describe('getHttpUrlHostname', () => {
+    it('returns a hostname only for valid http(s) URLs', () => {
+      expect(getHttpUrlHostname('https://example.com/path')).toBe('example.com')
+      expect(getHttpUrlHostname('http://example.com:8080/path')).toBe('example.com')
+      expect(getHttpUrlHostname('file:///etc/passwd')).toBeUndefined()
+      expect(getHttpUrlHostname('javascript:alert(1)')).toBeUndefined()
+      expect(getHttpUrlHostname('not a url')).toBeUndefined()
+      expect(getHttpUrlHostname(undefined)).toBeUndefined()
+    })
+  })
 
   describe('determineCitationSource', () => {
     it('should find the the citation source', () => {
