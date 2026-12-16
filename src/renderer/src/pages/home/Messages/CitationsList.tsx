@@ -3,6 +3,7 @@ import Favicon from '@renderer/components/Icons/FallbackFavicon'
 import Scrollbar from '@renderer/components/Scrollbar'
 import { useTemporaryValue } from '@renderer/hooks/useTemporaryValue'
 import type { Citation } from '@renderer/types'
+import { getHttpUrlHostname } from '@renderer/utils/citation'
 import { fetchXOEmbed, isXPostUrl } from '@renderer/utils/fetch'
 import { cleanMarkdownContent } from '@renderer/utils/formats'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -93,15 +94,14 @@ const CitationsList: React.FC<CitationsListProps> = ({ citations }) => {
         }}>
         <OpenButton type="text">
           <PreviewIcons>
-            {previewItems.map((c, i) => (
-              <PreviewIcon key={i} style={{ zIndex: previewItems.length - i }}>
-                {c.type === 'websearch' && c.url ? (
-                  <Favicon hostname={new URL(c.url).hostname} alt={c.title || ''} />
-                ) : (
-                  <FileSearch width={16} />
-                )}
-              </PreviewIcon>
-            ))}
+            {previewItems.map((c, i) => {
+              const hostname = c.type === 'websearch' ? getHttpUrlHostname(c.url) : undefined
+              return (
+                <PreviewIcon key={i} style={{ zIndex: previewItems.length - i }}>
+                  {hostname ? <Favicon hostname={hostname} alt={c.title || ''} /> : <FileSearch width={16} />}
+                </PreviewIcon>
+              )
+            })}
           </PreviewIcons>
           {t('message.citation', { count })}
         </OpenButton>
@@ -110,10 +110,10 @@ const CitationsList: React.FC<CitationsListProps> = ({ citations }) => {
   )
 }
 
-const handleLinkClick = (url: string, event: React.MouseEvent) => {
+const handleLinkClick = (url: string, event: React.MouseEvent, allowLocalFile = true) => {
   event.preventDefault()
-  if (url.startsWith('http')) window.open(url, '_blank', 'noopener,noreferrer')
-  else void window.api.file.openPath(url)
+  if (getHttpUrlHostname(url)) window.open(url, '_blank', 'noopener,noreferrer')
+  else if (allowLocalFile) void window.api.file.openPath(url)
 }
 
 const CopyButton: React.FC<{ content: string }> = ({ content }) => {
@@ -137,6 +137,7 @@ const CopyButton: React.FC<{ content: string }> = ({ content }) => {
 }
 
 const WebSearchCitation: React.FC<{ citation: Citation }> = ({ citation }) => {
+  const hostname = getHttpUrlHostname(citation.url)
   const isXPost = Boolean(citation.url && isXPostUrl(citation.url))
 
   const { data: oembedData } = useQuery({
@@ -157,10 +158,13 @@ const WebSearchCitation: React.FC<{ citation: Citation }> = ({ citation }) => {
     <ContextMenu>
       <WebSearchCard>
         <WebSearchCardHeader>
-          {citation.showFavicon && citation.url && (
-            <Favicon hostname={new URL(citation.url).hostname} alt={citation.title || citation.hostname || ''} />
+          {citation.showFavicon && hostname && (
+            <Favicon hostname={hostname} alt={citation.title || citation.hostname || ''} />
           )}
-          <CitationLink className="text-nowrap" href={citation.url} onClick={(e) => handleLinkClick(citation.url, e)}>
+          <CitationLink
+            className="text-nowrap"
+            href={citation.url}
+            onClick={(e) => handleLinkClick(citation.url, e, false)}>
             {displayTitle || <span className="hostname">{citation.hostname}</span>}
           </CitationLink>
 
