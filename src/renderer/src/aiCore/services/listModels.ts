@@ -727,12 +727,17 @@ async function fetchCloudflareCatalogModels(provider: Provider, signal?: AbortSi
   }
 
   return dedup(
-    catalogModels.filter(
-      (model) =>
+    catalogModels.filter((model) => {
+      const requestFormats = model.request_formats ?? []
+      const supportsChatCompletions = requestFormats.includes('chat-completions')
+      const supportsNativeAnthropic =
+        model.model_id.toLowerCase().startsWith('anthropic/claude') && requestFormats.includes('anthropic-messages')
+      return (
         model.modality === 'text-generation' &&
-        model.request_formats?.includes('chat-completions') &&
+        (supportsChatCompletions || supportsNativeAnthropic) &&
         !isCloudflareNonChatModelId(model.model_id)
-    ),
+      )
+    }),
     (model) => model.model_id
   ).map((model) =>
     toModel(model.model_id, provider, {

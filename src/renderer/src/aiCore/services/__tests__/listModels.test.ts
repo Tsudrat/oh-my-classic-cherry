@@ -259,6 +259,18 @@ const REAL_CLOUDFLARE_CATALOG = {
       }
     },
     {
+      model_id: 'anthropic/claude-opus-4.8',
+      name: 'Claude Opus 4.8',
+      description: 'Anthropic flagship model',
+      modality: 'text-generation',
+      author: 'anthropic',
+      request_formats: ['anthropic-messages'],
+      pricing: {
+        'Input tokens (per 1M)': 5,
+        'Output tokens (per 1M)': 25
+      }
+    },
+    {
       model_id: 'openai/decisions',
       name: 'OpenAI Decisions',
       modality: 'text-generation',
@@ -273,7 +285,7 @@ const REAL_CLOUDFLARE_CATALOG = {
       request_formats: null
     }
   ],
-  result_info: { count: 3, page: 1, per_page: 100, total_count: 3 }
+  result_info: { count: 4, page: 1, per_page: 100, total_count: 4 }
 }
 
 const REAL_CLOUDFLARE_WORKERS_MODELS = {
@@ -1106,7 +1118,7 @@ describe('listModels', () => {
         extra_headers: { 'cf-aig-gateway-id': 'test-gateway' }
       })
 
-    it('merges catalog and Workers AI chat models while excluding decision and non-chat models', async () => {
+    it('merges catalog and Workers AI chat models, including native-only Claude models', async () => {
       mockGetFromApi.mockImplementation(({ url }: { url: string }) => {
         if (url.includes('/ai/catalog/models')) {
           return Promise.resolve({ value: REAL_CLOUDFLARE_CATALOG })
@@ -1133,7 +1145,11 @@ describe('listModels', () => {
       }
 
       assertValidModels(models)
-      expect(models.map((model) => model.id)).toEqual(['@cf/meta/llama-3.3-70b-instruct-fp8-fast', 'openai/gpt-4.1'])
+      expect(models.map((model) => model.id)).toEqual([
+        '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+        'openai/gpt-4.1',
+        'anthropic/claude-opus-4.8'
+      ])
       expect(models[0]).toMatchObject({
         provider: 'cloudflare',
         group: 'meta',
@@ -1155,6 +1171,16 @@ describe('listModels', () => {
           currencySymbol: '$'
         }
       })
+      expect(models[2]).toMatchObject({
+        provider: 'cloudflare',
+        group: 'anthropic',
+        owned_by: 'anthropic',
+        pricing: {
+          input_per_million_tokens: 5,
+          output_per_million_tokens: 25,
+          currencySymbol: '$'
+        }
+      })
     })
 
     it('still returns public catalog chat models when Workers AI discovery fails', async () => {
@@ -1167,7 +1193,7 @@ describe('listModels', () => {
 
       const models = await listModels(cloudflareProvider())
 
-      expect(models.map((model) => model.id)).toEqual(['openai/gpt-4.1'])
+      expect(models.map((model) => model.id)).toEqual(['openai/gpt-4.1', 'anthropic/claude-opus-4.8'])
     })
 
     it('returns only the public catalog when no account endpoint is configured', async () => {
@@ -1181,7 +1207,7 @@ describe('listModels', () => {
       const models = await listModels(makeProvider({ id: 'cloudflare', apiHost: '' }))
 
       expect(mockGetFromApi).toHaveBeenCalledTimes(1)
-      expect(models.map((model) => model.id)).toEqual(['openai/gpt-4.1'])
+      expect(models.map((model) => model.id)).toEqual(['openai/gpt-4.1', 'anthropic/claude-opus-4.8'])
     })
   })
 
