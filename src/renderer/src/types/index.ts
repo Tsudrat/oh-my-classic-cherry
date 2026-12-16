@@ -970,6 +970,8 @@ interface BaseToolResponse {
   arguments: Record<string, unknown> | Record<string, unknown>[] | string | undefined
   status: MCPToolResponseStatus
   response?: any
+  /** Provider-native payload needed to replay provider-executed tools in later turns. */
+  providerMetadata?: Record<string, unknown>
   // Streaming arguments support
   partialArguments?: string // Accumulated partial JSON string during streaming
 }

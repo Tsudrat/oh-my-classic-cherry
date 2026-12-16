@@ -6,22 +6,34 @@
 import type { ReasoningPart } from '@ai-sdk/provider-utils'
 import { loggerService } from '@logger'
 import { isVisionModel } from '@renderer/config/models'
-import type { Message, Model } from '@renderer/types'
+import { isDeepSeekResponsesModel } from '@renderer/config/models/utils'
+import { type Message, type Model, SystemProviderIds } from '@renderer/types'
 import type {
   FileMessageBlock,
   ImageMessageBlock,
   MainTextMessageBlock,
-  ThinkingMessageBlock
+  ThinkingMessageBlock,
+  ToolMessageBlock
 } from '@renderer/types/newMessage'
 import {
   findFileBlocks,
   findImageBlocks,
   findMainTextBlocks,
   findThinkingBlocks,
+  findToolBlocks,
   getMainTextContent
 } from '@renderer/utils/messageUtils/find'
 import { parseDataUrl } from '@shared/utils'
-import type { AssistantModelMessage, FilePart, ModelMessage, SystemModelMessage, TextPart, UserModelMessage } from 'ai'
+import type {
+  AssistantModelMessage,
+  FilePart,
+  JSONValue,
+  ModelMessage,
+  SystemModelMessage,
+  TextPart,
+  ToolCallPart,
+  UserModelMessage
+} from 'ai'
 import i18n from 'i18next'
 
 import { convertFileBlockToFilePart, convertFileBlockToTextPart } from './fileProcessor'
@@ -42,6 +54,7 @@ export async function convertMessageToSdkParam(
   const imageBlocks = findImageBlocks(message)
   const reasoningBlocks = findThinkingBlocks(message)
   const mainTextBlocks = findMainTextBlocks(message)
+  const toolBlocks = findToolBlocks(message)
   if (message.role === 'user' || message.role === 'system') {
     return convertMessageToUserModelMessage(content, fileBlocks, imageBlocks, isVisionModel, model)
   } else {
@@ -51,6 +64,7 @@ export async function convertMessageToSdkParam(
       imageBlocks,
       reasoningBlocks,
       mainTextBlocks,
+      toolBlocks,
       model
     )
   }
@@ -170,6 +184,17 @@ async function convertMessageToUserModelMessage(
   }
 }
 
+function getDeepSeekWebSearchCall(providerMetadata: Record<string, unknown> | undefined): JSONValue | undefined {
+  const deepseek = providerMetadata?.deepseek
+  if (typeof deepseek !== 'object' || deepseek === null || Array.isArray(deepseek)) return undefined
+
+  const webSearchCall = (deepseek as Record<string, unknown>).webSearchCall
+  if (typeof webSearchCall !== 'object' || webSearchCall === null || Array.isArray(webSearchCall)) return undefined
+  if ((webSearchCall as Record<string, unknown>).type !== 'web_search_call') return undefined
+
+  return webSearchCall as JSONValue
+}
+
 /**
  * Replaces markdown images with data URI sources (e.g. `![alt](data:image/...;base64,...)`)
  * with a placeholder `![alt](image)` to avoid sending huge base64 payloads to the API.
@@ -227,13 +252,42 @@ async function convertMessageToAssistantModelMessage(
   imageBlocks: ImageMessageBlock[],
   thinkingBlocks: ThinkingMessageBlock[],
   mainTextBlocks: MainTextMessageBlock[],
+  toolBlocks: ToolMessageBlock[],
   model?: Model
 ): Promise<AssistantModelMessage> {
-  const parts: Array<TextPart | ReasoningPart | FilePart> = []
+  const parts: Array<TextPart | ReasoningPart | FilePart | ToolCallPart> = []
 
   // Add reasoning blocks first (required by AWS Bedrock for Claude extended thinking)
   for (const thinkingBlock of thinkingBlocks) {
     parts.push({ type: 'reasoning', text: thinkingBlock.content })
+  }
+
+  // Replay DeepSeek provider-executed web search items. DeepSeek restores the
+  // server-side search results into context only when the original
+  // `web_search_call` item (including extension fields such as kind/signature)
+  // is returned in the next Responses input. Gate this to the DeepSeek
+  // Responses route so switching providers does not leak DeepSeek-specific
+  // tool parts into other APIs.
+  const replayDeepSeekWebSearch = model?.provider === SystemProviderIds.deepseek && isDeepSeekResponsesModel(model)
+
+  for (const toolBlock of toolBlocks) {
+    const toolResponse = toolBlock.metadata?.rawMcpToolResponse
+    if (!replayDeepSeekWebSearch || toolResponse?.tool.type !== 'provider') continue
+
+    const webSearchCall = getDeepSeekWebSearchCall(toolResponse.providerMetadata)
+    if (!webSearchCall) continue
+
+    parts.push({
+      type: 'tool-call',
+      toolCallId: toolResponse.toolCallId ?? toolResponse.id,
+      toolName: toolResponse.tool.name,
+      input:
+        typeof toolResponse.arguments === 'string'
+          ? toolResponse.arguments
+          : JSON.stringify(toolResponse.arguments ?? {}),
+      providerExecuted: true,
+      providerOptions: { deepseek: { webSearchCall } }
+    })
   }
 
   // Add text content after reasoning blocks, only if non-empty after trimming

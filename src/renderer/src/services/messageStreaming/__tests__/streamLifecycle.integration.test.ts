@@ -448,6 +448,46 @@ describe('assistant stream lifecycle integration', () => {
     expect(new Set(finalBlocks.map((block) => block.id)).size).toBe(finalBlocks.length)
   })
 
+  it('persists provider metadata for provider-executed web search replay', async () => {
+    const harness = createHarness()
+    const stream = await startLifecycleStream(harness)
+    const webSearchCall = {
+      type: 'web_search_call',
+      id: 'srvtoolu_stream',
+      status: 'completed',
+      kind: 'search',
+      action: { type: 'search', queries: ['DeepSeek V4.1'], sources: [] },
+      signature: 'stream-signature'
+    }
+
+    await stream.emit(
+      asPart({
+        type: 'tool-call',
+        toolCallId: 'srvtoolu_stream',
+        toolName: 'deepseek_web_search',
+        input: '{}',
+        providerExecuted: true,
+        providerMetadata: { deepseek: { webSearchCall } }
+      })
+    )
+    await stream.emit(
+      asPart({
+        type: 'tool-result',
+        toolCallId: 'srvtoolu_stream',
+        toolName: 'deepseek_web_search',
+        output: { type: 'json', value: { status: 'completed' } }
+      })
+    )
+    await stream.emit(finish())
+    await stream.close()
+
+    const toolBlock = harness.orderedBlocks().find((block) => block.type === MessageBlockType.TOOL)
+    expect(toolBlock?.metadata?.rawMcpToolResponse?.providerMetadata).toEqual({ deepseek: { webSearchCall } })
+    expect(stream.executionEvents.find((event) => event.type === 'tool-execution-started')?.providerMetadata).toEqual({
+      deepseek: { webSearchCall }
+    })
+  })
+
   it.each([
     {
       name: 'abort',
