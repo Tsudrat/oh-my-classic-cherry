@@ -1,5 +1,5 @@
 import { getProviderByModel } from '@renderer/services/AssistantService'
-import type { Model } from '@renderer/types'
+import type { Assistant, Model } from '@renderer/types'
 import { SystemProviderIds } from '@renderer/types'
 import { getLowerBaseModelName, isUserSelectedModelType } from '@renderer/utils'
 import {
@@ -207,4 +207,13 @@ export function isHunyuanSearchModel(model?: Model): boolean {
   }
 
   return false
+}
+
+export function shouldUseDeepSeekResponsesWebSearch(assistant: Assistant, model: Model): boolean {
+  return Boolean(
+    assistant.enableWebSearch &&
+    !assistant.webSearchProviderId &&
+    isDeepSeekResponsesModel(model) &&
+    isWebSearchModel(model)
+  )
 }

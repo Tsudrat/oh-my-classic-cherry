@@ -5,6 +5,7 @@ import { getEnableDeveloperMode } from '@renderer/hooks/useSettings'
 import { addSpan, endSpan } from '@renderer/services/SpanManagerService'
 import type { StartSpanParams } from '@renderer/trace/types/ModelSpanEntity'
 import type { Assistant, EditImageParams, GenerateImageParams, Model, Provider } from '@renderer/types'
+import { SystemProviderIds } from '@renderer/types'
 import type { StreamTextParams } from '@renderer/types/aiCoreTypes'
 import { getLowerBaseModelName } from '@renderer/utils'
 import { buildClaudeCodeSystemMessage } from '@shared/anthropic'
@@ -106,7 +107,17 @@ export default class AiProvider {
       // If config wasn't set in constructor (when provider only), generate it now
       this.config = await Promise.resolve(providerToAiSdkConfig(this.actualProvider, this.model))
     }
-    logger.debug('Using provider config for completions', this.config)
+
+    let providerConfig = this.config
+    if (this.actualProvider.id === SystemProviderIds.deepseek && !middlewareConfig.enableWebSearch) {
+      // DeepSeek's Responses endpoint is only needed when its server-side web
+      // search is active. Keep ordinary chats on Chat Completions so existing
+      // chat-only proxies and standard parameters keep their previous behavior.
+      providerConfig = await Promise.resolve(
+        providerToAiSdkConfig(this.actualProvider, this.model, { deepseekResponses: false })
+      )
+    }
+    logger.debug('Using provider config for completions', providerConfig)
 
     // 注意：模型对象将由 createExecutor 内部处理，不再需要预先创建
 
@@ -129,9 +140,9 @@ export default class AiProvider {
         ...middlewareConfig,
         topicId: middlewareConfig.topicId
       }
-      return await this._completionsForTrace(modelId, params, traceConfig, this.config)
+      return await this._completionsForTrace(modelId, params, traceConfig, providerConfig)
     } else {
-      return await this.modernCompletions(modelId, params, middlewareConfig, this.config)
+      return await this.modernCompletions(modelId, params, middlewareConfig, providerConfig)
     }
   }
 

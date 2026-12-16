@@ -780,6 +780,21 @@ describe('providerToAiSdkConfig', () => {
       expect(config.providerSettings.baseURL).toBe('https://proxy.example.com')
     })
 
+    it('keeps Responses-capable models on chat when Responses routing is disabled', async () => {
+      const provider = makeProvider({
+        id: 'deepseek',
+        type: 'openai',
+        apiHost: 'https://api.deepseek.com/v1'
+      })
+
+      const config = (await providerToAiSdkConfig(provider, makeModel('deepseek-flash', provider.id), {
+        deepseekResponses: false
+      })) as ProviderConfig<'deepseek'>
+
+      expect(config.providerId).toBe('deepseek')
+      expect(config.providerSettings.baseURL).toBe('https://api.deepseek.com/v1')
+    })
+
     it('keeps chat-only DeepSeek models on the chat-compatible host', async () => {
       const provider = makeProvider({
         id: 'deepseek',

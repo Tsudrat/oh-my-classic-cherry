@@ -9,6 +9,11 @@ import { extensions } from './extensions'
 
 const logger = loggerService.withContext('ProviderFactory')
 
+export interface AiSdkProviderRoutingOptions {
+  /** Whether supported first-party DeepSeek models may use the Responses endpoint. */
+  deepseekResponses?: boolean
+}
+
 function isAppProviderId(id: string): id is keyof typeof appProviderIds {
   return id in appProviderIds
 }
@@ -28,13 +33,21 @@ for (const extension of extensions) {
  * @param provider - Provider 配置对象
  * @returns AI SDK 标准 provider ID
  */
-export function getAiSdkProviderId(provider: Provider, model?: Model): AppProviderId {
+export function getAiSdkProviderId(
+  provider: Provider,
+  model?: Model,
+  options: AiSdkProviderRoutingOptions = {}
+): AppProviderId {
   // 1. 特殊处理：Azure 的 responses 端点检测（必须在别名解析之前）
   if (isAzureOpenAIProvider(provider)) {
     return isAzureResponsesEndpoint(provider) ? appProviderIds['azure-responses'] : appProviderIds.azure
   }
 
-  if (provider.id === SystemProviderIds.deepseek && isDeepSeekResponsesModel(model)) {
+  if (
+    provider.id === SystemProviderIds.deepseek &&
+    options.deepseekResponses !== false &&
+    isDeepSeekResponsesModel(model)
+  ) {
     return appProviderIds['deepseek-responses']
   }
 
