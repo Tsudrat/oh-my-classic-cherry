@@ -15,7 +15,7 @@ export { GEMINI_FLASH_MODEL_REGEX } from './utils'
 
 import { isEmbeddingModel, isRerankModel } from './embedding'
 import { isClaude4SeriesModel } from './reasoning'
-import { isAnthropicModel } from './utils'
+import { isAnthropicModel, isDeepSeekResponsesModel } from './utils'
 import { isTextToImageModel } from './vision'
 
 const CLAUDE_SUPPORTED_WEBSEARCH_REGEX = new RegExp(
@@ -91,6 +91,11 @@ export function isWebSearchModel(model: Model): boolean {
     }
 
     return false
+  }
+
+  if (provider.id === SystemProviderIds.deepseek) {
+    // DeepSeek's server-side web tools are exposed through its Responses endpoint.
+    return isDeepSeekResponsesModel(model)
   }
 
   if (isOpenAICompatibleProvider(provider) || isNewApiProvider(provider)) {

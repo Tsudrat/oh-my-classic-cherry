@@ -8,7 +8,7 @@ import type { AnthropicProvider, AnthropicProviderSettings } from '@ai-sdk/anthr
 import { createAnthropic } from '@ai-sdk/anthropic'
 import type { AzureOpenAIProvider, AzureOpenAIProviderSettings } from '@ai-sdk/azure'
 import { createAzure } from '@ai-sdk/azure'
-import type { DeepSeekProviderSettings } from '@ai-sdk/deepseek'
+import type { DeepSeekProvider, DeepSeekProviderSettings } from '@ai-sdk/deepseek'
 import { createDeepSeek } from '@ai-sdk/deepseek'
 import type {
   GoogleProvider as GoogleGenerativeAIProvider,
@@ -36,6 +36,7 @@ import type {
   ProviderVariant,
   UnionToIntersection
 } from '../types'
+import { createDeepSeekResponsesWebToolsFetch, wrapDeepSeekResponsesWebSearchModel } from './deepseekResponsesWebTools'
 import { extensionRegistry } from './ExtensionRegistry'
 import type { ProviderExtensionConfig } from './ProviderExtension'
 import { ProviderExtension } from './ProviderExtension'
@@ -147,8 +148,27 @@ const CherryInExtension = ProviderExtension.create({
 const DeepSeekExtension = ProviderExtension.create({
   name: 'deepseek',
   supportsImageGeneration: false,
-  create: createDeepSeek
-} as const satisfies ProviderExtensionConfig<DeepSeekProviderSettings, ProviderV4, 'deepseek'>)
+  create: (settings) =>
+    createDeepSeek({
+      ...settings,
+      fetch: createDeepSeekResponsesWebToolsFetch(settings?.fetch)
+    }),
+  variants: [
+    {
+      suffix: 'responses',
+      name: 'DeepSeek Responses',
+      resolveModel: (provider: DeepSeekProvider, modelId: string) =>
+        wrapDeepSeekResponsesWebSearchModel(provider.responses(modelId)),
+      toolFactories: {
+        webSearch:
+          (provider: DeepSeekProvider) =>
+          (config: NonNullable<Parameters<DeepSeekProvider['tools']['webSearch']>[0]>) => ({
+            tools: { deepseek_web_search: provider.tools.webSearch(config) }
+          })
+      }
+    }
+  ] as const
+} as const satisfies ProviderExtensionConfig<DeepSeekProviderSettings, DeepSeekProvider, 'deepseek'>)
 
 const GoogleExtension = ProviderExtension.create({
   name: 'google',

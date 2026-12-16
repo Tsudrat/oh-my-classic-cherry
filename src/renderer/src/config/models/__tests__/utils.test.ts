@@ -15,6 +15,7 @@ import {
   isClaudeModelRejectsTopK,
   isClaudeModelRejectsTopP,
   isDeepSeekModel,
+  isDeepSeekResponsesModel,
   isGemini3FlashModel,
   isGemini3Model,
   isGemini3ProModel,
@@ -606,6 +607,29 @@ describe('model utils', () => {
 
       it('returns false for missing model', () => {
         expect(isDeepSeekModel(undefined)).toBe(false)
+      })
+    })
+
+    describe('isDeepSeekResponsesModel', () => {
+      it('detects built-in first-party Responses models without endpoint metadata', () => {
+        expect(isDeepSeekResponsesModel(createModel({ id: 'deepseek-flash', provider: 'deepseek' }))).toBe(true)
+        expect(isDeepSeekResponsesModel(createModel({ id: 'deepseek-v4-pro', provider: 'deepseek' }))).toBe(true)
+        expect(isDeepSeekResponsesModel(createModel({ id: 'deepseek-v4-flash', provider: 'deepseek' }))).toBe(false)
+      })
+
+      it('honors explicit endpoint_type over the built-in id fallback', () => {
+        expect(
+          isDeepSeekResponsesModel(
+            createModel({ id: 'custom-deepseek', provider: 'deepseek', endpoint_type: 'openai-response' })
+          )
+        ).toBe(true)
+        expect(
+          isDeepSeekResponsesModel(createModel({ id: 'deepseek-flash', provider: 'deepseek', endpoint_type: 'openai' }))
+        ).toBe(false)
+      })
+
+      it('does not detect DeepSeek models on other providers', () => {
+        expect(isDeepSeekResponsesModel(createModel({ id: 'deepseek-flash', provider: 'openrouter' }))).toBe(false)
       })
     })
 

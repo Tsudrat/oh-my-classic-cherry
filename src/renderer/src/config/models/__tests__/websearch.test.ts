@@ -215,6 +215,18 @@ describe('websearch helpers', () => {
       expect(isWebSearchModel(openaiSearch)).toBe(true)
     })
 
+    it('enables built-in web search for first-party DeepSeek Responses models', () => {
+      providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai' }))
+      // No endpoint_type: existing persisted copies of built-in models should still route to Responses.
+      expect(isWebSearchModel(createModel({ id: 'deepseek-flash', provider: 'deepseek' }))).toBe(true)
+
+      providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai' }))
+      expect(isWebSearchModel(createModel({ id: 'deepseek-v4-pro', provider: 'deepseek' }))).toBe(true)
+
+      providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai' }))
+      expect(isWebSearchModel(createModel({ id: 'deepseek-v4-flash', provider: 'deepseek' }))).toBe(false)
+    })
+
     it('supports OpenAI-compatible or new API providers for Gemini/OpenAI models', () => {
       const model = createModel({ id: 'gemini-2.5-flash-lite-latest' })
       providerMock.mockReturnValueOnce(createProvider({ id: 'custom' }))
