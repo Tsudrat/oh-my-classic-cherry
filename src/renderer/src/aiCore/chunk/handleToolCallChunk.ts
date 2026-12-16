@@ -28,6 +28,7 @@ export type ToolcallsMap = {
   args: any
   // mcpTool 现在可以是 MCPTool 或我们为 Provider 工具创建的通用类型
   tool: BaseTool
+  providerMetadata?: Record<string, unknown>
   // Streaming arguments buffer
   streamingArgs?: string
 }
@@ -103,7 +104,7 @@ export class ToolCallChunkHandler {
    * 处理工具输入开始事件 - 流式参数开始
    */
   public handleToolInputStart(event: ToolCallStartedEvent): void {
-    const { toolCallId, toolName, providerExecuted } = event
+    const { toolCallId, toolName, providerExecuted, providerMetadata } = event
 
     if (!toolCallId || !toolName) {
       logger.warn(`🔧 [ToolCallChunkHandler] Invalid tool-input-start chunk: missing id or toolName`)
@@ -133,6 +134,7 @@ export class ToolCallChunkHandler {
       toolName,
       args: undefined,
       tool,
+      providerMetadata,
       streamingArgs: ''
     })
 
@@ -145,6 +147,7 @@ export class ToolCallChunkHandler {
       arguments: undefined,
       status: 'streaming',
       toolCallId: toolCallId,
+      providerMetadata,
       partialArguments: ''
     }
 
@@ -176,6 +179,7 @@ export class ToolCallChunkHandler {
       arguments: undefined,
       status: 'streaming',
       toolCallId: toolCallId,
+      providerMetadata: toolCall.providerMetadata,
       partialArguments: toolCall.streamingArgs
     }
 
@@ -219,6 +223,7 @@ export class ToolCallChunkHandler {
       arguments: parsedArgs,
       status: 'pending',
       toolCallId: toolCallId,
+      providerMetadata: toolCall.providerMetadata,
       partialArguments: toolCall.streamingArgs
     }
 
@@ -234,6 +239,7 @@ export class ToolCallChunkHandler {
   public handleToolCall(event: ToolExecutionStartedEvent): void {
     const { toolCallId, toolName, input: args } = event
     const providerExecuted = event.providerExecuted
+    const providerMetadata = event.providerMetadata
 
     if (!toolCallId || !toolName) {
       logger.warn(`🔧 [ToolCallChunkHandler] Invalid tool call chunk: missing toolCallId or toolName`)
@@ -244,8 +250,9 @@ export class ToolCallChunkHandler {
     const existingToolCall = this.activeToolCalls.get(toolCallId)
     if (existingToolCall?.streamingArgs !== undefined) {
       // Tool call was already processed via streaming events (tool-input-start/delta/end)
-      // Update args if needed, but don't emit duplicate pending chunk
+      // Update args/metadata if needed, but don't emit duplicate pending chunk
       existingToolCall.args = args
+      existingToolCall.providerMetadata = providerMetadata ?? existingToolCall.providerMetadata
       return
     }
 
@@ -288,7 +295,8 @@ export class ToolCallChunkHandler {
       toolCallId,
       toolName,
       args,
-      tool
+      tool,
+      providerMetadata
     })
     // 创建 MCPToolResponse 格式
     const toolResponse: MCPToolResponse | NormalToolResponse = {
@@ -296,7 +304,8 @@ export class ToolCallChunkHandler {
       tool: tool,
       arguments: args as any,
       status: 'pending', // 统一使用 pending 状态
-      toolCallId: toolCallId
+      toolCallId: toolCallId,
+      providerMetadata
     }
 
     // 调用 onChunk
@@ -334,7 +343,8 @@ export class ToolCallChunkHandler {
       arguments: input as any,
       status: 'done',
       response: output,
-      toolCallId: toolCallId
+      toolCallId: toolCallId,
+      providerMetadata: toolCallInfo.providerMetadata
     }
 
     // 工具特定的后处理
@@ -388,7 +398,8 @@ export class ToolCallChunkHandler {
       arguments: input as any,
       status: 'error',
       response: error,
-      toolCallId: toolCallId
+      toolCallId: toolCallId,
+      providerMetadata: toolCallInfo.providerMetadata
     }
     this.activeToolCalls.delete(toolCallId)
     if (this.onChunk) {

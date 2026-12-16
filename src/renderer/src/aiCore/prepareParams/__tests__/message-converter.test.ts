@@ -1,3 +1,4 @@
+import type * as configModels from '@renderer/config/models'
 import type { Message, Model } from '@renderer/types'
 import type { FileMetadata } from '@renderer/types/file'
 import { FILE_TYPE } from '@renderer/types/file'
@@ -9,6 +10,7 @@ import {
   MessageBlockStatus,
   MessageBlockType,
   type ThinkingMessageBlock,
+  type ToolMessageBlock,
   UserMessageStatus
 } from '@renderer/types/newMessage'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,10 +28,14 @@ vi.mock('../fileProcessor', () => ({
 const visionModelIds = new Set(['gpt-4o-mini', 'qwen-image-edit'])
 const imageEnhancementModelIds = new Set(['qwen-image-edit'])
 
-vi.mock('@renderer/config/models', () => ({
-  isVisionModel: (model: Model) => visionModelIds.has(model.id),
-  isImageEnhancementModel: (model: Model) => imageEnhancementModelIds.has(model.id)
-}))
+vi.mock('@renderer/config/models', async (importOriginal) => {
+  const actual = await importOriginal<typeof configModels>()
+  return {
+    ...actual,
+    isVisionModel: (model: Model) => visionModelIds.has(model.id),
+    isImageEnhancementModel: (model: Model) => imageEnhancementModelIds.has(model.id)
+  }
+})
 
 type MockableMessage = Message & {
   __mockContent?: string
@@ -37,6 +43,7 @@ type MockableMessage = Message & {
   __mockImageBlocks?: ImageMessageBlock[]
   __mockThinkingBlocks?: ThinkingMessageBlock[]
   __mockMainTextBlocks?: MainTextMessageBlock[]
+  __mockToolBlocks?: ToolMessageBlock[]
 }
 
 vi.mock('@renderer/utils/messageUtils/find', () => ({
@@ -44,7 +51,8 @@ vi.mock('@renderer/utils/messageUtils/find', () => ({
   findFileBlocks: (message: Message) => (message as MockableMessage).__mockFileBlocks ?? [],
   findImageBlocks: (message: Message) => (message as MockableMessage).__mockImageBlocks ?? [],
   findThinkingBlocks: (message: Message) => (message as MockableMessage).__mockThinkingBlocks ?? [],
-  findMainTextBlocks: (message: Message) => (message as MockableMessage).__mockMainTextBlocks ?? []
+  findMainTextBlocks: (message: Message) => (message as MockableMessage).__mockMainTextBlocks ?? [],
+  findToolBlocks: (message: Message) => (message as MockableMessage).__mockToolBlocks ?? []
 }))
 
 import { convertMessagesToSdkMessages, convertMessageToSdkParam, stripMarkdownBase64Images } from '../messageConverter'
@@ -135,6 +143,19 @@ const createMainTextBlock = (
   createdAt: overrides.createdAt ?? new Date(2024, 0, 1, 0, 0, blockCounter).toISOString(),
   status: overrides.status ?? MessageBlockStatus.SUCCESS,
   content: overrides.content ?? '',
+  ...overrides
+})
+
+const createToolBlock = (
+  messageId: string,
+  overrides: Partial<Omit<ToolMessageBlock, 'type' | 'messageId'>> = {}
+): ToolMessageBlock => ({
+  id: overrides.id ?? `tool-block-${++blockCounter}`,
+  messageId,
+  type: MessageBlockType.TOOL,
+  toolId: overrides.toolId ?? 'deepseek_web_search',
+  createdAt: overrides.createdAt ?? new Date(2024, 0, 1, 0, 0, blockCounter).toISOString(),
+  status: overrides.status ?? MessageBlockStatus.SUCCESS,
   ...overrides
 })
 
@@ -282,6 +303,95 @@ describe('messageConverter', () => {
           { type: 'reasoning', text: 'Let me think...' },
           { type: 'text', text: 'Here is my answer' }
         ]
+      })
+    })
+
+    it('replays DeepSeek web_search_call items with provider metadata', async () => {
+      const model = createModel({ id: 'deepseek-flash', provider: 'deepseek' })
+      const message = createMessage('assistant')
+      const webSearchCall = {
+        type: 'web_search_call',
+        id: 'srvtoolu_test',
+        status: 'completed',
+        kind: 'search',
+        action: {
+          type: 'search',
+          queries: ['DeepSeek V4.1'],
+          sources: [{ type: 'url', url: 'https://example.com/news', title: 'Example News' }]
+        },
+        signature: 'signature-to-preserve'
+      }
+      message.__mockContent = 'DeepSeek V4.1 is documented.'
+      message.__mockToolBlocks = [
+        createToolBlock(message.id, {
+          metadata: {
+            rawMcpToolResponse: {
+              id: 'srvtoolu_test',
+              tool: {
+                id: 'srvtoolu_test',
+                name: 'deepseek_web_search',
+                description: 'deepseek_web_search',
+                type: 'provider'
+              },
+              arguments: {},
+              status: 'done',
+              response: { status: 'completed' },
+              toolCallId: 'srvtoolu_test',
+              providerMetadata: { deepseek: { webSearchCall } }
+            } as any
+          }
+        })
+      ]
+
+      const result = await convertMessageToSdkParam(message, false, model)
+
+      expect(result).toEqual({
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: 'srvtoolu_test',
+            toolName: 'deepseek_web_search',
+            input: '{}',
+            providerExecuted: true,
+            providerOptions: { deepseek: { webSearchCall } }
+          },
+          { type: 'text', text: 'DeepSeek V4.1 is documented.' }
+        ]
+      })
+    })
+
+    it('does not leak DeepSeek web search replay items to other providers', async () => {
+      const model = createModel()
+      const message = createMessage('assistant')
+      message.__mockContent = 'Answer after switching providers.'
+      message.__mockToolBlocks = [
+        createToolBlock(message.id, {
+          metadata: {
+            rawMcpToolResponse: {
+              id: 'srvtoolu_test',
+              tool: {
+                id: 'srvtoolu_test',
+                name: 'deepseek_web_search',
+                description: 'deepseek_web_search',
+                type: 'provider'
+              },
+              arguments: {},
+              status: 'done',
+              toolCallId: 'srvtoolu_test',
+              providerMetadata: {
+                deepseek: { webSearchCall: { type: 'web_search_call', id: 'srvtoolu_test', status: 'completed' } }
+              }
+            } as any
+          }
+        })
+      ]
+
+      const result = await convertMessageToSdkParam(message, false, model)
+
+      expect(result).toEqual({
+        role: 'assistant',
+        content: [{ type: 'text', text: 'Answer after switching providers.' }]
       })
     })
 
