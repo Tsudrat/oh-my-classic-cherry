@@ -21,11 +21,16 @@ async function readStream(stream: ReadableStream<any>) {
   return chunks
 }
 
-function geminiSse(parts: Array<Record<string, unknown>>) {
-  return `data: ${JSON.stringify({
-    candidates: [{ content: { role: 'model', parts }, index: 0, finishReason: 'STOP' }],
-    usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 }
-  })}\n\n`
+function geminiRunEnvelope(parts: Array<Record<string, unknown>>) {
+  return JSON.stringify({
+    success: true,
+    result: {
+      candidates: [{ content: { role: 'model', parts }, index: 0, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 }
+    },
+    errors: [],
+    messages: []
+  })
 }
 
 function anthropicSse() {
@@ -67,35 +72,6 @@ function anthropicSse() {
   )
 }
 
-function chatCompletionSse() {
-  const chunk = (data: unknown) => `data: ${JSON.stringify(data)}\n\n`
-  return (
-    chunk({
-      id: 'x',
-      object: 'chat.completion.chunk',
-      created: 1,
-      model: 'google/gemini-3-flash',
-      choices: [{ index: 0, delta: { role: 'assistant', reasoning_content: 'think' }, finish_reason: null }]
-    }) +
-    chunk({
-      id: 'x',
-      object: 'chat.completion.chunk',
-      created: 1,
-      model: 'google/gemini-3-flash',
-      choices: [{ index: 0, delta: { content: 'hi' }, finish_reason: null }]
-    }) +
-    chunk({
-      id: 'x',
-      object: 'chat.completion.chunk',
-      created: 1,
-      model: 'google/gemini-3-flash',
-      choices: [{ index: 0, delta: {}, finish_reason: 'stop' }],
-      usage: { prompt_tokens: 1, completion_tokens: 2, total_tokens: 3 }
-    }) +
-    'data: [DONE]\n\n'
-  )
-}
-
 describe('cloudflare provider', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -117,21 +93,24 @@ describe('cloudflare provider', () => {
     const chunks = await readStream(result.stream)
 
     expect(calls).toHaveLength(1)
-    expect(calls[0].url).toBe('https://gateway.ai.cloudflare.com/v1/acct/gw/anthropic/v1/messages')
-    expect(headersOf(calls[0].init)['cf-aig-authorization']).toBe('Bearer token')
+    expect(calls[0].url).toBe('https://api.cloudflare.com/client/v4/accounts/acct/ai/v1/messages')
+    expect(headersOf(calls[0].init).authorization).toBe('Bearer token')
+    expect(headersOf(calls[0].init)['cf-aig-gateway-id']).toBe('gw')
+    expect(headersOf(calls[0].init)['x-api-key']).toBeUndefined()
+    expect(headersOf(calls[0].init)['anthropic-version']).toBe('2023-06-01')
     const body = JSON.parse(String(calls[0].init?.body))
-    expect(body.model).toBe('claude-opus-4-8')
+    expect(body.model).toBe('anthropic/claude-opus-4.8')
     expect(body.thinking).toEqual({ type: 'adaptive', display: 'summarized' })
     expect(chunks.some((chunk) => chunk.type === 'reasoning-delta' && chunk.delta === 'think')).toBe(true)
   })
 
-  it('routes Gemini catalog ids through native generate content and keeps thoughts as reasoning', async () => {
+  it('runs Gemini catalog ids through /ai/run in native generate content format', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = []
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       calls.push({ url: String(input), init })
-      return new Response(geminiSse([{ text: 'thinking', thought: true }, { text: 'hi' }]), {
+      return new Response(geminiRunEnvelope([{ text: 'thinking', thought: true }, { text: 'hi' }]), {
         status: 200,
-        headers: { 'content-type': 'text/event-stream' }
+        headers: { 'content-type': 'application/json' }
       })
     })
 
@@ -144,13 +123,42 @@ describe('cloudflare provider', () => {
     const chunks = await readStream(result.stream)
 
     expect(calls).toHaveLength(1)
-    expect(calls[0].url).toBe(
-      'https://gateway.ai.cloudflare.com/v1/acct/gw/google-ai-studio/v1beta/models/gemini-3-flash:streamGenerateContent?alt=sse'
-    )
-    expect(headersOf(calls[0].init)['cf-aig-authorization']).toBe('Bearer token')
+    expect(calls[0].url).toBe('https://api.cloudflare.com/client/v4/accounts/acct/ai/run')
+    expect(headersOf(calls[0].init).authorization).toBe('Bearer token')
+    expect(headersOf(calls[0].init)['cf-aig-gateway-id']).toBe('gw')
     const body = JSON.parse(String(calls[0].init?.body))
-    expect(body.generationConfig.thinkingConfig).toEqual({ includeThoughts: true })
+    expect(body.model).toBe('google/gemini-3-flash')
+    expect(body.input.stream).toBeUndefined()
+    expect(body.input.generationConfig.thinkingConfig).toEqual({ includeThoughts: true })
     expect(chunks.some((chunk) => chunk.type === 'reasoning-delta' && chunk.delta === 'thinking')).toBe(true)
+  })
+
+  it('unwraps non-streaming Gemini /ai/run responses', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init })
+      return new Response(geminiRunEnvelope([{ text: 'thinking', thought: true }, { text: 'hi' }]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      })
+    })
+
+    const provider = createCloudflare({ accountId: 'acct', apiToken: 'token', gatewayId: 'gw' })
+    const model = provider.languageModel('google/gemini-3-flash')
+    const result = await model.doGenerate({
+      prompt,
+      providerOptions: { google: { thinkingConfig: { includeThoughts: true } } }
+    })
+
+    expect(calls).toHaveLength(1)
+    const body = JSON.parse(String(calls[0].init?.body))
+    expect(body.input.stream).toBeUndefined()
+    expect(result.content).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'reasoning', text: 'thinking' }),
+        expect.objectContaining({ type: 'text', text: 'hi' })
+      ])
+    )
   })
 
   it('serializes Cloudflare catalog reasoning and template options for Workers AI models', async () => {
@@ -186,32 +194,5 @@ describe('cloudflare provider', () => {
       chat_template_kwargs: { enable_thinking: true },
       stream: true
     })
-  })
-
-  it('falls back to catalog chat completions before output and preserves reasoning content', async () => {
-    const calls: Array<{ url: string; init?: RequestInit }> = []
-    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      calls.push({ url: String(input), init })
-      if (calls.length === 1) {
-        return new Response(JSON.stringify({ error: 'forbidden' }), {
-          status: 403,
-          headers: { 'content-type': 'application/json' }
-        })
-      }
-      return new Response(chatCompletionSse(), { status: 200, headers: { 'content-type': 'text/event-stream' } })
-    })
-
-    const provider = createCloudflare({ accountId: 'acct', apiToken: 'token', gatewayId: 'gw' })
-    const model = provider.languageModel('google/gemini-3-flash')
-    const result = await model.doStream({ prompt })
-    const chunks = await readStream(result.stream)
-
-    expect(calls).toHaveLength(2)
-    expect(calls[0].url).toContain('/google-ai-studio/')
-    expect(calls[1].url).toBe('https://api.cloudflare.com/client/v4/accounts/acct/ai/v1/chat/completions')
-    expect(headersOf(calls[1].init)['cf-aig-gateway-id']).toBe('gw')
-    const fallbackBody = JSON.parse(String(calls[1].init?.body))
-    expect(fallbackBody.model).toBe('google/gemini-3-flash')
-    expect(chunks.some((chunk) => chunk.type === 'reasoning-delta' && chunk.delta === 'think')).toBe(true)
   })
 })
