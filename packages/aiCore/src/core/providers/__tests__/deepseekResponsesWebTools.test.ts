@@ -168,7 +168,8 @@ describe('wrapDeepSeekResponsesWebSearchModel', () => {
           type: 'search',
           queries: ['DeepSeek'],
           sources: [{ type: 'url', url: 'https://example.com/news', title: 'Example News' }]
-        }
+        },
+        page: { url: 'https://example.com/page', title: 'Example Page' }
       }
       return [
         {
@@ -193,7 +194,12 @@ describe('wrapDeepSeekResponsesWebSearchModel', () => {
 
     const result = await model.doGenerate({} as LanguageModelV4CallOptions)
 
-    expect(result.content.filter((part) => part.type === 'source')).toHaveLength(1)
+    const sources = result.content.filter((part) => part.type === 'source')
+    expect(sources).toHaveLength(2)
+    expect(sources).toEqual([
+      expect.objectContaining({ url: 'https://example.com/news' }),
+      expect.objectContaining({ url: 'https://example.com/page' })
+    ])
   })
 
   it('inserts source parts into streams after provider-executed web search results', async () => {
