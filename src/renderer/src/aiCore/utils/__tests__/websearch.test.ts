@@ -352,6 +352,14 @@ describe('websearch utils', () => {
       })
     })
 
+    describe('deepseek-responses provider', () => {
+      it('should return an empty activation config for the server-side web tool', () => {
+        expect(buildProviderBuiltinWebSearchConfig('deepseek-responses', defaultWebSearchConfig)).toEqual({
+          'deepseek-responses': {}
+        })
+      })
+    })
+
     describe('unsupported provider', () => {
       it('should return empty object for unsupported provider', () => {
         const result = buildProviderBuiltinWebSearchConfig('unsupported', defaultWebSearchConfig)

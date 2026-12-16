@@ -10,6 +10,7 @@ const providerCases = [
   { id: 'cherryin', settings: { apiKey: 'test-key' } },
   { id: 'cherryin-chat', settings: { apiKey: 'test-key' } },
   { id: 'deepseek', settings: { apiKey: 'test-key' } },
+  { id: 'deepseek-responses', settings: { apiKey: 'test-key' } },
   { id: 'google', settings: { apiKey: 'test-key' } },
   {
     id: 'openai-compatible',

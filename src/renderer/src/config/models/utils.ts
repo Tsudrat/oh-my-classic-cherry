@@ -234,6 +234,24 @@ export const isDeepSeekModel = (model?: Model): boolean => {
   return modelId.includes('deepseek') || modelName.includes('deepseek')
 }
 
+const DEEPSEEK_RESPONSES_MODEL_IDS = new Set(['deepseek-flash', 'deepseek-v4-pro'])
+
+/**
+ * Whether a first-party DeepSeek model should use the official Responses API.
+ * `endpoint_type` lets migrated/newly added models opt in explicitly; the id
+ * fallback covers existing persisted copies of the built-in system models.
+ */
+export const isDeepSeekResponsesModel = (model?: Model): boolean => {
+  if (!model || model.provider !== SystemProviderIds.deepseek) {
+    return false
+  }
+
+  if (model.endpoint_type !== undefined) {
+    return model.endpoint_type === 'openai-response'
+  }
+  return DEEPSEEK_RESPONSES_MODEL_IDS.has(getLowerBaseModelName(model.id, '/'))
+}
+
 const NOT_SUPPORT_TEXT_DELTA_MODEL_REGEX = new RegExp('qwen-mt-(?:turbo|plus)')
 
 export const isNotSupportTextDeltaModel = (model: Model): boolean => {

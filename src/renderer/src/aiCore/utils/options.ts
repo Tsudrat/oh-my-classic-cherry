@@ -165,7 +165,7 @@ export function buildProviderOptions(
   providerOptions: Record<string, Record<string, JSONValue>>
   standardParams: Partial<Record<AiSdkParam, any>>
 } {
-  const rawProviderId = getAiSdkProviderId(actualProvider)
+  const rawProviderId = getAiSdkProviderId(actualProvider, model)
   logger.debug('buildProviderOptions', { assistant, model, actualProvider, capabilities, rawProviderId })
   // 构建 provider 特定的选项
   let providerSpecificOptions: Record<string, any> = {}
@@ -212,19 +212,23 @@ export function buildProviderOptions(
     case 'deepseek':
     case 'openrouter':
     case 'openai-compatible':
-    default:
+    default: {
+      // DeepSeek Responses is an omcc routing variant, but the upstream SDK's
+      // providerOptions namespace remains `deepseek` (`deepseek.responses`).
+      const providerOptionsId = rawProviderId === 'deepseek-responses' ? 'deepseek' : rawProviderId
       // 对于其他 provider，使用通用的构建逻辑
-      providerSpecificOptions = buildGenericProviderOptions(rawProviderId, assistant, model, capabilities)
+      providerSpecificOptions = buildGenericProviderOptions(providerOptionsId, assistant, model, capabilities)
       // Merge serviceTier and textVerbosity
       providerSpecificOptions = {
         ...providerSpecificOptions,
-        [rawProviderId]: {
-          ...providerSpecificOptions[rawProviderId],
+        [providerOptionsId]: {
+          ...providerSpecificOptions[providerOptionsId],
           serviceTier,
           textVerbosity
         }
       }
       break
+    }
   }
   logger.debug('Built providerSpecificOptions', { providerSpecificOptions })
   /**

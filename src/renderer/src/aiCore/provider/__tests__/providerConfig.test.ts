@@ -725,6 +725,78 @@ describe('providerToAiSdkConfig', () => {
     })
   })
 
+  describe('DeepSeek builder', () => {
+    it('routes Responses-capable built-in models to the root Responses API host', async () => {
+      const provider = formatProviderApiHost(
+        makeProvider({
+          id: 'deepseek',
+          type: 'openai',
+          apiHost: 'https://api.deepseek.com'
+        })
+      )
+
+      const config = (await providerToAiSdkConfig(
+        provider,
+        makeModel('deepseek-flash', provider.id)
+      )) as ProviderConfig<'deepseek-responses'>
+
+      expect(config.providerId).toBe('deepseek-responses')
+      expect(config.providerSettings.baseURL).toBe('https://api.deepseek.com')
+    })
+
+    it('preserves custom proxy hosts for compatible Responses endpoints', async () => {
+      const provider = formatProviderApiHost(
+        makeProvider({
+          id: 'deepseek',
+          type: 'openai',
+          apiHost: 'https://proxy.example.com/v1#'
+        })
+      )
+
+      const config = (await providerToAiSdkConfig(
+        provider,
+        makeModel('deepseek-flash', provider.id)
+      )) as ProviderConfig<'deepseek-responses'>
+
+      expect(config.providerId).toBe('deepseek-responses')
+      expect(config.providerSettings.baseURL).toBe('https://proxy.example.com/v1')
+    })
+
+    it('lets a trailing-hash proxy host use the root Responses path', async () => {
+      const provider = formatProviderApiHost(
+        makeProvider({
+          id: 'deepseek',
+          type: 'openai',
+          apiHost: 'https://proxy.example.com#'
+        })
+      )
+
+      const config = (await providerToAiSdkConfig(
+        provider,
+        makeModel('deepseek-flash', provider.id)
+      )) as ProviderConfig<'deepseek-responses'>
+
+      expect(config.providerId).toBe('deepseek-responses')
+      expect(config.providerSettings.baseURL).toBe('https://proxy.example.com')
+    })
+
+    it('keeps chat-only DeepSeek models on the chat-compatible host', async () => {
+      const provider = makeProvider({
+        id: 'deepseek',
+        type: 'openai',
+        apiHost: 'https://api.deepseek.com/v1'
+      })
+
+      const config = (await providerToAiSdkConfig(
+        provider,
+        makeModel('deepseek-v4-flash', provider.id)
+      )) as ProviderConfig<'deepseek'>
+
+      expect(config.providerId).toBe('deepseek')
+      expect(config.providerSettings.baseURL).toBe('https://api.deepseek.com/v1')
+    })
+  })
+
   describe('Azure builder', () => {
     it('uses deployment-based URLs for date-format apiVersion', async () => {
       const provider = makeProvider({
