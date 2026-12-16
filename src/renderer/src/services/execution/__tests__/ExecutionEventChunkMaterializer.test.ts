@@ -47,6 +47,55 @@ describe('ExecutionEventChunkMaterializer', () => {
     })
   })
 
+  it('preserves final-step usage separately from cumulative tool-loop usage', () => {
+    const chunks: Chunk[] = []
+    const materializer = new ExecutionEventChunkMaterializer((chunk) => chunks.push(chunk))
+    const baseEvent = {
+      executionId: 'execution-1',
+      messageId: 'message-1',
+      topicId: 'topic-1'
+    }
+
+    materializer.emit({
+      ...baseEvent,
+      type: 'step-finished',
+      stepId: 'step-1',
+      sequence: 1,
+      finishReason: 'tool-calls',
+      usage: { inputTokens: 1000, outputTokens: 100, totalTokens: 1100 }
+    })
+    materializer.emit({
+      ...baseEvent,
+      type: 'step-finished',
+      stepId: 'step-2',
+      sequence: 2,
+      finishReason: 'stop',
+      usage: {
+        inputTokens: 1200,
+        outputTokens: 50,
+        totalTokens: 1250,
+        inputTokenDetails: { cacheReadTokens: 1100 }
+      }
+    })
+    materializer.emit({
+      ...baseEvent,
+      type: 'execution-finished',
+      sequence: 3,
+      finishReason: 'stop',
+      usage: { inputTokens: 2200, outputTokens: 150, totalTokens: 2350 }
+    })
+
+    const complete = chunks.find((chunk) => chunk.type === ChunkType.LLM_RESPONSE_COMPLETE)
+    expect(complete?.response?.usage).toMatchObject({
+      prompt_tokens: 2200,
+      completion_tokens: 150,
+      total_tokens: 2350,
+      last_step_prompt_tokens: 1200,
+      last_step_completion_tokens: 50,
+      last_step_cached_tokens: 1100
+    })
+  })
+
   it('falls back to input plus output when total usage is absent', () => {
     const chunks: Chunk[] = []
     const materializer = new ExecutionEventChunkMaterializer((chunk) => chunks.push(chunk))

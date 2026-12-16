@@ -156,6 +156,7 @@ export interface NextContextEstimate {
   draftTokens: number
   messageCount: number
   contextWindow?: number
+  cacheHitRate?: number
   anchored: boolean
 }
 
@@ -299,6 +300,21 @@ function findAnchorUserIndex(messages: Message[], assistantIndex: number): numbe
   return -1
 }
 
+function getAnchorPromptTokens(usage: Usage | undefined): number {
+  return usage?.last_step_prompt_tokens ?? usage?.prompt_tokens ?? 0
+}
+
+function getAnchorCompletionTokens(usage: Usage | undefined): number {
+  return usage?.last_step_completion_tokens ?? usage?.completion_tokens ?? 0
+}
+
+function getCacheHitRate(usage: Usage | undefined): number | undefined {
+  const promptTokens = usage?.last_step_prompt_tokens ?? usage?.prompt_tokens
+  const cachedTokens = usage?.last_step_cached_tokens ?? usage?.prompt_tokens_details?.cached_tokens
+  if (!promptTokens || cachedTokens === undefined) return undefined
+  return cachedTokens / promptTokens
+}
+
 /**
  * Estimates the prompt shape of the next real request using the same UI-message
  * pipeline as sending. When a previous response reported real prompt usage, that
@@ -326,11 +342,12 @@ export async function estimateNextContextUsage({
 
   let systemTokens = estimateTextTokens(assistant.prompt ?? '')
   let historyTokens = 0
+  let cacheHitRate: number | undefined
   let anchored = false
 
   const anchorIndex = selectedMessages.findLastIndex(
     (message) =>
-      message.role === 'assistant' && (message.usage?.prompt_tokens ?? 0) > 0 && !message.usage?.estimated_prompt
+      message.role === 'assistant' && getAnchorPromptTokens(message.usage) > 0 && !message.usage?.estimated_prompt
   )
 
   if (anchorIndex !== -1) {
@@ -342,7 +359,8 @@ export async function estimateNextContextUsage({
     const prefixTokenCounts = await Promise.all(prefixMessages.map((message) => estimateMessageContextTokens(message)))
     const prefixTokens = prefixTokenCounts.reduce((sum, tokens) => sum + tokens, 0)
 
-    let anchorPromptTokens = anchor.usage?.prompt_tokens ?? 0
+    let anchorPromptTokens = getAnchorPromptTokens(anchor.usage)
+    cacheHitRate = getCacheHitRate(anchor.usage)
     const originalAnchorIndex = messages.findIndex((message) => message.id === anchor.id)
     const originalAnchorUserIndex = originalAnchorIndex === -1 ? -1 : findAnchorUserIndex(messages, originalAnchorIndex)
     if (originalAnchorUserIndex !== -1) {
@@ -361,9 +379,10 @@ export async function estimateNextContextUsage({
 
     systemTokens = Math.max(anchorPromptTokens - prefixTokens, 0)
     historyTokens += prefixTokens
+    const anchorCompletionTokens = getAnchorCompletionTokens(anchor.usage)
     historyTokens +=
-      anchor.usage?.completion_tokens && anchor.usage.completion_tokens > 0
-        ? anchor.usage.completion_tokens + MESSAGE_FORMAT_TOKENS
+      anchorCompletionTokens > 0
+        ? anchorCompletionTokens + MESSAGE_FORMAT_TOKENS
         : await estimateMessageContextTokens(anchor)
 
     for (const message of selectedMessages.slice(anchorIndex + 1)) {
@@ -382,6 +401,7 @@ export async function estimateNextContextUsage({
     draftTokens,
     messageCount: selectedMessages.length + (hasDraft ? 1 : 0),
     contextWindow: resolveContextWindow(targetModels?.length ? targetModels : assistant.model ? [assistant.model] : []),
+    cacheHitRate,
     anchored
   }
 }

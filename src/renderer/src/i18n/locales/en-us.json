@@ -435,6 +435,7 @@
         "tip": "Context / Max Context"
       },
       "context_estimate": {
+        "cache_hit_rate": "Last cache hit",
         "context_window": "Context window",
         "draft": "Draft",
         "history": "History",

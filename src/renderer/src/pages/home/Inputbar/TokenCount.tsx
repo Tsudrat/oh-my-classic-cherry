@@ -56,6 +56,8 @@ const TokenCount: FC<Props> = ({ estimate, maxContextCount }) => {
       {detailRow(t('chat.input.context_estimate.system_tools'), formatTokens(estimate.systemTokens), true)}
       {detailRow(t('chat.input.context_estimate.history'), formatTokens(estimate.historyTokens), true)}
       {detailRow(t('chat.input.context_estimate.draft'), formatTokens(estimate.draftTokens), true)}
+      {estimate.cacheHitRate !== undefined &&
+        detailRow(t('chat.input.context_estimate.cache_hit_rate'), `${Math.round(estimate.cacheHitRate * 100)}%`)}
       <Divider style={{ margin: '3px 0' }} />
       {detailRow(
         t('chat.input.context_estimate.context_window'),

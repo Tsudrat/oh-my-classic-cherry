@@ -232,4 +232,43 @@ describe('estimateNextContextUsage', () => {
     expect(estimate.contextWindow).toBe(800)
     expect(estimate.anchored).toBe(true)
   })
+
+  it('uses final-step usage instead of cumulative tool-loop usage as the anchor', async () => {
+    const topicId = 'topic-1'
+    const assistantId = 'assistant-1'
+    const userBlock = createMainTextBlock('user-1', 'Use search', { status: MessageBlockStatus.SUCCESS })
+    const user = createMessage('user', topicId, assistantId, { id: 'user-1', blocks: [userBlock.id] })
+    const assistantBlock = createMainTextBlock('assistant-1', 'Final answer', { status: MessageBlockStatus.SUCCESS })
+    const assistantMessage = createMessage('assistant', topicId, assistantId, {
+      id: 'assistant-1',
+      askId: 'user-1',
+      blocks: [assistantBlock.id],
+      usage: {
+        prompt_tokens: 2200,
+        completion_tokens: 150,
+        total_tokens: 2350,
+        last_step_prompt_tokens: 1200,
+        last_step_completion_tokens: 50,
+        last_step_cached_tokens: 1100
+      }
+    })
+
+    mockStore.dispatch(messageBlocksSlice.actions.upsertOneBlock(userBlock))
+    mockStore.dispatch(messageBlocksSlice.actions.upsertOneBlock(assistantBlock))
+
+    const estimate = await estimateNextContextUsage({
+      assistant: {
+        id: assistantId,
+        prompt: 'system',
+        model: { id: 'model-a', provider: 'provider-a', contextWindow: 1000 }
+      } as any,
+      messages: [user, assistantMessage],
+      draft: { content: 'next' }
+    })
+
+    const expectedDraftTokens = estimateTextTokens('next') + 4
+    expect(estimate.totalTokens).toBe(1200 + 50 + 4 + expectedDraftTokens)
+    expect(estimate.cacheHitRate).toBeCloseTo(1100 / 1200)
+    expect(estimate.anchored).toBe(true)
+  })
 })
