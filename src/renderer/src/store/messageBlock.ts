@@ -280,14 +280,25 @@ export const formatCitationsFromBlock = (block: CitationMessageBlock | undefined
         break
       case WEB_SEARCH_SOURCE.AISDK:
         formattedCitations =
-          (block.response?.results as AISDKWebSearchResult[])?.map((result, index) => ({
-            number: index + 1,
-            url: result.url,
-            title: result.title || new URL(result.url).hostname,
-            showFavicon: true,
-            type: 'websearch',
-            providerMetadata: result?.providerMetadata
-          })) || []
+          (block.response?.results as AISDKWebSearchResult[])?.map((result, index) => {
+            const deepseekMetadata = result.providerMetadata?.deepseek as { snippet?: unknown } | undefined
+            let hostname: string | undefined
+            try {
+              hostname = new URL(result.url).hostname
+            } catch {
+              hostname = result.url
+            }
+            return {
+              number: index + 1,
+              url: result.url,
+              title: result.title || hostname,
+              hostname,
+              content: typeof deepseekMetadata?.snippet === 'string' ? deepseekMetadata.snippet : undefined,
+              showFavicon: true,
+              type: 'websearch',
+              providerMetadata: result?.providerMetadata
+            }
+          }) || []
         break
     }
   }
