@@ -87,6 +87,15 @@ function appendMetadata(metadata: Record<string, JSONValue>, source: Record<stri
   }
 }
 
+function isWebSourceUrl(url: string): boolean {
+  try {
+    const protocol = new URL(url).protocol
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function sourcePartsFromToolResult(
   part: LanguageModelV4ToolResult,
   webSearchCall: Record<string, unknown> | undefined,
@@ -99,7 +108,8 @@ function sourcePartsFromToolResult(
 
   if (Array.isArray(rawSources)) {
     for (const rawSource of rawSources) {
-      if (!isRecord(rawSource) || typeof rawSource.url !== 'string' || seenUrls.has(rawSource.url)) continue
+      if (!isRecord(rawSource) || typeof rawSource.url !== 'string' || !isWebSourceUrl(rawSource.url)) continue
+      if (seenUrls.has(rawSource.url)) continue
       const metadata: Record<string, JSONValue> = {}
       appendMetadata(metadata, rawSource, ['snippet', 'site_name', 'site_icon', 'published_at', 'image_url'])
       output.push({
@@ -115,7 +125,7 @@ function sourcePartsFromToolResult(
   }
 
   const page = webSearchCall && isRecord(webSearchCall.page) ? webSearchCall.page : undefined
-  if (page && typeof page.url === 'string' && !seenUrls.has(page.url)) {
+  if (page && typeof page.url === 'string' && isWebSourceUrl(page.url) && !seenUrls.has(page.url)) {
     const metadata: Record<string, JSONValue> = {}
     appendMetadata(metadata, page, ['published_at'])
     output.push({
