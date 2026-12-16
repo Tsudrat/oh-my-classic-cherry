@@ -81,7 +81,7 @@ vi.mock('@renderer/hooks/useSettings', () => ({
 }))
 
 import { getProviderByModel } from '@renderer/services/AssistantService'
-import type { Model, Provider } from '@renderer/types'
+import type { Assistant, Model, Provider } from '@renderer/types'
 import { SystemProviderIds } from '@renderer/types'
 
 import { isOpenAIDeepResearchModel } from '../openai'
@@ -92,7 +92,8 @@ import {
   isOpenAIWebSearchChatCompletionOnlyModel,
   isOpenAIWebSearchModel,
   isOpenRouterBuiltInWebSearchModel,
-  isWebSearchModel
+  isWebSearchModel,
+  shouldUseDeepSeekResponsesWebSearch
 } from '../websearch'
 
 const createModel = (overrides: Partial<Model> = {}): Model => ({
@@ -225,6 +226,26 @@ describe('websearch helpers', () => {
 
       providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai' }))
       expect(isWebSearchModel(createModel({ id: 'deepseek-v4-flash', provider: 'deepseek' }))).toBe(false)
+    })
+
+    it('activates DeepSeek Responses only when built-in web search is requested', () => {
+      providerMock.mockReturnValue(createProvider({ id: SystemProviderIds.deepseek, type: 'openai' }))
+      const model = createModel({ id: 'deepseek-flash', provider: 'deepseek' })
+
+      expect(shouldUseDeepSeekResponsesWebSearch({ enableWebSearch: true } as Assistant, model)).toBe(true)
+      expect(shouldUseDeepSeekResponsesWebSearch({ enableWebSearch: false } as Assistant, model)).toBe(false)
+      expect(
+        shouldUseDeepSeekResponsesWebSearch(
+          { enableWebSearch: true, webSearchProviderId: 'tavily' } as Assistant,
+          model
+        )
+      ).toBe(false)
+      expect(
+        shouldUseDeepSeekResponsesWebSearch(
+          { enableWebSearch: true } as Assistant,
+          createModel({ id: 'deepseek-v4-flash', provider: 'deepseek' })
+        )
+      ).toBe(false)
     })
 
     it('supports OpenAI-compatible or new API providers for Gemini/OpenAI models', () => {

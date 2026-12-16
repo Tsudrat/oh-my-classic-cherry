@@ -343,7 +343,7 @@ describe('messageConverter', () => {
         })
       ]
 
-      const result = await convertMessageToSdkParam(message, false, model)
+      const result = await convertMessageToSdkParam(message, false, model, true)
 
       expect(result).toEqual({
         role: 'assistant',
@@ -361,10 +361,10 @@ describe('messageConverter', () => {
       })
     })
 
-    it('does not leak DeepSeek web search replay items to other providers', async () => {
-      const model = createModel()
+    it('does not replay DeepSeek web search items when the Responses route is inactive', async () => {
+      const model = createModel({ id: 'deepseek-flash', provider: 'deepseek' })
       const message = createMessage('assistant')
-      message.__mockContent = 'Answer after switching providers.'
+      message.__mockContent = 'Answer with search disabled.'
       message.__mockToolBlocks = [
         createToolBlock(message.id, {
           metadata: {
@@ -391,7 +391,7 @@ describe('messageConverter', () => {
 
       expect(result).toEqual({
         role: 'assistant',
-        content: [{ type: 'text', text: 'Answer after switching providers.' }]
+        content: [{ type: 'text', text: 'Answer with search disabled.' }]
       })
     })
 

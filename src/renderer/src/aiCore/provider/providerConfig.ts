@@ -39,7 +39,7 @@ import { cloneDeep, isEmpty } from 'lodash'
 
 import type { ProviderConfig } from '../types'
 import { COPILOT_DEFAULT_HEADERS } from './constants'
-import { getAiSdkProviderId } from './factory'
+import { type AiSdkProviderRoutingOptions, getAiSdkProviderId } from './factory'
 
 // === Types ===
 
@@ -112,9 +112,10 @@ type ConfigBuilderEntry = {
 
 export function providerToAiSdkConfig(
   actualProvider: Provider,
-  model: Model
+  model: Model,
+  routingOptions: AiSdkProviderRoutingOptions = {}
 ): ProviderConfig | Promise<ProviderConfig> {
-  const aiSdkProviderId = getAiSdkProviderId(actualProvider, model)
+  const aiSdkProviderId = getAiSdkProviderId(actualProvider, model, routingOptions)
   const { baseURL, endpoint } = routeToEndpoint(actualProvider.apiHost)
 
   const ctx: BuilderContext = {

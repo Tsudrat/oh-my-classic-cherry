@@ -6,8 +6,7 @@
 import type { ReasoningPart } from '@ai-sdk/provider-utils'
 import { loggerService } from '@logger'
 import { isVisionModel } from '@renderer/config/models'
-import { isDeepSeekResponsesModel } from '@renderer/config/models/utils'
-import { type Message, type Model, SystemProviderIds } from '@renderer/types'
+import { type Message, type Model } from '@renderer/types'
 import type {
   FileMessageBlock,
   ImageMessageBlock,
@@ -47,7 +46,8 @@ const logger = loggerService.withContext('messageConverter')
 export async function convertMessageToSdkParam(
   message: Message,
   isVisionModel = false,
-  model?: Model
+  model?: Model,
+  replayDeepSeekWebSearch = false
 ): Promise<ModelMessage | ModelMessage[]> {
   const content = getMainTextContent(message)
   const fileBlocks = findFileBlocks(message)
@@ -65,7 +65,8 @@ export async function convertMessageToSdkParam(
       reasoningBlocks,
       mainTextBlocks,
       toolBlocks,
-      model
+      model,
+      replayDeepSeekWebSearch
     )
   }
 }
@@ -253,7 +254,8 @@ async function convertMessageToAssistantModelMessage(
   thinkingBlocks: ThinkingMessageBlock[],
   mainTextBlocks: MainTextMessageBlock[],
   toolBlocks: ToolMessageBlock[],
-  model?: Model
+  model?: Model,
+  replayDeepSeekWebSearch = false
 ): Promise<AssistantModelMessage> {
   const parts: Array<TextPart | ReasoningPart | FilePart | ToolCallPart> = []
 
@@ -265,11 +267,10 @@ async function convertMessageToAssistantModelMessage(
   // Replay DeepSeek provider-executed web search items. DeepSeek restores the
   // server-side search results into context only when the original
   // `web_search_call` item (including extension fields such as kind/signature)
-  // is returned in the next Responses input. Gate this to the DeepSeek
-  // Responses route so switching providers does not leak DeepSeek-specific
+  // is returned in the next Responses input. The caller enables this only
+  // when the current request will use the DeepSeek Responses route, so
+  // switching providers or falling back to chat does not leak DeepSeek-specific
   // tool parts into other APIs.
-  const replayDeepSeekWebSearch = model?.provider === SystemProviderIds.deepseek && isDeepSeekResponsesModel(model)
-
   for (const toolBlock of toolBlocks) {
     const toolResponse = toolBlock.metadata?.rawMcpToolResponse
     if (!replayDeepSeekWebSearch || toolResponse?.tool.type !== 'provider') continue
@@ -372,12 +373,16 @@ async function convertMessageToAssistantModelMessage(
  *
  * The function automatically detects vision model capabilities and adjusts conversion accordingly.
  */
-export async function convertMessagesToSdkMessages(messages: Message[], model: Model): Promise<ModelMessage[]> {
+export async function convertMessagesToSdkMessages(
+  messages: Message[],
+  model: Model,
+  replayDeepSeekWebSearch = false
+): Promise<ModelMessage[]> {
   const sdkMessages: ModelMessage[] = []
   const isVision = isVisionModel(model)
 
   for (const message of messages) {
-    const sdkMessage = await convertMessageToSdkParam(message, isVision, model)
+    const sdkMessage = await convertMessageToSdkParam(message, isVision, model, replayDeepSeekWebSearch)
     sdkMessages.push(...(Array.isArray(sdkMessage) ? sdkMessage : [sdkMessage]))
   }
   // Special handling for vison models
