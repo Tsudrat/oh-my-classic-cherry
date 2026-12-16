@@ -136,6 +136,7 @@ function sourcePartsFromToolResult(
       ...(typeof page.title === 'string' ? { title: page.title } : {}),
       ...(Object.keys(metadata).length > 0 ? { providerMetadata: { deepseek: metadata } } : {})
     })
+    seenUrls.add(page.url)
   }
 
   return output
