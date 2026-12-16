@@ -161,6 +161,63 @@ describe('cloudflare provider', () => {
     )
   })
 
+  it('applies per-call Cloudflare gateway overrides to Anthropic catalog requests', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init })
+      return new Response(anthropicSse(), { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    })
+
+    const provider = createCloudflare({ accountId: 'acct', apiToken: 'token', gatewayId: 'gw' })
+    const model = provider.languageModel('anthropic/claude-opus-4.8')
+    const result = await model.doStream({
+      prompt,
+      providerOptions: {
+        cloudflare: {
+          gateway: { id: 'override-gw', cacheTtl: 60 },
+          skipCache: true,
+          metadata: { tag: 'review', nested: { dropped: true } },
+          retries: { maxAttempts: 2, retryDelayMs: 250, backoff: 'linear' },
+          headers: { 'cf-aig-event-id': 'event-1' }
+        }
+      }
+    })
+    await readStream(result.stream)
+
+    const headers = headersOf(calls[0].init)
+    expect(headers['cf-aig-gateway-id']).toBe('override-gw')
+    expect(headers['cf-aig-cache-ttl']).toBe('60')
+    expect(headers['cf-aig-skip-cache']).toBe('true')
+    expect(headers['cf-aig-metadata']).toBe('{"tag":"review"}')
+    expect(headers['cf-aig-max-attempts']).toBe('2')
+    expect(headers['cf-aig-retry-delay']).toBe('250')
+    expect(headers['cf-aig-backoff']).toBe('linear')
+    expect(headers['cf-aig-event-id']).toBe('event-1')
+  })
+
+  it('preserves per-call Cloudflare gateway overrides on Gemini /ai/run requests', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init })
+      return new Response(geminiRunEnvelope([{ text: 'hi' }]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      })
+    })
+
+    const provider = createCloudflare({ accountId: 'acct', apiToken: 'token', gatewayId: 'gw' })
+    const model = provider.languageModel('google/gemini-3-flash')
+    await model.doGenerate({
+      prompt,
+      providerOptions: { cloudflare: { gateway: 'gemini-override', skipCache: true } }
+    })
+
+    const headers = headersOf(calls[0].init)
+    expect(headers['cf-aig-gateway-id']).toBe('gemini-override')
+    expect(headers['cf-aig-skip-cache']).toBe('true')
+    expect(headers['x-goog-api-key']).toBeUndefined()
+  })
+
   it('serializes Cloudflare catalog reasoning and template options for Workers AI models', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = []
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {

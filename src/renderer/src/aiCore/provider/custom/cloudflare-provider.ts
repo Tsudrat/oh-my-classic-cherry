@@ -111,14 +111,119 @@ function cloudflareRestHeaders(
     Pick<CloudflareProviderSettings, 'headers'>,
   base?: Headers
 ): Headers {
-  const headers = new Headers(base)
-  headers.set('content-type', 'application/json')
+  const headers = new Headers(options.headers)
   if (options.gatewayId) {
     headers.set('cf-aig-gateway-id', options.gatewayId)
   }
-  new Headers(options.headers).forEach((value, name) => headers.set(name, value))
+  if (base) {
+    base.forEach((value, name) => headers.set(name, value))
+  }
+  headers.delete('content-length')
+  headers.delete('x-api-key')
+  headers.delete('x-goog-api-key')
+  headers.delete('cf-aig-authorization')
+  headers.delete('authorization')
+  headers.set('content-type', 'application/json')
   headers.set('authorization', `Bearer ${options.apiToken}`)
   return headers
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function scalarMetadata(value: unknown): Record<string, string | number | boolean | null> | undefined {
+  if (!isRecord(value)) return undefined
+  const metadata: Record<string, string | number | boolean | null> = {}
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === null || typeof entry === 'string' || typeof entry === 'number' || typeof entry === 'boolean') {
+      metadata[key] = entry
+    }
+  }
+  return Object.keys(metadata).length > 0 ? metadata : undefined
+}
+
+function stringHeaders(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {}
+  const headers: Record<string, string> = {}
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === 'string') headers[key] = entry
+  }
+  return headers
+}
+
+const CLOUDFLARE_FLAT_GATEWAY_KEYS = [
+  'byokAlias',
+  'cacheKey',
+  'cacheTtl',
+  'collectLog',
+  'eventId',
+  'id',
+  'metadata',
+  'requestTimeoutMs',
+  'retries',
+  'skipCache',
+  'zdr'
+] as const
+
+function cloudflareGatewayOverrideHeaders(providerOptions: unknown): Record<string, string> {
+  const bag = isRecord(providerOptions) && isRecord(providerOptions.cloudflare) ? providerOptions.cloudflare : undefined
+  if (!bag) return {}
+
+  const rawGateway = bag.gateway
+  const gateway: Record<string, unknown> =
+    typeof rawGateway === 'string' ? { id: rawGateway } : isRecord(rawGateway) ? { ...rawGateway } : {}
+  for (const key of CLOUDFLARE_FLAT_GATEWAY_KEYS) {
+    if (bag[key] !== undefined) gateway[key] = bag[key]
+  }
+
+  const headers: Record<string, string> = {}
+  if (typeof gateway.id === 'string') headers['cf-aig-gateway-id'] = gateway.id
+  if (typeof gateway.cacheTtl === 'number') headers['cf-aig-cache-ttl'] = String(gateway.cacheTtl)
+  if (typeof gateway.skipCache === 'boolean') headers['cf-aig-skip-cache'] = String(gateway.skipCache)
+  if (typeof gateway.cacheKey === 'string') headers['cf-aig-cache-key'] = gateway.cacheKey
+  const metadata = scalarMetadata(gateway.metadata)
+  if (metadata) headers['cf-aig-metadata'] = JSON.stringify(metadata)
+  if (typeof gateway.collectLog === 'boolean') headers['cf-aig-collect-log'] = String(gateway.collectLog)
+  if (typeof gateway.eventId === 'string') headers['cf-aig-event-id'] = gateway.eventId
+  if (typeof gateway.requestTimeoutMs === 'number') headers['cf-aig-request-timeout'] = String(gateway.requestTimeoutMs)
+
+  if (isRecord(gateway.retries)) {
+    if (typeof gateway.retries.maxAttempts === 'number') {
+      headers['cf-aig-max-attempts'] = String(gateway.retries.maxAttempts)
+    }
+    if (typeof gateway.retries.retryDelayMs === 'number') {
+      headers['cf-aig-retry-delay'] = String(gateway.retries.retryDelayMs)
+    }
+    if (typeof gateway.retries.backoff === 'string') headers['cf-aig-backoff'] = gateway.retries.backoff
+  }
+
+  if (typeof gateway.byokAlias === 'string') headers['cf-aig-byok-alias'] = gateway.byokAlias
+  if (typeof gateway.zdr === 'boolean') headers['cf-aig-zdr'] = String(gateway.zdr)
+
+  return { ...headers, ...stringHeaders(bag.headers) }
+}
+
+type CloudflareLanguageModelCallOptions = Parameters<LanguageModelV4['doGenerate']>[0]
+
+function withCloudflareGatewayOverrides<T extends CloudflareLanguageModelCallOptions>(options: T): T {
+  const overrideHeaders = cloudflareGatewayOverrideHeaders(options.providerOptions)
+  if (Object.keys(overrideHeaders).length === 0) return options
+  return {
+    ...options,
+    headers: { ...overrideHeaders, ...options.headers }
+  }
+}
+
+function wrapCloudflareGatewayOverrideModel(model: LanguageModelV4): LanguageModelV4 {
+  return {
+    specificationVersion: 'v4',
+    provider: model.provider,
+    modelId: model.modelId,
+    supportedUrls: model.supportedUrls,
+    doGenerate: (options) => model.doGenerate(withCloudflareGatewayOverrides(options)),
+    doStream: (options) => model.doStream(withCloudflareGatewayOverrides(options))
+  }
 }
 
 function jsonResponse(value: unknown, response: Response): Response {
@@ -193,9 +298,11 @@ function createCloudflareGeminiRunFetch(
     const request = new Request(input, init)
     const stream = request.url.includes(':streamGenerateContent')
     const body = (await request.json()) as Record<string, unknown>
+    const headers = new Headers(request.headers)
+    headers.set('accept', 'application/json')
     const response = await globalThis.fetch(getCloudflareAiRunUrl(options.accountId), {
       method: 'POST',
-      headers: cloudflareRestHeaders(options, new Headers({ accept: 'application/json' })),
+      headers: cloudflareRestHeaders(options, headers),
       body: JSON.stringify({
         model: catalogModelId,
         input: buildCloudflareGenerateContentRunInput(body)
@@ -240,26 +347,30 @@ export function createCloudflare(options: CloudflareProviderSettings = {}): Clou
     cloudflare(asCloudflareLanguageModelId(modelId), modelOptions)
 
   const createAnthropicCatalogModel = (modelId: string): LanguageModelV4 =>
-    createAnthropic({
-      authToken: options.apiToken ?? '',
-      fetch: createCloudflareAnthropicMessagesFetch(modelId, {
-        accountId: options.accountId ?? '',
-        apiToken: options.apiToken ?? '',
-        gatewayId: options.gatewayId ?? '',
-        headers: options.headers
-      })
-    })(toCloudflareAnthropicNativeModelId(modelId))
+    wrapCloudflareGatewayOverrideModel(
+      createAnthropic({
+        authToken: options.apiToken ?? '',
+        fetch: createCloudflareAnthropicMessagesFetch(modelId, {
+          accountId: options.accountId ?? '',
+          apiToken: options.apiToken ?? '',
+          gatewayId: options.gatewayId ?? '',
+          headers: options.headers
+        })
+      })(toCloudflareAnthropicNativeModelId(modelId))
+    )
 
   const createGeminiCatalogModel = (modelId: string): LanguageModelV4 =>
-    createGoogleGenerativeAI({
-      apiKey: CLOUDFLARE_VENDOR_PLACEHOLDER_KEY,
-      fetch: createCloudflareGeminiRunFetch(modelId, {
-        accountId: options.accountId ?? '',
-        apiToken: options.apiToken ?? '',
-        gatewayId: options.gatewayId ?? '',
-        headers: options.headers
-      })
-    })(toCloudflareGeminiNativeModelId(modelId))
+    wrapCloudflareGatewayOverrideModel(
+      createGoogleGenerativeAI({
+        apiKey: CLOUDFLARE_VENDOR_PLACEHOLDER_KEY,
+        fetch: createCloudflareGeminiRunFetch(modelId, {
+          accountId: options.accountId ?? '',
+          apiToken: options.apiToken ?? '',
+          gatewayId: options.gatewayId ?? '',
+          headers: options.headers
+        })
+      })(toCloudflareGeminiNativeModelId(modelId))
+    )
 
   const createChatModel = (modelId: string): LanguageModelV4 => {
     if (isCloudflareAnthropicModelId(modelId)) {

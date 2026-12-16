@@ -593,11 +593,11 @@ function normalizeCloudflareCatalogOptions(options: Record<string, unknown>): Re
 }
 
 /**
- * Build Cloudflare providerOptions. Claude and Gemini catalog entries use their
- * native provider dialects on Cloudflare's provider-native gateway path. The
- * empty cloudflare namespace keeps explicitly scoped gateway/custom options
- * available to the pre-output catalog fallback; other catalog models use
- * Cloudflare's chat-completions option namespace directly.
+ * Build Cloudflare providerOptions. Claude and Gemini catalog entries use
+ * vendor-native dialects over Cloudflare's native catalog routes. The empty
+ * cloudflare namespace keeps explicitly scoped gateway/custom options available
+ * to those routes; other catalog models use Cloudflare's chat-completions
+ * option namespace directly.
  */
 function buildCloudflareProviderOptions(
   assistant: Assistant,
