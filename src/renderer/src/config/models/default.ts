@@ -517,7 +517,6 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
       provider: 'deepseek',
       name: 'deepseek-flash',
       group: 'DeepSeek',
-      endpoint_type: 'openai-response',
       capabilities: [{ type: 'text' }, { type: 'vision' }, { type: 'function_calling' }]
     },
     {
@@ -545,7 +544,6 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
       provider: 'deepseek',
       name: 'deepseek-v4-pro',
       group: 'DeepSeek',
-      endpoint_type: 'openai-response',
       capabilities: [{ type: 'text' }, { type: 'function_calling' }]
     }
   ],
