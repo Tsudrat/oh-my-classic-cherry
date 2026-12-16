@@ -39,6 +39,16 @@ function webSearchParts(): LanguageModelV4Content[] {
           type: 'url',
           url: 'https://example.com/news',
           title: 'Duplicate Example News'
+        },
+        {
+          type: 'url',
+          url: 'file:///etc/passwd',
+          title: 'Local File'
+        },
+        {
+          type: 'url',
+          url: 'not a url',
+          title: 'Invalid URL'
         }
       ]
     }
