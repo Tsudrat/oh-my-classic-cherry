@@ -329,6 +329,21 @@ export function buildProviderOptions(
       }
     }
   }
+  if (rawProviderId === 'cloudflare' && isCloudflareOpenAIResponsesModelId(model.id)) {
+    const openAI = providerSpecificOptions.openai
+    if (openAI?.reasoningEffort === 'minimal') {
+      providerSpecificOptions = {
+        ...providerSpecificOptions,
+        openai: {
+          ...openAI,
+          // Cloudflare's catalog Responses schema does not accept OpenAI's
+          // `minimal` effort tier; low is the nearest supported level.
+          reasoningEffort: 'low'
+        }
+      }
+    }
+  }
+
   logger.debug('Final providerSpecificOptions after merging providerParams', { providerSpecificOptions })
 
   // 返回 AI Core SDK 要求的格式：{ 'providerId': providerOptions } 以及提取的标准参数
