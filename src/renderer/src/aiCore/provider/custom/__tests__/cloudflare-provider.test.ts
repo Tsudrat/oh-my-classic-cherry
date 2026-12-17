@@ -171,18 +171,17 @@ describe('cloudflare provider', () => {
     const chunks = await readStream(result.stream)
 
     expect(calls).toHaveLength(1)
-    expect(calls[0].url).toBe('https://gateway.ai.cloudflare.com/v1/acct/gw/openai/responses')
-    expect(headersOf(calls[0].init)['cf-aig-authorization']).toBe('Bearer token')
-    expect(headersOf(calls[0].init).authorization).toBeUndefined()
-    expect(headersOf(calls[0].init)['cf-aig-gateway-id']).toBeUndefined()
+    expect(calls[0].url).toBe('https://api.cloudflare.com/client/v4/accounts/acct/ai/v1/responses')
+    expect(headersOf(calls[0].init).authorization).toBe('Bearer token')
+    expect(headersOf(calls[0].init)['cf-aig-gateway-id']).toBe('gw')
     const body = JSON.parse(String(calls[0].init?.body))
-    expect(body.model).toBe('gpt-5.5')
+    expect(body.model).toBe('openai/gpt-5.5')
     expect(body.reasoning).toEqual({ effort: 'high', summary: 'detailed' })
     expect(chunks.some((chunk) => chunk.type === 'reasoning-delta' && chunk.delta === 'think')).toBe(true)
     expect(chunks.some((chunk) => chunk.type === 'text-delta' && chunk.delta === 'hi')).toBe(true)
   })
 
-  it('uses per-call gateway overrides in OpenAI Responses native URLs', async () => {
+  it('applies per-call gateway overrides to OpenAI Responses requests', async () => {
     const calls: Array<{ url: string; init?: RequestInit }> = []
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       calls.push({ url: String(input), init })
@@ -200,10 +199,10 @@ describe('cloudflare provider', () => {
       }
     })
 
-    expect(calls[0].url).toBe('https://gateway.ai.cloudflare.com/v1/acct/override-gw/openai/responses')
+    expect(calls[0].url).toBe('https://api.cloudflare.com/client/v4/accounts/acct/ai/v1/responses')
     const headers = headersOf(calls[0].init)
-    expect(headers['cf-aig-authorization']).toBe('Bearer token')
-    expect(headers['cf-aig-gateway-id']).toBeUndefined()
+    expect(headers.authorization).toBe('Bearer token')
+    expect(headers['cf-aig-gateway-id']).toBe('override-gw')
     expect(headers['cf-aig-cache-ttl']).toBe('60')
   })
 

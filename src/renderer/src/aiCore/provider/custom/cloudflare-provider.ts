@@ -273,21 +273,8 @@ function getCloudflareMessagesUrl(accountId: string): string {
   return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/messages`
 }
 
-function getCloudflareOpenAINativeBaseUrl(accountId: string, gatewayId: string): string {
-  return `https://gateway.ai.cloudflare.com/v1/${encodeURIComponent(accountId)}/${encodeURIComponent(gatewayId)}/openai`
-}
-
-function getCloudflareHeaderValue(options: CloudflareLanguageModelCallOptions, name: string): string | undefined {
-  const entry = Object.entries(options.headers ?? {}).find(([key]) => key.toLowerCase() === name)
-  return typeof entry?.[1] === 'string' ? entry[1] : undefined
-}
-
-function withoutCloudflareHeader<T extends CloudflareLanguageModelCallOptions>(options: T, name: string): T {
-  if (!options.headers) return options
-  return {
-    ...options,
-    headers: Object.fromEntries(Object.entries(options.headers).filter(([key]) => key.toLowerCase() !== name))
-  }
+function getCloudflareOpenAIBaseUrl(accountId: string): string {
+  return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1`
 }
 
 /**
@@ -366,12 +353,11 @@ function createCloudflareGeminiRunFetch(
  *
  * Other catalog ids run through Cloudflare's chat-completions compatibility
  * layer. Claude uses Cloudflare's Anthropic-compatible `/ai/v1/messages`
+ * endpoint, OpenAI reasoning models use the OpenAI-compatible `/ai/v1/responses`
  * endpoint, and Gemini uses the universal `/ai/run` API in Google's native
- * Generate Content format. OpenAI reasoning models use the provider-native
- * OpenAI Responses gateway endpoint because it preserves the exact Responses
- * schema; that path expects the native OpenAI model id and authenticates
- * gateway access with `cf-aig-authorization` while still supporting BYOK or
- * Unified Billing credentials.
+ * Generate Content format. These catalog routes authenticate through the same
+ * Cloudflare account API token as the rest of this provider while preserving
+ * structured reasoning.
  */
 export function createCloudflare(options: CloudflareProviderSettings = {}): CloudflareProvider {
   const cloudflare = createAI({
@@ -412,33 +398,22 @@ export function createCloudflare(options: CloudflareProviderSettings = {}): Clou
     )
 
   const createOpenAICatalogModel = (modelId: string): LanguageModelV4 => {
-    const nativeModelId = toCloudflareOpenAINativeModelId(modelId)
-    const defaultGatewayId = options.gatewayId || CLOUDFLARE_DEFAULT_GATEWAY_ID
-    const createNativeModel = (gatewayId: string) =>
-      new OpenAIResponsesLanguageModel(nativeModelId, {
-        provider: 'openai.responses',
-        url: ({ path }) => `${getCloudflareOpenAINativeBaseUrl(options.accountId ?? '', gatewayId)}${path}`,
-        headers: () => ({
-          ...options.headers,
-          'cf-aig-authorization': `Bearer ${options.apiToken ?? ''}`
-        })
-      })
-    const defaultModel = createNativeModel(defaultGatewayId)
-    const nativeModelForCall = (callOptions: CloudflareLanguageModelCallOptions) => {
-      const gatewayId = getCloudflareHeaderValue(callOptions, CLOUDFLARE_GATEWAY_ID_HEADER)?.trim() || defaultGatewayId
-      return gatewayId === defaultGatewayId ? defaultModel : createNativeModel(gatewayId)
-    }
-    const withoutGatewaySelector = <T extends CloudflareLanguageModelCallOptions>(callOptions: T): T =>
-      withoutCloudflareHeader(callOptions, CLOUDFLARE_GATEWAY_ID_HEADER)
-
-    return wrapCloudflareGatewayOverrideModel({
-      specificationVersion: 'v4',
-      provider: defaultModel.provider,
-      modelId: defaultModel.modelId,
-      supportedUrls: defaultModel.supportedUrls,
-      doGenerate: (callOptions) => nativeModelForCall(callOptions).doGenerate(withoutGatewaySelector(callOptions)),
-      doStream: (callOptions) => nativeModelForCall(callOptions).doStream(withoutGatewaySelector(callOptions))
+    const baseURL = getCloudflareOpenAIBaseUrl(options.accountId ?? '')
+    const gatewayId = options.gatewayId || CLOUDFLARE_DEFAULT_GATEWAY_ID
+    const headers = (): Record<string, string> => ({
+      ...options.headers,
+      [CLOUDFLARE_GATEWAY_ID_HEADER]: gatewayId,
+      authorization: `Bearer ${options.apiToken ?? ''}`
     })
+
+    return wrapCloudflareGatewayOverrideModel(
+      new OpenAIResponsesLanguageModel(toCloudflareOpenAINativeModelId(modelId), {
+        provider: 'openai.responses',
+        url: ({ path }) => `${baseURL}${path}`,
+        headers,
+        requestModelId: modelId
+      })
+    )
   }
 
   const createChatModel = (modelId: string): LanguageModelV4 => {
