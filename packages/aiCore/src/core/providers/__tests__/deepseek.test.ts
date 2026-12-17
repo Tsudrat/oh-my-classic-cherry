@@ -253,16 +253,32 @@ describe('DeepSeek provider', () => {
     }
     const events = [
       { type: 'response.created', response: { id: 'resp_stream', model: 'deepseek-flash', status: 'in_progress' } },
-      { type: 'response.output_item.done', output_index: 0, item: webSearchItem },
+      {
+        type: 'response.output_item.added',
+        output_index: 0,
+        item: { type: 'reasoning', id: 'rs_stream', content: [] }
+      },
+      { type: 'response.reasoning_text.delta', item_id: 'rs_stream', delta: '我先查一下。' },
+      {
+        type: 'response.output_item.done',
+        output_index: 0,
+        item: { type: 'reasoning', id: 'rs_stream', content: [{ type: 'reasoning_text', text: '我先查一下。' }] }
+      },
       {
         type: 'response.output_item.added',
         output_index: 1,
+        item: { ...webSearchItem, status: 'in_progress', action: { type: 'search', queries: ['DeepSeek V4.1'] } }
+      },
+      { type: 'response.output_item.done', output_index: 1, item: webSearchItem },
+      {
+        type: 'response.output_item.added',
+        output_index: 2,
         item: { type: 'message', id: 'msg_stream', content: [] }
       },
       { type: 'response.output_text.delta', item_id: 'msg_stream', delta: 'DeepSeek V4.1 is documented.' },
       {
         type: 'response.output_item.done',
-        output_index: 1,
+        output_index: 2,
         item: {
           type: 'message',
           id: 'msg_stream',
@@ -303,7 +319,24 @@ describe('DeepSeek provider', () => {
     }
 
     expect(parts.map((part) => part.type)).toEqual(
-      expect.arrayContaining(['tool-call', 'tool-result', 'source', 'text-delta', 'finish'])
+      expect.arrayContaining([
+        'tool-input-start',
+        'tool-input-end',
+        'tool-call',
+        'tool-result',
+        'source',
+        'text-delta',
+        'finish'
+      ])
+    )
+    expect(parts.find((part) => part.type === 'tool-input-start')).toEqual(
+      expect.objectContaining({ id: 'srvtoolu_stream', toolName: 'deepseek_web_search', providerExecuted: true })
+    )
+    expect(parts.findIndex((part) => part.type === 'reasoning-delta')).toBeLessThan(
+      parts.findIndex((part) => part.type === 'tool-input-start')
+    )
+    expect(parts.findIndex((part) => part.type === 'tool-input-start')).toBeLessThan(
+      parts.findIndex((part) => part.type === 'tool-result')
     )
     expect(parts.find((part) => part.type === 'tool-call')).toEqual(
       expect.objectContaining({
