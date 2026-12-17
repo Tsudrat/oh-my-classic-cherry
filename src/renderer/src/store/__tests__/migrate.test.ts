@@ -122,6 +122,11 @@ describe('store migrations', () => {
             group: 'DeepSeek'
           }
         },
+        memory: {
+          memoryConfig: {
+            llmModel: { id: 'deepseek-v4-flash', provider: 'deepseek', name: 'legacy', group: 'DeepSeek' }
+          }
+        },
         assistants: {
           defaultAssistant: {
             id: 'default',
@@ -158,6 +163,7 @@ describe('store migrations', () => {
       expect(migrated.llm.defaultModel.name).toBe('legacy')
       expect(migrated.llm.topicNamingModel.id).toBe('deepseek-flash')
       expect(migrated.llm.translateModel.id).toBe('deepseek-v4-pro')
+      expect(migrated.memory.memoryConfig.llmModel.id).toBe('deepseek-flash')
       expect(migrated.assistants.defaultAssistant.model.id).toBe('deepseek-flash')
       expect(migrated.assistants.assistants[0].model.id).toBe('deepseek-flash')
       expect(migrated.assistants.presets[0].defaultModel.id).toBe('deepseek-v4-pro')
