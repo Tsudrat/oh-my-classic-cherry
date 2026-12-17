@@ -55,7 +55,7 @@ export const isSupportDeveloperRoleProvider = (provider: Provider) => {
   )
 }
 
-const NOT_SUPPORT_STREAM_OPTIONS_PROVIDERS = ['mistral'] as const satisfies SystemProviderId[]
+const NOT_SUPPORT_STREAM_OPTIONS_PROVIDERS = ['mistral', 'deepseek'] as const satisfies SystemProviderId[]
 
 /**
  * 判断提供商是否支持 stream_options 参数。Only for OpenAI API.

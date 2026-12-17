@@ -125,6 +125,7 @@ describe('provider utils', () => {
       false
     )
     expect(isSupportStreamOptionsProvider(createSystemProvider({ id: SystemProviderIds.mistral }))).toBe(false)
+    expect(isSupportStreamOptionsProvider(createSystemProvider({ id: SystemProviderIds.deepseek }))).toBe(false)
   })
 
   it('checks enable thinking support', () => {
