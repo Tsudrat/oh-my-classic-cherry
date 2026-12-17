@@ -39,7 +39,7 @@ import {
   SystemProviderIds
 } from '@renderer/types'
 import { type AiSdkParam, isAiSdkParam, type OpenAIVerbosity } from '@renderer/types/aiCoreTypes'
-import { isCloudflareOpenAIResponsesModelId } from '@renderer/utils/cloudflare'
+import { CLOUDFLARE_TRANSPORT_OPTION_KEYS, isCloudflareOpenAIResponsesModelId } from '@renderer/utils/cloudflare'
 import { isSupportServiceTierProvider, isSupportVerbosityProvider } from '@renderer/utils/provider'
 import type { JSONValue } from 'ai'
 import { t } from 'i18next'
@@ -239,18 +239,26 @@ export function buildProviderOptions(
   const { standardParams, providerParams } = extractAiSdkStandardParams(customParams)
 
   // Cloudflare-native model routes use their vendor SDK namespace as primary,
-  // while `gateway` is transport configuration owned by Cloudflare itself.
-  // Route an unscoped gateway override explicitly so vendor overrides such as
-  // Gemini thinking config still reach the vendor namespace.
-  if (rawProviderId === 'cloudflare' && Object.hasOwn(providerParams, 'gateway')) {
-    const gateway = providerParams.gateway
-    const scopedCloudflare = providerParams.cloudflare
-    delete providerParams.gateway
-    providerParams.cloudflare = {
-      gateway,
-      ...(scopedCloudflare && typeof scopedCloudflare === 'object' && !Array.isArray(scopedCloudflare)
-        ? scopedCloudflare
-        : {})
+  // while gateway/cache controls are transport configuration owned by Cloudflare.
+  // Route those unscoped keys explicitly so vendor overrides such as Gemini
+  // thinking config still reach the vendor namespace.
+  if (rawProviderId === 'cloudflare') {
+    const transportOptions: Record<string, unknown> = {}
+    for (const key of CLOUDFLARE_TRANSPORT_OPTION_KEYS) {
+      if (Object.hasOwn(providerParams, key)) {
+        transportOptions[key] = providerParams[key]
+        delete providerParams[key]
+      }
+    }
+
+    if (Object.keys(transportOptions).length > 0) {
+      const scopedCloudflare = providerParams.cloudflare
+      providerParams.cloudflare = {
+        ...transportOptions,
+        ...(scopedCloudflare && typeof scopedCloudflare === 'object' && !Array.isArray(scopedCloudflare)
+          ? scopedCloudflare
+          : {})
+      }
     }
   }
 
