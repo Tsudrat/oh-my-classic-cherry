@@ -424,6 +424,28 @@ describe('options utils', () => {
         expect(result.providerOptions.openai.reasoningEffort).toBe('low')
       })
 
+      it('keeps unscoped vendor overrides in the vendor namespace', async () => {
+        const { getCustomParameters } = await import('../reasoning')
+        vi.mocked(getCustomParameters).mockReturnValue({
+          thinkingConfig: { includeThoughts: false }
+        })
+
+        const geminiModel = {
+          id: 'google/gemini-3-flash-preview',
+          name: 'Gemini 3 Flash',
+          provider: 'cloudflare'
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, geminiModel, cloudflareProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions.google.thinkingConfig).toEqual({ includeThoughts: false })
+        expect(result.providerOptions.cloudflare).not.toHaveProperty('thinkingConfig')
+      })
+
       it('merges unscoped Cloudflare gateway overrides into the cloudflare namespace', async () => {
         const { getCustomParameters } = await import('../reasoning')
         vi.mocked(getCustomParameters).mockReturnValue({

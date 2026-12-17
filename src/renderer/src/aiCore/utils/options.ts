@@ -234,6 +234,23 @@ export function buildProviderOptions(
    */
   const customParams = getCustomParameters(assistant)
   const { standardParams, providerParams } = extractAiSdkStandardParams(customParams)
+
+  // Cloudflare-native model routes use their vendor SDK namespace as primary,
+  // while `gateway` is transport configuration owned by Cloudflare itself.
+  // Route an unscoped gateway override explicitly so vendor overrides such as
+  // Gemini thinking config still reach the vendor namespace.
+  if (rawProviderId === 'cloudflare' && Object.hasOwn(providerParams, 'gateway')) {
+    const gateway = providerParams.gateway
+    const scopedCloudflare = providerParams.cloudflare
+    delete providerParams.gateway
+    providerParams.cloudflare = {
+      gateway,
+      ...(scopedCloudflare && typeof scopedCloudflare === 'object' && !Array.isArray(scopedCloudflare)
+        ? scopedCloudflare
+        : {})
+    }
+  }
+
   logger.debug('Extracted standardParams and providerParams', { standardParams, providerParams })
 
   /**
@@ -595,11 +612,10 @@ function normalizeCloudflareCatalogOptions(options: Record<string, unknown>): Re
 }
 
 /**
- * Build Cloudflare providerOptions. Claude and Gemini catalog entries use
- * vendor-native dialects over Cloudflare's native catalog routes. Cloudflare
- * is intentionally the first namespace so unscoped custom options retain their
- * historical outer-provider meaning; vendor-specific options can still be
- * scoped explicitly. Other catalog models use Cloudflare's chat-completions
+ * Build Cloudflare providerOptions. Claude, Gemini, and OpenAI catalog entries
+ * use vendor-native dialects over Cloudflare's native catalog routes. The empty
+ * cloudflare namespace keeps explicitly scoped gateway/custom options available
+ * to those routes; other catalog models use Cloudflare's chat-completions
  * option namespace directly.
  */
 function buildCloudflareProviderOptions(
@@ -609,30 +625,22 @@ function buildCloudflareProviderOptions(
 ): Record<string, any> {
   if (isCloudflareAnthropicModelId(model.id)) {
     return {
-      cloudflare: {},
-      ...buildAnthropicProviderOptions(assistant, model, capabilities)
+      ...buildAnthropicProviderOptions(assistant, model, capabilities),
+      cloudflare: {}
     }
   }
 
   if (isCloudflareGeminiModelId(model.id)) {
     return {
-      cloudflare: {},
-      ...buildGeminiProviderOptions(assistant, model, capabilities)
+      ...buildGeminiProviderOptions(assistant, model, capabilities),
+      cloudflare: {}
     }
   }
 
   if (isCloudflareOpenAIResponsesModelId(model.id)) {
-    const openAINativeOptions = buildOpenAIProviderOptions(assistant, model, capabilities, undefined)
-    const openAI = openAINativeOptions.openai
     return {
-      cloudflare: {},
-      ...openAINativeOptions,
-      openai: {
-        ...openAI,
-        // Cloudflare's catalog Responses schema does not accept OpenAI's
-        // `minimal` effort tier; low is the nearest supported level.
-        ...(openAI?.reasoningEffort === 'minimal' ? { reasoningEffort: 'low' } : {})
-      }
+      ...buildOpenAIProviderOptions(assistant, model, capabilities, undefined),
+      cloudflare: {}
     }
   }
 
