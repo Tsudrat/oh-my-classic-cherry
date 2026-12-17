@@ -9,6 +9,7 @@ import type {
   SpeechModelV4,
   TranscriptionModelV4
 } from '@ai-sdk/provider'
+import { isCloudflareOpenAIResponsesModelId } from '@renderer/utils/cloudflare'
 import {
   type CloudflareEmbeddingModelId,
   type CloudflareImageModelId,
@@ -46,13 +47,6 @@ export function isCloudflareAnthropicModelId(modelId: string): boolean {
 
 export function isCloudflareGeminiModelId(modelId: string): boolean {
   return modelId.toLowerCase().startsWith('google/gemini')
-}
-
-export function isCloudflareOpenAIModelId(modelId: string): boolean {
-  const normalized = modelId.toLowerCase()
-  return (
-    normalized.startsWith('openai/gpt') || normalized.startsWith('openai/chatgpt') || /^openai\/o\d/.test(normalized)
-  )
 }
 
 export function toCloudflareAnthropicNativeModelId(modelId: string): string {
@@ -381,7 +375,7 @@ function createCloudflareGeminiRunFetch(
  *
  * Other catalog ids run through Cloudflare's chat-completions compatibility
  * layer. Claude uses Cloudflare's Anthropic-compatible `/ai/v1/messages`
- * endpoint, OpenAI GPT models use the OpenAI-compatible `/ai/v1/responses`
+ * endpoint, OpenAI reasoning models use the OpenAI-compatible `/ai/v1/responses`
  * endpoint, and Gemini uses the universal `/ai/run` API in Google's native
  * Generate Content format. These are the catalog routes Cloudflare documents;
  * unlike provider-native gateway routing, they authenticate through the
@@ -447,7 +441,7 @@ export function createCloudflare(options: CloudflareProviderSettings = {}): Clou
       return createGeminiCatalogModel(modelId)
     }
 
-    if (isCloudflareOpenAIModelId(modelId)) {
+    if (isCloudflareOpenAIResponsesModelId(modelId)) {
       return createOpenAICatalogModel(modelId)
     }
 

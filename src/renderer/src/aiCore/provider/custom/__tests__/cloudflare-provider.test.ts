@@ -1,3 +1,4 @@
+import { isCloudflareOpenAIResponsesModelId } from '@renderer/utils/cloudflare'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createCloudflare } from '../cloudflare-provider'
@@ -113,6 +114,18 @@ function anthropicSse() {
 describe('cloudflare provider', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['openai/gpt-5.5', true],
+    ['openai/gpt-5.5-pro', true],
+    ['openai/gpt-6-astra', true],
+    ['openai/o4-mini', true],
+    ['openai/gpt-4o', false],
+    ['openai/gpt-5-chat', false],
+    ['openai/decisions', false]
+  ])('classifies %s Responses routing as %s', (modelId, expected) => {
+    expect(isCloudflareOpenAIResponsesModelId(modelId)).toBe(expected)
   })
 
   it('routes Claude catalog ids through native Anthropic messages', async () => {

@@ -60,6 +60,16 @@ export function isCloudflareExtractionModelId(modelId: string): boolean {
   return /(?:^|\/)clairic(?:-[\w.]+)?(?:\/|$)/.test(modelId.toLowerCase())
 }
 
+export function isCloudflareOpenAIResponsesModelId(modelId: string): boolean {
+  const normalized = modelId.toLowerCase()
+  if (/^openai\/o\d/.test(normalized)) {
+    return true
+  }
+
+  const gpt = /^openai\/gpt-(\d+)(?:\.\d+)?(?:-(.+))?$/.exec(normalized)
+  return gpt !== null && Number(gpt[1]) >= 5 && !(gpt[2]?.startsWith('chat') ?? false)
+}
+
 export function getCloudflareModelGroup(modelId: string): string {
   if (modelId.startsWith('@cf/')) {
     return modelId.split('/')[1] || 'workers-ai'

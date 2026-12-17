@@ -21,6 +21,7 @@ import {
   getCloudflareModelGroup,
   isCloudflareDecisionModelId,
   isCloudflareExtractionModelId,
+  isCloudflareOpenAIResponsesModelId,
   parseCloudflareAccountId
 } from '@renderer/utils/cloudflare'
 import { isGeminiProvider, isOllamaProvider, isVertexProvider } from '@renderer/utils/provider'
@@ -663,13 +664,6 @@ function getCloudflareTokenPricing(pricing: Record<string, number> | null | unde
 
 function isCloudflareNonChatModelId(modelId: string): boolean {
   return isCloudflareDecisionModelId(modelId) || isCloudflareExtractionModelId(modelId)
-}
-
-function isCloudflareOpenAIResponsesModelId(modelId: string): boolean {
-  const normalized = modelId.toLowerCase()
-  return (
-    normalized.startsWith('openai/gpt') || normalized.startsWith('openai/chatgpt') || /^openai\/o\d/.test(normalized)
-  )
 }
 
 type CloudflareWorkersModel = z.infer<typeof CloudflareWorkersModelSchema>
