@@ -9,7 +9,11 @@ import type {
   SpeechModelV4,
   TranscriptionModelV4
 } from '@ai-sdk/provider'
-import { isCloudflareOpenAIResponsesModelId } from '@renderer/utils/cloudflare'
+import {
+  CLOUDFLARE_DEFAULT_GATEWAY_ID,
+  CLOUDFLARE_GATEWAY_ID_HEADER,
+  isCloudflareOpenAIResponsesModelId
+} from '@renderer/utils/cloudflare'
 import {
   type CloudflareEmbeddingModelId,
   type CloudflareImageModelId,
@@ -269,8 +273,21 @@ function getCloudflareMessagesUrl(accountId: string): string {
   return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/messages`
 }
 
-function getCloudflareOpenAIBaseUrl(accountId: string): string {
-  return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1`
+function getCloudflareOpenAINativeBaseUrl(accountId: string, gatewayId: string): string {
+  return `https://gateway.ai.cloudflare.com/v1/${encodeURIComponent(accountId)}/${encodeURIComponent(gatewayId)}/openai`
+}
+
+function getCloudflareHeaderValue(options: CloudflareLanguageModelCallOptions, name: string): string | undefined {
+  const entry = Object.entries(options.headers ?? {}).find(([key]) => key.toLowerCase() === name)
+  return typeof entry?.[1] === 'string' ? entry[1] : undefined
+}
+
+function withoutCloudflareHeader<T extends CloudflareLanguageModelCallOptions>(options: T, name: string): T {
+  if (!options.headers) return options
+  return {
+    ...options,
+    headers: Object.fromEntries(Object.entries(options.headers).filter(([key]) => key.toLowerCase() !== name))
+  }
 }
 
 /**
@@ -394,21 +411,33 @@ export function createCloudflare(options: CloudflareProviderSettings = {}): Clou
     )
 
   const createOpenAICatalogModel = (modelId: string): LanguageModelV4 => {
-    const baseURL = getCloudflareOpenAIBaseUrl(options.accountId ?? '')
-    const headers = (): Record<string, string> => ({
-      ...options.headers,
-      ...(options.gatewayId ? { 'cf-aig-gateway-id': options.gatewayId } : {}),
-      authorization: `Bearer ${options.apiToken ?? ''}`
-    })
-
-    return wrapCloudflareGatewayOverrideModel(
-      new OpenAIResponsesLanguageModel(toCloudflareOpenAINativeModelId(modelId), {
+    const nativeModelId = toCloudflareOpenAINativeModelId(modelId)
+    const defaultGatewayId = options.gatewayId || CLOUDFLARE_DEFAULT_GATEWAY_ID
+    const createNativeModel = (gatewayId: string) =>
+      new OpenAIResponsesLanguageModel(nativeModelId, {
         provider: 'openai.responses',
-        url: ({ path }) => `${baseURL}${path}`,
-        headers,
-        requestModelId: modelId
+        url: ({ path }) => `${getCloudflareOpenAINativeBaseUrl(options.accountId ?? '', gatewayId)}${path}`,
+        headers: () => ({
+          ...options.headers,
+          'cf-aig-authorization': `Bearer ${options.apiToken ?? ''}`
+        })
       })
-    )
+    const defaultModel = createNativeModel(defaultGatewayId)
+    const nativeModelForCall = (callOptions: CloudflareLanguageModelCallOptions) => {
+      const gatewayId = getCloudflareHeaderValue(callOptions, CLOUDFLARE_GATEWAY_ID_HEADER)?.trim() || defaultGatewayId
+      return gatewayId === defaultGatewayId ? defaultModel : createNativeModel(gatewayId)
+    }
+    const withoutGatewaySelector = <T extends CloudflareLanguageModelCallOptions>(callOptions: T): T =>
+      withoutCloudflareHeader(callOptions, CLOUDFLARE_GATEWAY_ID_HEADER)
+
+    return wrapCloudflareGatewayOverrideModel({
+      specificationVersion: 'v4',
+      provider: defaultModel.provider,
+      modelId: defaultModel.modelId,
+      supportedUrls: defaultModel.supportedUrls,
+      doGenerate: (callOptions) => nativeModelForCall(callOptions).doGenerate(withoutGatewaySelector(callOptions)),
+      doStream: (callOptions) => nativeModelForCall(callOptions).doStream(withoutGatewaySelector(callOptions))
+    })
   }
 
   const createChatModel = (modelId: string): LanguageModelV4 => {
