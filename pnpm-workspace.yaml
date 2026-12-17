@@ -75,6 +75,7 @@ patchedDependencies:
   ollama-ai-provider-v2@4.1.0: patches/ollama-ai-provider-v2@4.1.0.patch
   '@ai-sdk/openai-compatible@3.0.105': patches/@ai-sdk__openai-compatible@3.0.105.patch
   '@ai-sdk/anthropic@4.0.120': patches/@ai-sdk__anthropic@4.0.120.patch
+  '@ai-sdk/deepseek@3.0.98': patches/@ai-sdk__deepseek@3.0.98.patch
 
 allowBuilds:
   '@j178/prek': true
