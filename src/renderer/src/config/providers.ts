@@ -158,7 +158,7 @@ export const SYSTEM_PROVIDERS_CONFIG: Record<SystemProviderId, SystemProvider> =
   deepseek: {
     id: 'deepseek',
     name: 'deepseek',
-    type: 'openai',
+    type: 'openai-response',
     apiKey: '',
     apiHost: 'https://api.deepseek.com',
     anthropicApiHost: 'https://api.deepseek.com/anthropic',

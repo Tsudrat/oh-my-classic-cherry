@@ -14,8 +14,8 @@ import {
   isClaudeModelRejectsTemperature,
   isClaudeModelRejectsTopK,
   isClaudeModelRejectsTopP,
+  isDeepSeekBuiltinWebSearchModel,
   isDeepSeekModel,
-  isDeepSeekResponsesModel,
   isGemini3FlashModel,
   isGemini3Model,
   isGemini3ProModel,
@@ -610,15 +610,19 @@ describe('model utils', () => {
       })
     })
 
-    describe('isDeepSeekResponsesModel', () => {
-      it('detects built-in first-party Responses models without endpoint metadata', () => {
-        expect(isDeepSeekResponsesModel(createModel({ id: 'deepseek-flash', provider: 'deepseek' }))).toBe(true)
-        expect(isDeepSeekResponsesModel(createModel({ id: 'deepseek-v4-pro', provider: 'deepseek' }))).toBe(true)
-        expect(isDeepSeekResponsesModel(createModel({ id: 'deepseek-v4-flash', provider: 'deepseek' }))).toBe(false)
+    describe('isDeepSeekBuiltinWebSearchModel', () => {
+      it('detects first-party models with documented server-side web search', () => {
+        expect(isDeepSeekBuiltinWebSearchModel(createModel({ id: 'deepseek-flash', provider: 'deepseek' }))).toBe(true)
+        expect(isDeepSeekBuiltinWebSearchModel(createModel({ id: 'deepseek-v4-pro', provider: 'deepseek' }))).toBe(true)
+        expect(isDeepSeekBuiltinWebSearchModel(createModel({ id: 'deepseek-v4-flash', provider: 'deepseek' }))).toBe(
+          false
+        )
       })
 
       it('does not detect DeepSeek models on other providers', () => {
-        expect(isDeepSeekResponsesModel(createModel({ id: 'deepseek-flash', provider: 'openrouter' }))).toBe(false)
+        expect(isDeepSeekBuiltinWebSearchModel(createModel({ id: 'deepseek-flash', provider: 'openrouter' }))).toBe(
+          false
+        )
       })
     })
 

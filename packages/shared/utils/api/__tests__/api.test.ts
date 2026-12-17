@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatApiHost,
   formatApiKeys,
+  formatDeepSeekApiHost,
   getTrailingApiVersion,
   hasAPIVersion,
   isWithTrailingSharp,
@@ -55,6 +56,19 @@ describe('api', () => {
     it('trims whitespace before processing trailing #', () => {
       expect(formatApiHost('  https://api.example.com#  ')).toBe('https://api.example.com')
       expect(formatApiHost('\thttps://api.example.com#\n')).toBe('https://api.example.com')
+    })
+  })
+
+  describe('formatDeepSeekApiHost', () => {
+    it('normalizes the official host to the Responses root', () => {
+      expect(formatDeepSeekApiHost('https://api.deepseek.com', true)).toBe('https://api.deepseek.com')
+      expect(formatDeepSeekApiHost('https://api.deepseek.com/v1', true)).toBe('https://api.deepseek.com')
+      expect(formatDeepSeekApiHost('https://api.deepseek.com/v1#', false)).toBe('https://api.deepseek.com')
+    })
+
+    it('preserves compatible proxy paths', () => {
+      expect(formatDeepSeekApiHost('https://proxy.example.com', true)).toBe('https://proxy.example.com/v1')
+      expect(formatDeepSeekApiHost('https://proxy.example.com/v1#', false)).toBe('https://proxy.example.com/v1')
     })
   })
 

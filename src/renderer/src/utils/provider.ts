@@ -34,10 +34,13 @@ const NOT_SUPPORT_ARRAY_CONTENT_PROVIDERS = [
  * 判断提供商是否支持 message 的 content 为数组类型。 Only for OpenAI Chat Completions API.
  */
 export const isSupportArrayContentProvider = (provider: Provider) => {
-  return (
-    provider.apiOptions?.isNotSupportArrayContent !== true &&
-    !NOT_SUPPORT_ARRAY_CONTENT_PROVIDERS.some((pid) => pid === provider.id)
-  )
+  if (provider.apiOptions?.isNotSupportArrayContent === true) {
+    return false
+  }
+  if (provider.type === 'openai-response') {
+    return true
+  }
+  return !NOT_SUPPORT_ARRAY_CONTENT_PROVIDERS.some((pid) => pid === provider.id)
 }
 
 const NOT_SUPPORT_DEVELOPER_ROLE_PROVIDERS = ['poe', 'qiniu'] as const satisfies SystemProviderId[]

@@ -520,26 +520,6 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
       capabilities: [{ type: 'text' }, { type: 'vision' }, { type: 'function_calling' }]
     },
     {
-      id: 'deepseek-v4.1-flash',
-      provider: 'deepseek',
-      name: 'deepseek-v4.1-flash',
-      group: 'DeepSeek',
-      capabilities: [{ type: 'text' }, { type: 'vision' }, { type: 'function_calling' }]
-    },
-    {
-      id: 'deepseek-v4-flash-vision-exp',
-      provider: 'deepseek',
-      name: 'deepseek-v4-flash-vision-exp',
-      group: 'DeepSeek',
-      capabilities: [{ type: 'text' }, { type: 'vision' }, { type: 'function_calling' }]
-    },
-    {
-      id: 'deepseek-v4-flash',
-      provider: 'deepseek',
-      name: 'deepseek-v4-flash',
-      group: 'DeepSeek'
-    },
-    {
       id: 'deepseek-v4-pro',
       provider: 'deepseek',
       name: 'deepseek-v4-pro',

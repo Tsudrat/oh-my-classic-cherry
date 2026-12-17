@@ -101,8 +101,8 @@ export function buildProviderBuiltinWebSearchConfig(
         }
       }
     }
-    case 'deepseek-responses': {
-      return { 'deepseek-responses': {} }
+    case 'deepseek': {
+      return { deepseek: {} }
     }
     case 'openrouter': {
       return {

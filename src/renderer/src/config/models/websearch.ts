@@ -1,5 +1,5 @@
 import { getProviderByModel } from '@renderer/services/AssistantService'
-import type { Assistant, Model } from '@renderer/types'
+import type { Model } from '@renderer/types'
 import { SystemProviderIds } from '@renderer/types'
 import { getLowerBaseModelName, isUserSelectedModelType } from '@renderer/utils'
 import {
@@ -15,7 +15,7 @@ export { GEMINI_FLASH_MODEL_REGEX } from './utils'
 
 import { isEmbeddingModel, isRerankModel } from './embedding'
 import { isClaude4SeriesModel } from './reasoning'
-import { isAnthropicModel, isDeepSeekResponsesModel } from './utils'
+import { isAnthropicModel, isDeepSeekBuiltinWebSearchModel } from './utils'
 import { isTextToImageModel } from './vision'
 
 const CLAUDE_SUPPORTED_WEBSEARCH_REGEX = new RegExp(
@@ -61,6 +61,10 @@ export function isWebSearchModel(model: Model): boolean {
     return CLAUDE_SUPPORTED_WEBSEARCH_REGEX.test(modelId)
   }
 
+  if (provider.id === SystemProviderIds.deepseek) {
+    return isDeepSeekBuiltinWebSearchModel(model)
+  }
+
   // TODO: 当其他供应商采用Response端点时，这个地方逻辑需要改进
   // azure现在也支持了websearch
   if (isOpenAIProvider(provider) || isAzureOpenAIProvider(provider)) {
@@ -91,11 +95,6 @@ export function isWebSearchModel(model: Model): boolean {
     }
 
     return false
-  }
-
-  if (provider.id === SystemProviderIds.deepseek) {
-    // DeepSeek's server-side web tools are exposed through its Responses endpoint.
-    return isDeepSeekResponsesModel(model)
   }
 
   if (isOpenAICompatibleProvider(provider) || isNewApiProvider(provider)) {
@@ -209,11 +208,8 @@ export function isHunyuanSearchModel(model?: Model): boolean {
   return false
 }
 
-export function shouldUseDeepSeekResponsesWebSearch(assistant: Assistant, model: Model): boolean {
-  return Boolean(
-    assistant.enableWebSearch &&
-    !assistant.webSearchProviderId &&
-    isDeepSeekResponsesModel(model) &&
-    isWebSearchModel(model)
-  )
+export function shouldReplayDeepSeekWebSearch(model: Model): boolean {
+  // Responses accepts prior web_search_call items as conversation state even
+  // when the current turn does not declare a search tool.
+  return model.provider === SystemProviderIds.deepseek
 }

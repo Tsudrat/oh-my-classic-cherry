@@ -5,7 +5,6 @@ import { getEnableDeveloperMode } from '@renderer/hooks/useSettings'
 import { addSpan, endSpan } from '@renderer/services/SpanManagerService'
 import type { StartSpanParams } from '@renderer/trace/types/ModelSpanEntity'
 import type { Assistant, EditImageParams, GenerateImageParams, Model, Provider } from '@renderer/types'
-import { SystemProviderIds } from '@renderer/types'
 import type { StreamTextParams } from '@renderer/types/aiCoreTypes'
 import { getLowerBaseModelName } from '@renderer/utils'
 import { buildClaudeCodeSystemMessage } from '@shared/anthropic'
@@ -108,15 +107,7 @@ export default class AiProvider {
       this.config = await Promise.resolve(providerToAiSdkConfig(this.actualProvider, this.model))
     }
 
-    let providerConfig = this.config
-    if (this.actualProvider.id === SystemProviderIds.deepseek && !middlewareConfig.enableWebSearch) {
-      // DeepSeek's Responses endpoint is only needed when its server-side web
-      // search is active. Keep ordinary chats on Chat Completions so existing
-      // chat-only proxies and standard parameters keep their previous behavior.
-      providerConfig = await Promise.resolve(
-        providerToAiSdkConfig(this.actualProvider, this.model, { deepseekResponses: false })
-      )
-    }
+    const providerConfig = this.config
     logger.debug('Using provider config for completions', providerConfig)
 
     // 注意：模型对象将由 createExecutor 内部处理，不再需要预先创建
