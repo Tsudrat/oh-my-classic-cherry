@@ -24,7 +24,7 @@ import {
   parseCloudflareAccountId
 } from '@renderer/utils/cloudflare'
 import { isGeminiProvider, isOllamaProvider, isVertexProvider } from '@renderer/utils/provider'
-import { defaultAppHeaders, formatDeepSeekApiHost } from '@shared/utils'
+import { defaultAppHeaders } from '@shared/utils'
 import * as z from 'zod'
 
 import {
@@ -829,7 +829,9 @@ const cloudflareFetcher: ModelFetcher = {
 const deepseekFetcher: ModelFetcher = {
   match: (p) => p.id === SystemProviderIds.deepseek,
   fetch: async (provider, signal) => {
-    const baseUrl = formatDeepSeekApiHost(provider.apiHost, true)
+    // AiProvider passes an adapted provider whose host already matches the
+    // runtime endpoint; formatting it again would discard exact proxy overrides.
+    const baseUrl = withoutTrailingSlash(provider.apiHost)
     const response = await getFromApi({
       url: `${baseUrl}/models`,
       headers: defaultHeaders(provider),

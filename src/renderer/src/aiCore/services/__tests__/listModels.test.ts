@@ -59,8 +59,7 @@ vi.mock('@renderer/utils/provider', () => ({
 }))
 
 vi.mock('@shared/utils', () => ({
-  defaultAppHeaders: () => ({ 'X-App': 'CherryStudio' }),
-  formatDeepSeekApiHost: (host: string) => host?.replace(/\/$/, '')
+  defaultAppHeaders: () => ({ 'X-App': 'CherryStudio' })
 }))
 
 vi.mock('@renderer/store', () => ({
