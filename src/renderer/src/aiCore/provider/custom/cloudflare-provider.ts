@@ -1,5 +1,6 @@
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createOpenAI } from '@ai-sdk/openai'
 import type {
   EmbeddingModelV4,
   ImageModelV4,
@@ -47,12 +48,23 @@ export function isCloudflareGeminiModelId(modelId: string): boolean {
   return modelId.toLowerCase().startsWith('google/gemini')
 }
 
+export function isCloudflareOpenAIModelId(modelId: string): boolean {
+  const normalized = modelId.toLowerCase()
+  return (
+    normalized.startsWith('openai/gpt') || normalized.startsWith('openai/chatgpt') || /^openai\/o\d/.test(normalized)
+  )
+}
+
 export function toCloudflareAnthropicNativeModelId(modelId: string): string {
   return modelId.slice('anthropic/'.length).replace(/\.(?=\d)/g, '-')
 }
 
 export function toCloudflareGeminiNativeModelId(modelId: string): string {
   return modelId.slice('google/'.length)
+}
+
+export function toCloudflareOpenAINativeModelId(modelId: string): string {
+  return modelId.slice('openai/'.length)
 }
 
 function getCloudflareAiRunUrl(accountId: string): string {
@@ -263,6 +275,10 @@ function getCloudflareMessagesUrl(accountId: string): string {
   return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/messages`
 }
 
+function getCloudflareResponsesUrl(accountId: string): string {
+  return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/responses`
+}
+
 /**
  * Runs a catalog Claude model through Cloudflare's Anthropic-compatible REST
  * endpoint. Unlike the provider-native gateway path, this endpoint uses the
@@ -282,6 +298,32 @@ function createCloudflareAnthropicMessagesFetch(
     headers.delete('authorization')
 
     return globalThis.fetch(getCloudflareMessagesUrl(options.accountId), {
+      method: 'POST',
+      headers: cloudflareRestHeaders(options, headers),
+      body: JSON.stringify({ ...body, model: catalogModelId }),
+      signal: request.signal
+    })
+  }
+}
+
+/**
+ * Runs a catalog OpenAI model through Cloudflare's OpenAI Responses REST
+ * endpoint. The compatibility `/run` route drops Responses-native reasoning
+ * summaries; this endpoint keeps the OpenAI Responses stream intact while
+ * authenticating through the Cloudflare account and using the catalog id.
+ */
+function createCloudflareOpenAIResponsesFetch(
+  catalogModelId: string,
+  options: Required<Pick<CloudflareProviderSettings, 'accountId' | 'apiToken' | 'gatewayId'>> &
+    Pick<CloudflareProviderSettings, 'headers'>
+): typeof fetch {
+  return async (input, init) => {
+    const request = new Request(input, init)
+    const body = (await request.json()) as Record<string, unknown>
+    const headers = new Headers(request.headers)
+    headers.delete('authorization')
+
+    return globalThis.fetch(getCloudflareResponsesUrl(options.accountId), {
       method: 'POST',
       headers: cloudflareRestHeaders(options, headers),
       body: JSON.stringify({ ...body, model: catalogModelId }),
@@ -339,6 +381,7 @@ function createCloudflareGeminiRunFetch(
  *
  * Other catalog ids run through Cloudflare's chat-completions compatibility
  * layer. Claude uses Cloudflare's Anthropic-compatible `/ai/v1/messages`
+ * endpoint, OpenAI GPT models use the OpenAI-compatible `/ai/v1/responses`
  * endpoint, and Gemini uses the universal `/ai/run` API in Google's native
  * Generate Content format. These are the catalog routes Cloudflare documents;
  * unlike provider-native gateway routing, they authenticate through the
@@ -382,6 +425,19 @@ export function createCloudflare(options: CloudflareProviderSettings = {}): Clou
       })(toCloudflareGeminiNativeModelId(modelId))
     )
 
+  const createOpenAICatalogModel = (modelId: string): LanguageModelV4 =>
+    wrapCloudflareGatewayOverrideModel(
+      createOpenAI({
+        apiKey: CLOUDFLARE_VENDOR_PLACEHOLDER_KEY,
+        fetch: createCloudflareOpenAIResponsesFetch(modelId, {
+          accountId: options.accountId ?? '',
+          apiToken: options.apiToken ?? '',
+          gatewayId: options.gatewayId ?? '',
+          headers: options.headers
+        })
+      }).responses(toCloudflareOpenAINativeModelId(modelId))
+    )
+
   const createChatModel = (modelId: string): LanguageModelV4 => {
     if (isCloudflareAnthropicModelId(modelId)) {
       return createAnthropicCatalogModel(modelId)
@@ -389,6 +445,10 @@ export function createCloudflare(options: CloudflareProviderSettings = {}): Clou
 
     if (isCloudflareGeminiModelId(modelId)) {
       return createGeminiCatalogModel(modelId)
+    }
+
+    if (isCloudflareOpenAIModelId(modelId)) {
+      return createOpenAICatalogModel(modelId)
     }
 
     return createCatalogModel(modelId)
