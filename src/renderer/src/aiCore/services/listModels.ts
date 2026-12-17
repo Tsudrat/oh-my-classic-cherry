@@ -666,6 +666,13 @@ function isCloudflareNonChatModelId(modelId: string): boolean {
   return isCloudflareDecisionModelId(modelId) || isCloudflareExtractionModelId(modelId)
 }
 
+function isCloudflareOpenAIResponsesModelId(modelId: string): boolean {
+  const normalized = modelId.toLowerCase()
+  return (
+    normalized.startsWith('openai/gpt') || normalized.startsWith('openai/chatgpt') || /^openai\/o\d/.test(normalized)
+  )
+}
+
 type CloudflareWorkersModel = z.infer<typeof CloudflareWorkersModelSchema>
 type CloudflareMarketplaceModality = NonNullable<CloudflareWorkersModel['input_modalities']>[number]
 
@@ -733,9 +740,11 @@ async function fetchCloudflareCatalogModels(provider: Provider, signal?: AbortSi
       const supportsChatCompletions = requestFormats.includes('chat-completions')
       const supportsNativeAnthropic =
         model.model_id.toLowerCase().startsWith('anthropic/claude') && requestFormats.includes('anthropic-messages')
+      const supportsNativeOpenAI =
+        isCloudflareOpenAIResponsesModelId(model.model_id) && requestFormats.includes('responses')
       return (
         model.modality === 'text-generation' &&
-        (supportsChatCompletions || supportsNativeAnthropic) &&
+        (supportsChatCompletions || supportsNativeAnthropic || supportsNativeOpenAI) &&
         !isCloudflareNonChatModelId(model.model_id)
       )
     }),
