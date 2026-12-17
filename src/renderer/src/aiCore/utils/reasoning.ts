@@ -917,21 +917,6 @@ export function getOpenAIReasoningParams(
 
   let reasoningEffort = assistant?.settings?.reasoning_effort
 
-  if (!reasoningEffort || reasoningEffort === 'default') {
-    return {}
-  }
-
-  if (isOpenAIDeepResearchModel(model) || reasoningEffort === 'auto') {
-    reasoningEffort = 'medium'
-  }
-
-  // 非OpenAI模型，但是Provider类型是responses/azure openai的情况
-  if (!isOpenAIModel(model)) {
-    return {
-      reasoningEffort
-    }
-  }
-
   const openAI = getStoreSetting('openAI')
   const summaryText = openAI.summaryText
 
@@ -945,6 +930,24 @@ export function getOpenAIReasoningParams(
     reasoningSummary = null
   } else {
     reasoningSummary = summaryText ?? null
+  }
+
+  if (!reasoningEffort || reasoningEffort === 'default') {
+    // Reasoning effort and summary generation are independent Responses
+    // options. OpenAI reasoning models can still emit their configured summary
+    // when effort is left at the model default.
+    return isOpenAIModel(model) ? { reasoningSummary } : {}
+  }
+
+  if (isOpenAIDeepResearchModel(model) || reasoningEffort === 'auto') {
+    reasoningEffort = 'medium'
+  }
+
+  // 非OpenAI模型，但是Provider类型是responses/azure openai的情况
+  if (!isOpenAIModel(model)) {
+    return {
+      reasoningEffort
+    }
   }
 
   // OpenAI 推理参数
