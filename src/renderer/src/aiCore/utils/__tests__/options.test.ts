@@ -405,6 +405,30 @@ describe('options utils', () => {
         expect(result.providerOptions).toHaveProperty('cloudflare')
       })
 
+      it('merges unscoped Cloudflare gateway overrides into the cloudflare namespace', async () => {
+        const { getCustomParameters } = await import('../reasoning')
+        vi.mocked(getCustomParameters).mockReturnValue({
+          gateway: { id: 'override-gw', cacheTtl: 60 }
+        })
+
+        const openAIModel = {
+          id: 'openai/gpt-5.5-pro',
+          name: 'GPT-5.5 Pro',
+          provider: 'cloudflare'
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, openAIModel, cloudflareProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions.cloudflare).toMatchObject({
+          gateway: { id: 'override-gw', cacheTtl: 60 }
+        })
+        expect(result.providerOptions.openai).not.toHaveProperty('gateway')
+      })
+
       it('normalizes catalog reasoning effort to Cloudflare chat-completions levels', async () => {
         const { getReasoningEffort } = await import('../reasoning')
         vi.mocked(getReasoningEffort).mockReturnValueOnce({ reasoningEffort: 'xhigh' } as any)

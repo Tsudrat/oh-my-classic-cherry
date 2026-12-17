@@ -599,9 +599,10 @@ function normalizeCloudflareCatalogOptions(options: Record<string, unknown>): Re
 
 /**
  * Build Cloudflare providerOptions. Claude and Gemini catalog entries use
- * vendor-native dialects over Cloudflare's native catalog routes. The empty
- * cloudflare namespace keeps explicitly scoped gateway/custom options available
- * to those routes; other catalog models use Cloudflare's chat-completions
+ * vendor-native dialects over Cloudflare's native catalog routes. Cloudflare
+ * is intentionally the first namespace so unscoped custom options retain their
+ * historical outer-provider meaning; vendor-specific options can still be
+ * scoped explicitly. Other catalog models use Cloudflare's chat-completions
  * option namespace directly.
  */
 function buildCloudflareProviderOptions(
@@ -611,22 +612,22 @@ function buildCloudflareProviderOptions(
 ): Record<string, any> {
   if (isCloudflareAnthropicModelId(model.id)) {
     return {
-      ...buildAnthropicProviderOptions(assistant, model, capabilities),
-      cloudflare: {}
+      cloudflare: {},
+      ...buildAnthropicProviderOptions(assistant, model, capabilities)
     }
   }
 
   if (isCloudflareGeminiModelId(model.id)) {
     return {
-      ...buildGeminiProviderOptions(assistant, model, capabilities),
-      cloudflare: {}
+      cloudflare: {},
+      ...buildGeminiProviderOptions(assistant, model, capabilities)
     }
   }
 
   if (isCloudflareOpenAIResponsesModelId(model.id)) {
     return {
-      ...buildOpenAIProviderOptions(assistant, model, capabilities, undefined),
-      cloudflare: {}
+      cloudflare: {},
+      ...buildOpenAIProviderOptions(assistant, model, capabilities, undefined)
     }
   }
 
