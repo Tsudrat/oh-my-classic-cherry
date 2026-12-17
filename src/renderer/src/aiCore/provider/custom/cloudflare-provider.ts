@@ -366,11 +366,12 @@ function createCloudflareGeminiRunFetch(
  *
  * Other catalog ids run through Cloudflare's chat-completions compatibility
  * layer. Claude uses Cloudflare's Anthropic-compatible `/ai/v1/messages`
- * endpoint, OpenAI reasoning models use the OpenAI-compatible `/ai/v1/responses`
  * endpoint, and Gemini uses the universal `/ai/run` API in Google's native
- * Generate Content format. These are the catalog routes Cloudflare documents;
- * unlike provider-native gateway routing, they authenticate through the
- * Cloudflare account while preserving structured reasoning.
+ * Generate Content format. OpenAI reasoning models use the provider-native
+ * OpenAI Responses gateway endpoint because it preserves the exact Responses
+ * schema; that path expects the native OpenAI model id and authenticates
+ * gateway access with `cf-aig-authorization` while still supporting BYOK or
+ * Unified Billing credentials.
  */
 export function createCloudflare(options: CloudflareProviderSettings = {}): CloudflareProvider {
   const cloudflare = createAI({
