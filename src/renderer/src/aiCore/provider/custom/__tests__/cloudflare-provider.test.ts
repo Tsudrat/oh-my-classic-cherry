@@ -33,6 +33,44 @@ function geminiRunEnvelope(parts: Array<Record<string, unknown>>) {
   })
 }
 
+function openAIResponsesSse() {
+  const event = (data: unknown) => `data: ${JSON.stringify(data)}\n\n`
+  return (
+    event({ type: 'response.created', response: { id: 'resp_1', created_at: 1, model: 'gpt-5.5' } }) +
+    event({
+      type: 'response.output_item.added',
+      output_index: 0,
+      item: { type: 'reasoning', id: 'rs_1', encrypted_content: null }
+    }) +
+    event({
+      type: 'response.reasoning_summary_part.added',
+      item_id: 'rs_1',
+      output_index: 0,
+      summary_index: 0
+    }) +
+    event({
+      type: 'response.reasoning_summary_text.delta',
+      item_id: 'rs_1',
+      output_index: 0,
+      summary_index: 0,
+      delta: 'think'
+    }) +
+    event({ type: 'response.reasoning_summary_part.done', item_id: 'rs_1', output_index: 0, summary_index: 0 }) +
+    event({
+      type: 'response.output_item.done',
+      output_index: 0,
+      item: { type: 'reasoning', id: 'rs_1', encrypted_content: null }
+    }) +
+    event({ type: 'response.output_item.added', output_index: 1, item: { type: 'message', id: 'msg_1' } }) +
+    event({ type: 'response.output_text.delta', item_id: 'msg_1', output_index: 1, delta: 'hi' }) +
+    event({ type: 'response.output_item.done', output_index: 1, item: { type: 'message', id: 'msg_1' } }) +
+    event({
+      type: 'response.completed',
+      response: { usage: { input_tokens: 1, output_tokens: 2, total_tokens: 3 } }
+    })
+  )
+}
+
 function anthropicSse() {
   const event = (type: string, data: unknown) => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`
   return (
@@ -102,6 +140,32 @@ describe('cloudflare provider', () => {
     expect(body.model).toBe('anthropic/claude-opus-4.8')
     expect(body.thinking).toEqual({ type: 'adaptive', display: 'summarized' })
     expect(chunks.some((chunk) => chunk.type === 'reasoning-delta' && chunk.delta === 'think')).toBe(true)
+  })
+
+  it('routes OpenAI catalog ids through native Responses and preserves reasoning summaries', async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(input), init })
+      return new Response(openAIResponsesSse(), { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    })
+
+    const provider = createCloudflare({ accountId: 'acct', apiToken: 'token', gatewayId: 'gw' })
+    const model = provider.languageModel('openai/gpt-5.5')
+    const result = await model.doStream({
+      prompt,
+      providerOptions: { openai: { reasoningEffort: 'high', reasoningSummary: 'detailed' } }
+    })
+    const chunks = await readStream(result.stream)
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].url).toBe('https://api.cloudflare.com/client/v4/accounts/acct/ai/v1/responses')
+    expect(headersOf(calls[0].init).authorization).toBe('Bearer token')
+    expect(headersOf(calls[0].init)['cf-aig-gateway-id']).toBe('gw')
+    const body = JSON.parse(String(calls[0].init?.body))
+    expect(body.model).toBe('openai/gpt-5.5')
+    expect(body.reasoning).toEqual({ effort: 'high', summary: 'detailed' })
+    expect(chunks.some((chunk) => chunk.type === 'reasoning-delta' && chunk.delta === 'think')).toBe(true)
+    expect(chunks.some((chunk) => chunk.type === 'text-delta' && chunk.delta === 'hi')).toBe(true)
   })
 
   it('runs Gemini catalog ids through /ai/run in native generate content format', async () => {
