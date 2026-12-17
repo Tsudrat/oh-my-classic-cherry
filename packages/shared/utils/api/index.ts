@@ -45,10 +45,11 @@ function isOfficialDeepSeekApiHost(host: string): boolean {
 
 /**
  * Formats a DeepSeek API host. The official Responses API is rooted at
- * https://api.deepseek.com, while compatible proxies keep the caller's
- * versioned or endpoint-specific path.
+ * https://api.deepseek.com, while exact-host overrides and compatible proxies
+ * keep the caller's versioned or endpoint-specific path.
  */
 export function formatDeepSeekApiHost(host: string, supportApiVersion: boolean): string {
+  const keepsExactHost = trim(host).endsWith('#')
   const formatted = formatApiHost(host, supportApiVersion)
-  return isOfficialDeepSeekApiHost(formatted) ? withoutTrailingApiVersion(formatted) : formatted
+  return !keepsExactHost && isOfficialDeepSeekApiHost(formatted) ? withoutTrailingApiVersion(formatted) : formatted
 }

@@ -63,7 +63,10 @@ describe('api', () => {
     it('normalizes the official host to the Responses root', () => {
       expect(formatDeepSeekApiHost('https://api.deepseek.com', true)).toBe('https://api.deepseek.com')
       expect(formatDeepSeekApiHost('https://api.deepseek.com/v1', true)).toBe('https://api.deepseek.com')
-      expect(formatDeepSeekApiHost('https://api.deepseek.com/v1#', false)).toBe('https://api.deepseek.com')
+    })
+
+    it('preserves exact-host overrides', () => {
+      expect(formatDeepSeekApiHost('https://api.deepseek.com/v1#', false)).toBe('https://api.deepseek.com/v1')
     })
 
     it('preserves compatible proxy paths', () => {
