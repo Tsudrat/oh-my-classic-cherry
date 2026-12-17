@@ -35,7 +35,10 @@ const PDF_NATIVE_PROVIDER_TYPES = new Set<ProviderType>([
   'vertex-anthropic' // Vertex AI with Anthropic models
 ])
 
-const PDF_FORCE_TEXT_EXTRACTION_PROVIDER_IDS = new Set<string>([SystemProviderIds.qiniu])
+// DeepSeek Responses accepts input_image and file_id references, but not inline
+// PDF file data. Keep the existing local text-extraction path for it even
+// though the provider uses the openai-response protocol type.
+const PDF_FORCE_TEXT_EXTRACTION_PROVIDER_IDS = new Set<string>([SystemProviderIds.qiniu, SystemProviderIds.deepseek])
 
 function isPdfFilePart(part: ContentPart): part is LanguageModelV4FilePart & { mediaType: 'application/pdf' } {
   return part.type === 'file' && part.mediaType === 'application/pdf'
