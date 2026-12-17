@@ -1,6 +1,6 @@
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
-import { createOpenAI } from '@ai-sdk/openai'
+import { OpenAIResponsesLanguageModel } from '@ai-sdk/openai/internal'
 import type {
   EmbeddingModelV4,
   ImageModelV4,
@@ -269,8 +269,8 @@ function getCloudflareMessagesUrl(accountId: string): string {
   return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/messages`
 }
 
-function getCloudflareResponsesUrl(accountId: string): string {
-  return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/responses`
+function getCloudflareOpenAIBaseUrl(accountId: string): string {
+  return `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1`
 }
 
 /**
@@ -292,32 +292,6 @@ function createCloudflareAnthropicMessagesFetch(
     headers.delete('authorization')
 
     return globalThis.fetch(getCloudflareMessagesUrl(options.accountId), {
-      method: 'POST',
-      headers: cloudflareRestHeaders(options, headers),
-      body: JSON.stringify({ ...body, model: catalogModelId }),
-      signal: request.signal
-    })
-  }
-}
-
-/**
- * Runs a catalog OpenAI model through Cloudflare's OpenAI Responses REST
- * endpoint. The compatibility `/run` route drops Responses-native reasoning
- * summaries; this endpoint keeps the OpenAI Responses stream intact while
- * authenticating through the Cloudflare account and using the catalog id.
- */
-function createCloudflareOpenAIResponsesFetch(
-  catalogModelId: string,
-  options: Required<Pick<CloudflareProviderSettings, 'accountId' | 'apiToken' | 'gatewayId'>> &
-    Pick<CloudflareProviderSettings, 'headers'>
-): typeof fetch {
-  return async (input, init) => {
-    const request = new Request(input, init)
-    const body = (await request.json()) as Record<string, unknown>
-    const headers = new Headers(request.headers)
-    headers.delete('authorization')
-
-    return globalThis.fetch(getCloudflareResponsesUrl(options.accountId), {
       method: 'POST',
       headers: cloudflareRestHeaders(options, headers),
       body: JSON.stringify({ ...body, model: catalogModelId }),
@@ -419,18 +393,23 @@ export function createCloudflare(options: CloudflareProviderSettings = {}): Clou
       })(toCloudflareGeminiNativeModelId(modelId))
     )
 
-  const createOpenAICatalogModel = (modelId: string): LanguageModelV4 =>
-    wrapCloudflareGatewayOverrideModel(
-      createOpenAI({
-        apiKey: CLOUDFLARE_VENDOR_PLACEHOLDER_KEY,
-        fetch: createCloudflareOpenAIResponsesFetch(modelId, {
-          accountId: options.accountId ?? '',
-          apiToken: options.apiToken ?? '',
-          gatewayId: options.gatewayId ?? '',
-          headers: options.headers
-        })
-      }).responses(toCloudflareOpenAINativeModelId(modelId))
+  const createOpenAICatalogModel = (modelId: string): LanguageModelV4 => {
+    const baseURL = getCloudflareOpenAIBaseUrl(options.accountId ?? '')
+    const headers = (): Record<string, string> => ({
+      ...options.headers,
+      ...(options.gatewayId ? { 'cf-aig-gateway-id': options.gatewayId } : {}),
+      authorization: `Bearer ${options.apiToken ?? ''}`
+    })
+
+    return wrapCloudflareGatewayOverrideModel(
+      new OpenAIResponsesLanguageModel(toCloudflareOpenAINativeModelId(modelId), {
+        provider: 'openai.responses',
+        url: ({ path }) => `${baseURL}${path}`,
+        headers,
+        requestModelId: modelId
+      })
     )
+  }
 
   const createChatModel = (modelId: string): LanguageModelV4 => {
     if (isCloudflareAnthropicModelId(modelId)) {
