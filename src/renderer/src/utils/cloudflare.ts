@@ -74,7 +74,14 @@ export const CLOUDFLARE_FLAT_GATEWAY_KEYS = [
   'zdr'
 ] as const
 
-export const CLOUDFLARE_TRANSPORT_OPTION_KEYS = ['gateway', 'headers', ...CLOUDFLARE_FLAT_GATEWAY_KEYS] as const
+// Metadata is intentionally absent: vendor-native APIs consume it as request
+// metadata, so unscoped metadata follows the primary vendor namespace. Users can
+// still scope Cloudflare log metadata explicitly under `cloudflare`.
+export const CLOUDFLARE_TRANSPORT_OPTION_KEYS = [
+  'gateway',
+  'headers',
+  ...CLOUDFLARE_FLAT_GATEWAY_KEYS.filter((key) => key !== 'metadata')
+] as const
 
 export function isCloudflareOpenAIResponsesModelId(modelId: string): boolean {
   const normalized = modelId.toLowerCase()

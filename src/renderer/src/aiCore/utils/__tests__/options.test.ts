@@ -473,6 +473,28 @@ describe('options utils', () => {
         expect(result.providerOptions.openai).not.toHaveProperty('skipCache')
       })
 
+      it('keeps unscoped metadata in the native vendor namespace', async () => {
+        const { getCustomParameters } = await import('../reasoning')
+        vi.mocked(getCustomParameters).mockReturnValue({
+          metadata: { user_id: 'user-1' }
+        })
+
+        const openAIModel = {
+          id: 'openai/gpt-5.5',
+          name: 'GPT-5.5',
+          provider: 'cloudflare'
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, openAIModel, cloudflareProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions.openai.metadata).toEqual({ user_id: 'user-1' })
+        expect(result.providerOptions.cloudflare).not.toHaveProperty('metadata')
+      })
+
       it('clamps scoped minimal reasoning effort for Cloudflare catalog Responses models', async () => {
         const { getCustomParameters } = await import('../reasoning')
         vi.mocked(getCustomParameters).mockReturnValue({
