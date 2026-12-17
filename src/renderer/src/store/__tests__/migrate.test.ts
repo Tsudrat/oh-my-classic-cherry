@@ -100,8 +100,14 @@ describe('store migrations', () => {
               isNotSupportArrayContent: true,
               apiOptions: { isNotSupportArrayContent: true },
               models: [
+                {
+                  id: 'deepseek-flash',
+                  provider: 'deepseek',
+                  name: 'deepseek-flash',
+                  group: 'DeepSeek',
+                  capabilities: [{ type: 'text' }]
+                },
                 { id: 'deepseek-v4-flash', provider: 'deepseek', name: 'deepseek-v4-flash', group: 'DeepSeek' },
-                { id: 'deepseek-flash', provider: 'deepseek', name: 'deepseek-flash', group: 'DeepSeek' },
                 { id: 'deepseek-v4-pro', provider: 'deepseek', name: 'deepseek-v4-pro', group: 'DeepSeek' }
               ]
             },
@@ -145,6 +151,7 @@ describe('store migrations', () => {
         'deepseek-flash',
         'deepseek-v4-pro'
       ])
+      expect(migrated.llm.providers[0].models[0].capabilities).toEqual([{ type: 'text' }])
       expect(migrated.llm.providers[1].type).toBe('openai')
       expect(migrated.llm.defaultModel.id).toBe('deepseek-flash')
       expect(migrated.llm.defaultModel.name).toBe('legacy')

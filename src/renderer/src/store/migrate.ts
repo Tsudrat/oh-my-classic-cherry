@@ -3650,8 +3650,20 @@ const migrateConfig = {
             delete provider.apiOptions.isNotSupportArrayContent
           }
           if (Array.isArray(provider.models)) {
-            const normalizedModels = provider.models.map(normalizeLegacyDeepSeekModel)
-            provider.models = [...new Map(normalizedModels.map((model) => [model.id, model])).values()]
+            const normalizedModels = provider.models.map((model) => ({
+              sourceId: model.id,
+              model: normalizeLegacyDeepSeekModel(model)
+            }))
+            const dedupedModels = new Map<string, (typeof normalizedModels)[number]>()
+            for (const entry of normalizedModels) {
+              const existing = dedupedModels.get(entry.model.id)
+              const entryWasAlreadyCanonical = entry.sourceId === entry.model.id
+              const existingWasAlreadyCanonical = existing ? existing.sourceId === existing.model.id : false
+              if (!existing || (entryWasAlreadyCanonical && !existingWasAlreadyCanonical)) {
+                dedupedModels.set(entry.model.id, entry)
+              }
+            }
+            provider.models = [...dedupedModels.values()].map((entry) => entry.model)
           }
         }
       })
