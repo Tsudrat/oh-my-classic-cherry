@@ -446,6 +446,27 @@ describe('options utils', () => {
         expect(result.providerOptions.cloudflare).not.toHaveProperty('thinkingConfig')
       })
 
+      it('clamps scoped minimal reasoning effort for Cloudflare catalog Responses models', async () => {
+        const { getCustomParameters } = await import('../reasoning')
+        vi.mocked(getCustomParameters).mockReturnValue({
+          openai: { reasoningEffort: 'minimal' }
+        })
+
+        const openAIModel = {
+          id: 'openai/gpt-5.5',
+          name: 'GPT-5.5',
+          provider: 'cloudflare'
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, openAIModel, cloudflareProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions.openai.reasoningEffort).toBe('low')
+      })
+
       it('merges unscoped Cloudflare gateway overrides into the cloudflare namespace', async () => {
         const { getCustomParameters } = await import('../reasoning')
         vi.mocked(getCustomParameters).mockReturnValue({
