@@ -59,7 +59,8 @@ vi.mock('@renderer/utils/provider', () => ({
 }))
 
 vi.mock('@shared/utils', () => ({
-  defaultAppHeaders: () => ({ 'X-App': 'CherryStudio' })
+  defaultAppHeaders: () => ({ 'X-App': 'CherryStudio' }),
+  formatDeepSeekApiHost: (host: string) => host?.replace(/\/$/, '')
 }))
 
 vi.mock('@renderer/store', () => ({
@@ -87,12 +88,38 @@ const REAL_OPENROUTER = {
   ]
 }
 
-// From https://api.deepseek.com/v1/models
+// From https://api.deepseek.com/models
 const REAL_DEEPSEEK = {
   object: 'list',
   data: [
-    { id: 'deepseek-chat', object: 'model', owned_by: 'deepseek' },
-    { id: 'deepseek-reasoner', object: 'model', owned_by: 'deepseek' }
+    {
+      id: 'deepseek-flash',
+      object: 'model',
+      owned_by: 'deepseek',
+      name: 'DeepSeek-V4.1-Flash',
+      context_window: 1048576,
+      max_output_tokens: 393216,
+      input_modalities: ['text', 'image'],
+      output_modalities: ['text'],
+      effort: {
+        supported_levels: ['low', 'high', 'max'],
+        default_level: 'high'
+      }
+    },
+    {
+      id: 'deepseek-v4-pro',
+      object: 'model',
+      owned_by: 'deepseek',
+      name: 'DeepSeek-V4-Pro',
+      context_window: 1048576,
+      max_output_tokens: 393216,
+      input_modalities: ['text'],
+      output_modalities: ['text'],
+      effort: {
+        supported_levels: ['low', 'high', 'max'],
+        default_level: 'high'
+      }
+    }
   ]
 }
 
@@ -527,7 +554,9 @@ describe('listModels', () => {
   describe('OpenAI-compatible (DeepSeek)', () => {
     it('should convert real DeepSeek response', async () => {
       mockGetFromApi.mockResolvedValue({ value: REAL_DEEPSEEK })
-      const models = await listModels(makeProvider({ id: 'deepseek' }))
+      const models = await listModels(makeProvider({ id: 'deepseek', apiHost: 'https://api.deepseek.com' }))
+      const [request] = mockGetFromApi.mock.calls[0]
+      expect(request.url).toBe('https://api.deepseek.com/models')
       assertValidModels(models)
       expect(models).toMatchSnapshot()
     })
