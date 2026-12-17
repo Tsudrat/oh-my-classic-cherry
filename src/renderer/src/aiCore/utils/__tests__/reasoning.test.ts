@@ -1443,6 +1443,30 @@ describe('reasoning utils', () => {
       })
     })
 
+    it('should include reasoning summary when effort is left at default', async () => {
+      const { isReasoningModel, isOpenAIModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isOpenAIModel).mockReturnValue(true)
+
+      const model: Model = {
+        id: 'gpt-5.5',
+        name: 'GPT 5.5',
+        provider: SystemProviderIds.openai
+      } as Model
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: {
+          reasoning_effort: 'default'
+        }
+      } as Assistant
+
+      const result = getOpenAIReasoningParams(assistant, model)
+      expect(result).toEqual({ reasoningSummary: 'auto' })
+    })
+
     it('should pass reasoningMode from custom parameters for GPT-5.6 Pro mode', async () => {
       const { isReasoningModel, isOpenAIModel, isSupportedReasoningEffortOpenAIModel } =
         await import('@renderer/config/models')
