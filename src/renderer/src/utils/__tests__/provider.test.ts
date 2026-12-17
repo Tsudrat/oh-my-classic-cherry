@@ -108,6 +108,9 @@ describe('provider utils', () => {
     )
 
     expect(isSupportArrayContentProvider(createSystemProvider({ id: SystemProviderIds.deepseek }))).toBe(false)
+    expect(
+      isSupportArrayContentProvider(createSystemProvider({ id: SystemProviderIds.deepseek, type: 'openai-response' }))
+    ).toBe(true)
   })
 
   it('evaluates developer role support', () => {

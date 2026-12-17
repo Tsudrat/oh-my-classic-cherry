@@ -1,13 +1,12 @@
 import type { DeepSeekProvider } from '@ai-sdk/deepseek'
-import { createDeepSeek } from '@ai-sdk/deepseek'
 import { generateText, streamText } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 
 import { extensionRegistry } from '../index'
 
 describe('DeepSeek provider', () => {
-  it('exposes the built-in web search tool through the Responses variant', async () => {
-    const resolved = await extensionRegistry.resolveToolCapability('deepseek-responses', 'webSearch')
+  it('exposes the built-in web search tool through the Responses endpoint', async () => {
+    const resolved = await extensionRegistry.resolveToolCapability('deepseek', 'webSearch')
 
     expect(resolved).toBeDefined()
     expect(Object.keys(resolved!.factory(resolved!.provider)({}).tools ?? {})).toEqual(['deepseek_web_search'])
@@ -58,12 +57,12 @@ describe('DeepSeek provider', () => {
       )
     })
 
-    const provider = (await extensionRegistry.createProvider('deepseek-responses', {
+    const provider = (await extensionRegistry.createProvider('deepseek', {
       apiKey: 'deepseek-responses-test-key',
       baseURL: 'https://api.deepseek.com',
       fetch
     })) as DeepSeekProvider
-    const model = extensionRegistry.getModelResolver('deepseek-responses')!(provider, 'deepseek-flash')
+    const model = provider.languageModel('deepseek-flash')
 
     const result = await generateText({
       model,
@@ -113,12 +112,12 @@ describe('DeepSeek provider', () => {
       )
     })
 
-    const provider = (await extensionRegistry.createProvider('deepseek-responses', {
+    const provider = (await extensionRegistry.createProvider('deepseek', {
       apiKey: 'deepseek-replay-test-key',
       baseURL: 'https://api.deepseek.com',
       fetch
     })) as DeepSeekProvider
-    const model = extensionRegistry.getModelResolver('deepseek-responses')!(provider, 'deepseek-flash')
+    const model = provider.languageModel('deepseek-flash')
 
     await generateText({
       model,
@@ -169,12 +168,12 @@ describe('DeepSeek provider', () => {
       )
     })
 
-    const provider = (await extensionRegistry.createProvider('deepseek-responses', {
+    const provider = (await extensionRegistry.createProvider('deepseek', {
       apiKey: 'deepseek-image-test-key',
       baseURL: 'https://api.deepseek.com',
       fetch
     })) as DeepSeekProvider
-    const model = extensionRegistry.getModelResolver('deepseek-responses')!(provider, 'deepseek-flash')
+    const model = provider.languageModel('deepseek-flash')
 
     await generateText({
       model,
@@ -216,12 +215,12 @@ describe('DeepSeek provider', () => {
       )
     })
 
-    const provider = (await extensionRegistry.createProvider('deepseek-responses', {
+    const provider = (await extensionRegistry.createProvider('deepseek', {
       apiKey: 'deepseek-reasoning-test-key',
       baseURL: 'https://api.deepseek.com',
       fetch
     })) as DeepSeekProvider
-    const model = extensionRegistry.getModelResolver('deepseek-responses')!(provider, 'deepseek-flash')
+    const model = provider.languageModel('deepseek-flash')
 
     await generateText({
       model,
@@ -287,12 +286,12 @@ describe('DeepSeek provider', () => {
         })
     )
 
-    const provider = (await extensionRegistry.createProvider('deepseek-responses', {
+    const provider = (await extensionRegistry.createProvider('deepseek', {
       apiKey: 'deepseek-stream-test-key',
       baseURL: 'https://api.deepseek.com',
       fetch
     })) as DeepSeekProvider
-    const model = extensionRegistry.getModelResolver('deepseek-responses')!(provider, 'deepseek-flash')
+    const model = provider.languageModel('deepseek-flash')
     const result = streamText({
       model,
       prompt: 'What is new in DeepSeek V4.1?',
@@ -319,47 +318,5 @@ describe('DeepSeek provider', () => {
     expect(parts.find((part) => part.type === 'source')).toEqual(
       expect.objectContaining({ sourceType: 'url', url: 'https://example.com/news', title: 'Example News' })
     )
-  })
-
-  it('forwards image parts to vision models', async () => {
-    const fetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(init?.body as string)
-
-      expect(body.messages).toEqual([
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: 'What is in this image?' },
-            {
-              type: 'image_url',
-              image_url: { url: 'data:image/png;base64,aGVsbG8=' }
-            }
-          ]
-        }
-      ])
-
-      return new Response(
-        JSON.stringify({
-          id: 'response-1',
-          model: 'deepseek-v4-flash-vision-exp',
-          choices: [{ message: { role: 'assistant', content: 'An image.' }, finish_reason: 'stop' }],
-          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 }
-        }),
-        { headers: { 'content-type': 'application/json' } }
-      )
-    })
-
-    await generateText({
-      model: createDeepSeek({ apiKey: 'test-key', fetch })('deepseek-v4-flash-vision-exp'),
-      messages: [
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: 'What is in this image?' },
-            { type: 'file', data: 'aGVsbG8=', mediaType: 'image/png' }
-          ]
-        }
-      ]
-    })
   })
 })

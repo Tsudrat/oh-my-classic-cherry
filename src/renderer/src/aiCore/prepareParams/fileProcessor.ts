@@ -182,7 +182,7 @@ export async function handleLargeFileUpload(
   model: Model
 ): Promise<(FilePart & { id?: string }) | null> {
   const provider = getProviderByModel(model)
-  const aiSdkId = getAiSdkProviderId(provider, model)
+  const aiSdkId = getAiSdkProviderId(provider)
 
   if (['google', 'google-vertex'].includes(aiSdkId)) {
     return await handleGeminiFileUpload(file, model)
@@ -253,7 +253,7 @@ export async function convertFileBlockToFilePart(fileBlock: FileMessageBlock, mo
       // 处理MIME类型，特别是jpg->jpeg的转换（Anthropic要求）
       let mediaType = base64Data.mime
       const provider = getProviderByModel(model)
-      const aiSdkId = getAiSdkProviderId(provider, model)
+      const aiSdkId = getAiSdkProviderId(provider)
 
       if (aiSdkId === 'anthropic' && mediaType === 'image/jpg') {
         mediaType = 'image/jpeg'

@@ -34,12 +34,12 @@ import {
   isSupportStreamOptionsProvider,
   isVertexProvider
 } from '@renderer/utils/provider'
-import { defaultAppHeaders, withoutTrailingApiVersion } from '@shared/utils'
+import { defaultAppHeaders, formatDeepSeekApiHost, withoutTrailingApiVersion } from '@shared/utils'
 import { cloneDeep, isEmpty } from 'lodash'
 
 import type { ProviderConfig } from '../types'
 import { COPILOT_DEFAULT_HEADERS } from './constants'
-import { type AiSdkProviderRoutingOptions, getAiSdkProviderId } from './factory'
+import { getAiSdkProviderId } from './factory'
 
 // === Types ===
 
@@ -89,6 +89,10 @@ export function formatProviderApiHost(provider: Provider): Provider {
     },
     { match: isCherryAIProvider, format: (p) => formatApiHost(p.apiHost, false) },
     { match: isPerplexityProvider, format: (p) => formatApiHost(p.apiHost, false) },
+    {
+      match: (p) => p.id === SystemProviderIds.deepseek,
+      format: (p, av) => formatDeepSeekApiHost(p.apiHost, av)
+    },
     { match: isOllamaProvider, format: (p) => formatOllamaApiHost(p.apiHost) },
     { match: isGeminiProvider, format: (p, av) => formatApiHost(p.apiHost, av, 'v1beta') },
     { match: isAzureOpenAIProvider, format: (p) => formatApiHost(p.apiHost, false) },
@@ -112,10 +116,9 @@ type ConfigBuilderEntry = {
 
 export function providerToAiSdkConfig(
   actualProvider: Provider,
-  model: Model,
-  routingOptions: AiSdkProviderRoutingOptions = {}
+  model: Model
 ): ProviderConfig | Promise<ProviderConfig> {
-  const aiSdkProviderId = getAiSdkProviderId(actualProvider, model, routingOptions)
+  const aiSdkProviderId = getAiSdkProviderId(actualProvider)
   const { baseURL, endpoint } = routeToEndpoint(actualProvider.apiHost)
 
   const ctx: BuilderContext = {
@@ -375,28 +378,12 @@ function buildOpenAICompatibleConfig(ctx: BuilderContext): ProviderConfig<'opena
   }
 }
 
-function isOfficialDeepSeekApiHost(baseURL: string): boolean {
-  try {
-    return new URL(baseURL).hostname.toLowerCase() === 'api.deepseek.com'
-  } catch {
-    return false
-  }
-}
-
 function buildGenericProviderConfig(ctx: BuilderContext): ProviderConfig {
   const commonOptions = buildCommonOptions(ctx)
-  // DeepSeek documents the official Responses API at the account root, while
-  // omcc normalizes its OpenAI-compatible chat host to /v1. Only rewrite the
-  // official host; custom proxy paths are user-controlled (including via #).
-  const baseURL =
-    ctx.aiSdkProviderId === 'deepseek-responses' && isOfficialDeepSeekApiHost(ctx.baseConfig.baseURL)
-      ? withoutTrailingApiVersion(ctx.baseConfig.baseURL)
-      : ctx.baseConfig.baseURL
-
   return {
     providerId: ctx.aiSdkProviderId as StringKeys<AppProviderSettingsMap>,
     endpoint: ctx.endpoint,
-    providerSettings: { ...ctx.baseConfig, ...commonOptions, baseURL }
+    providerSettings: { ...ctx.baseConfig, ...commonOptions }
   }
 }
 

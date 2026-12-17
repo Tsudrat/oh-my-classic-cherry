@@ -145,29 +145,31 @@ const CherryInExtension = ProviderExtension.create({
   ] as const
 } as const satisfies ProviderExtensionConfig<CherryInProviderSettings, CherryInProvider, 'cherryin'>)
 
+/**
+ * DeepSeek's official endpoint is Responses-only in omcc. Keep the upstream
+ * chat factory available on the object for compatibility, but make both the
+ * call signature and `languageModel` resolve Responses models.
+ */
+function createDeepSeekResponsesProvider(settings: DeepSeekProviderSettings = {}): DeepSeekProvider {
+  const upstreamProvider = createDeepSeek({
+    ...settings,
+    fetch: createDeepSeekResponsesWebToolsFetch(settings.fetch)
+  })
+  const languageModel = (modelId: string) => wrapDeepSeekResponsesWebSearchModel(upstreamProvider.responses(modelId))
+
+  return Object.assign((modelId: string) => languageModel(modelId), upstreamProvider, { languageModel })
+}
+
 const DeepSeekExtension = ProviderExtension.create({
   name: 'deepseek',
   supportsImageGeneration: false,
-  create: (settings) =>
-    createDeepSeek({
-      ...settings,
-      fetch: createDeepSeekResponsesWebToolsFetch(settings?.fetch)
-    }),
-  variants: [
-    {
-      suffix: 'responses',
-      name: 'DeepSeek Responses',
-      resolveModel: (provider: DeepSeekProvider, modelId: string) =>
-        wrapDeepSeekResponsesWebSearchModel(provider.responses(modelId)),
-      toolFactories: {
-        webSearch:
-          (provider: DeepSeekProvider) =>
-          (config: NonNullable<Parameters<DeepSeekProvider['tools']['webSearch']>[0]>) => ({
-            tools: { deepseek_web_search: provider.tools.webSearch(config) }
-          })
-      }
-    }
-  ] as const
+  create: createDeepSeekResponsesProvider,
+  toolFactories: {
+    webSearch:
+      (provider: DeepSeekProvider) => (config: NonNullable<Parameters<DeepSeekProvider['tools']['webSearch']>[0]>) => ({
+        tools: { deepseek_web_search: provider.tools.webSearch(config) }
+      })
+  }
 } as const satisfies ProviderExtensionConfig<DeepSeekProviderSettings, DeepSeekProvider, 'deepseek'>)
 
 const GoogleExtension = ProviderExtension.create({

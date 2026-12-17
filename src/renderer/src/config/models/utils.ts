@@ -234,18 +234,18 @@ export const isDeepSeekModel = (model?: Model): boolean => {
   return modelId.includes('deepseek') || modelName.includes('deepseek')
 }
 
-const DEEPSEEK_RESPONSES_MODEL_IDS = new Set(['deepseek-flash', 'deepseek-v4-pro'])
+const DEEPSEEK_BUILTIN_WEB_SEARCH_MODEL_IDS = new Set(['deepseek-flash', 'deepseek-v4-pro'])
 
 /**
- * Whether a first-party DeepSeek model supports the official Responses API.
+ * Whether a first-party DeepSeek model documents server-side web-search support.
  * The id list covers existing persisted copies of the built-in system models.
  */
-export const isDeepSeekResponsesModel = (model?: Model): boolean => {
+export const isDeepSeekBuiltinWebSearchModel = (model?: Model): boolean => {
   if (!model || model.provider !== SystemProviderIds.deepseek) {
     return false
   }
 
-  return DEEPSEEK_RESPONSES_MODEL_IDS.has(getLowerBaseModelName(model.id, '/'))
+  return DEEPSEEK_BUILTIN_WEB_SEARCH_MODEL_IDS.has(getLowerBaseModelName(model.id, '/'))
 }
 
 const NOT_SUPPORT_TEXT_DELTA_MODEL_REGEX = new RegExp('qwen-mt-(?:turbo|plus)')

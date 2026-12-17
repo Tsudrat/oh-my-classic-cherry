@@ -352,10 +352,10 @@ describe('websearch utils', () => {
       })
     })
 
-    describe('deepseek-responses provider', () => {
+    describe('deepseek provider', () => {
       it('should return an empty activation config for the server-side web tool', () => {
-        expect(buildProviderBuiltinWebSearchConfig('deepseek-responses', defaultWebSearchConfig)).toEqual({
-          'deepseek-responses': {}
+        expect(buildProviderBuiltinWebSearchConfig('deepseek', defaultWebSearchConfig)).toEqual({
+          deepseek: {}
         })
       })
     })

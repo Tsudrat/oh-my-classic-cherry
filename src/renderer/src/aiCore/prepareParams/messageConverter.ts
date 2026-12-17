@@ -268,9 +268,8 @@ async function convertMessageToAssistantModelMessage(
   // server-side search results into context only when the original
   // `web_search_call` item (including extension fields such as kind/signature)
   // is returned in the next Responses input. The caller enables this only
-  // when the current request will use the DeepSeek Responses route, so
-  // switching providers or falling back to chat does not leak DeepSeek-specific
-  // tool parts into other APIs.
+  // for first-party DeepSeek models, so switching providers does not leak
+  // DeepSeek-specific tool parts into other APIs.
   for (const toolBlock of toolBlocks) {
     const toolResponse = toolBlock.metadata?.rawMcpToolResponse
     if (!replayDeepSeekWebSearch || toolResponse?.tool.type !== 'provider') continue

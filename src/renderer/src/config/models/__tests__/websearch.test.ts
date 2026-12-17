@@ -81,7 +81,7 @@ vi.mock('@renderer/hooks/useSettings', () => ({
 }))
 
 import { getProviderByModel } from '@renderer/services/AssistantService'
-import type { Assistant, Model, Provider } from '@renderer/types'
+import type { Model, Provider } from '@renderer/types'
 import { SystemProviderIds } from '@renderer/types'
 
 import { isOpenAIDeepResearchModel } from '../openai'
@@ -93,7 +93,7 @@ import {
   isOpenAIWebSearchModel,
   isOpenRouterBuiltInWebSearchModel,
   isWebSearchModel,
-  shouldUseDeepSeekResponsesWebSearch
+  shouldReplayDeepSeekWebSearch
 } from '../websearch'
 
 const createModel = (overrides: Partial<Model> = {}): Model => ({
@@ -217,35 +217,23 @@ describe('websearch helpers', () => {
     })
 
     it('enables built-in web search for first-party DeepSeek Responses models', () => {
-      providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai' }))
-      // No endpoint_type: existing persisted copies of built-in models should still route to Responses.
+      providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai-response' }))
       expect(isWebSearchModel(createModel({ id: 'deepseek-flash', provider: 'deepseek' }))).toBe(true)
 
-      providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai' }))
+      providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai-response' }))
       expect(isWebSearchModel(createModel({ id: 'deepseek-v4-pro', provider: 'deepseek' }))).toBe(true)
 
-      providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai' }))
+      providerMock.mockReturnValueOnce(createProvider({ id: SystemProviderIds.deepseek, type: 'openai-response' }))
       expect(isWebSearchModel(createModel({ id: 'deepseek-v4-flash', provider: 'deepseek' }))).toBe(false)
     })
 
-    it('activates DeepSeek Responses only when built-in web search is requested', () => {
-      providerMock.mockReturnValue(createProvider({ id: SystemProviderIds.deepseek, type: 'openai' }))
-      const model = createModel({ id: 'deepseek-flash', provider: 'deepseek' })
-
-      expect(shouldUseDeepSeekResponsesWebSearch({ enableWebSearch: true } as Assistant, model)).toBe(true)
-      expect(shouldUseDeepSeekResponsesWebSearch({ enableWebSearch: false } as Assistant, model)).toBe(false)
-      expect(
-        shouldUseDeepSeekResponsesWebSearch(
-          { enableWebSearch: true, webSearchProviderId: 'tavily' } as Assistant,
-          model
-        )
-      ).toBe(false)
-      expect(
-        shouldUseDeepSeekResponsesWebSearch(
-          { enableWebSearch: true } as Assistant,
-          createModel({ id: 'deepseek-v4-flash', provider: 'deepseek' })
-        )
-      ).toBe(false)
+    it('replays DeepSeek server-side search items for first-party Responses models', () => {
+      expect(shouldReplayDeepSeekWebSearch(createModel({ id: 'deepseek-flash', provider: 'deepseek' }))).toBe(true)
+      expect(shouldReplayDeepSeekWebSearch(createModel({ id: 'deepseek-v4-pro', provider: 'deepseek' }))).toBe(true)
+      expect(shouldReplayDeepSeekWebSearch(createModel({ id: 'future-deepseek-model', provider: 'deepseek' }))).toBe(
+        true
+      )
+      expect(shouldReplayDeepSeekWebSearch(createModel({ id: 'deepseek-flash', provider: 'openrouter' }))).toBe(false)
     })
 
     it('supports OpenAI-compatible or new API providers for Gemini/OpenAI models', () => {

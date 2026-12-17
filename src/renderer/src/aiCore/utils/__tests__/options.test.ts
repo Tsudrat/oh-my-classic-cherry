@@ -481,7 +481,7 @@ describe('options utils', () => {
       const deepseekProvider: Provider = {
         id: SystemProviderIds.deepseek,
         name: 'DeepSeek',
-        type: 'openai',
+        type: 'openai-response',
         apiKey: 'test-key',
         apiHost: 'https://api.deepseek.com',
         isSystem: true
@@ -501,19 +501,6 @@ describe('options utils', () => {
         })
         expect(result.providerOptions).toHaveProperty('deepseek')
         expect(result.providerOptions.deepseek).toBeDefined()
-      })
-
-      it('keeps Responses variant provider options in the upstream deepseek namespace', () => {
-        const responsesModel = { ...deepseekModel, id: 'deepseek-flash', name: 'deepseek-flash' }
-
-        const result = buildProviderOptions(mockAssistant, responsesModel, deepseekProvider, {
-          enableReasoning: false,
-          enableWebSearch: false,
-          enableGenerateImage: false
-        })
-
-        expect(result.providerOptions).toHaveProperty('deepseek')
-        expect(result.providerOptions).not.toHaveProperty('deepseek-responses')
       })
     })
 

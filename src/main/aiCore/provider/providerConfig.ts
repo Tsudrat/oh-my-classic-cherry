@@ -8,7 +8,7 @@ import {
   isPerplexityProvider,
   isVertexProvider
 } from '@shared/aiCore/provider/utils'
-import { formatApiHost, isWithTrailingSharp } from '@shared/utils'
+import { formatApiHost, formatDeepSeekApiHost, isWithTrailingSharp } from '@shared/utils'
 import type { Provider } from '@types'
 import { SystemProviderIds } from '@types'
 
@@ -51,6 +51,10 @@ export async function formatProviderApiHost(provider: Provider): Promise<Provide
     },
     { match: isCherryAIProvider, format: (p) => formatApiHost(p.apiHost, false) },
     { match: isPerplexityProvider, format: (p) => formatApiHost(p.apiHost, false) },
+    {
+      match: (p) => p.id === SystemProviderIds.deepseek,
+      format: (p, av) => formatDeepSeekApiHost(p.apiHost, av)
+    },
     { match: isOllamaProvider, format: (p) => formatOllamaApiHost(p.apiHost) },
     { match: isGeminiProvider, format: (p, av) => formatApiHost(p.apiHost, av, 'v1beta') },
     { match: isAzureOpenAIProvider, format: (p) => formatApiHost(p.apiHost, false) },

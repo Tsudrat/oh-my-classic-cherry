@@ -1,6 +1,6 @@
 import { trim } from 'lodash'
 
-import { hasAPIVersion, withoutTrailingSharp, withoutTrailingSlash } from './utils'
+import { hasAPIVersion, withoutTrailingApiVersion, withoutTrailingSharp, withoutTrailingSlash } from './utils'
 
 export * from './utils'
 
@@ -33,4 +33,22 @@ export function formatApiHost(host?: string, supportApiVersion: boolean = true, 
   } else {
     return withoutTrailingSharp(normalizedHost)
   }
+}
+
+function isOfficialDeepSeekApiHost(host: string): boolean {
+  try {
+    return new URL(host).hostname.toLowerCase() === 'api.deepseek.com'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Formats a DeepSeek API host. The official Responses API is rooted at
+ * https://api.deepseek.com, while compatible proxies keep the caller's
+ * versioned or endpoint-specific path.
+ */
+export function formatDeepSeekApiHost(host: string, supportApiVersion: boolean): string {
+  const formatted = formatApiHost(host, supportApiVersion)
+  return isOfficialDeepSeekApiHost(formatted) ? withoutTrailingApiVersion(formatted) : formatted
 }

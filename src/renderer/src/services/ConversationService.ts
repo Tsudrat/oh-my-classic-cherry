@@ -1,6 +1,6 @@
 import { loggerService } from '@logger'
 import { convertMessagesToSdkMessages } from '@renderer/aiCore/prepareParams'
-import { shouldUseDeepSeekResponsesWebSearch } from '@renderer/config/models/websearch'
+import { shouldReplayDeepSeekWebSearch } from '@renderer/config/models/websearch'
 import type { Assistant, Message } from '@renderer/types'
 import { filterAdjacentUserMessaegs, filterLastAssistantMessage } from '@renderer/utils/messageUtils/filters'
 import type { ModelMessage } from 'ai'
@@ -66,11 +66,7 @@ export class ConversationService {
 
     const model = assistant.model || getDefaultModel()
     return {
-      modelMessages: await convertMessagesToSdkMessages(
-        uiMessages,
-        model,
-        shouldUseDeepSeekResponsesWebSearch(assistant, model)
-      ),
+      modelMessages: await convertMessagesToSdkMessages(uiMessages, model, shouldReplayDeepSeekWebSearch(model)),
       uiMessages
     }
   }
