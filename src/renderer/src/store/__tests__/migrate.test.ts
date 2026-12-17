@@ -114,6 +114,7 @@ describe('store migrations', () => {
             { id: 'custom-deepseek', type: 'openai' }
           ],
           defaultModel: { id: 'deepseek-v4-flash-vision-exp', provider: 'deepseek', name: 'legacy', group: 'DeepSeek' },
+          topicNamingModel: { id: 'deepseek-v4.1-flash', provider: 'deepseek', name: 'legacy', group: 'DeepSeek' },
           translateModel: {
             id: 'deepseek-reasoner',
             provider: 'deepseek',
@@ -155,6 +156,7 @@ describe('store migrations', () => {
       expect(migrated.llm.providers[1].type).toBe('openai')
       expect(migrated.llm.defaultModel.id).toBe('deepseek-flash')
       expect(migrated.llm.defaultModel.name).toBe('legacy')
+      expect(migrated.llm.topicNamingModel.id).toBe('deepseek-flash')
       expect(migrated.llm.translateModel.id).toBe('deepseek-v4-pro')
       expect(migrated.assistants.defaultAssistant.model.id).toBe('deepseek-flash')
       expect(migrated.assistants.assistants[0].model.id).toBe('deepseek-flash')

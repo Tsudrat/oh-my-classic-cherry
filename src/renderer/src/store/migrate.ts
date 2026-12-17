@@ -3671,6 +3671,9 @@ const migrateConfig = {
       if (state.llm.defaultModel) {
         state.llm.defaultModel = normalizeLegacyDeepSeekModel(state.llm.defaultModel)
       }
+      if (state.llm.topicNamingModel) {
+        state.llm.topicNamingModel = normalizeLegacyDeepSeekModel(state.llm.topicNamingModel)
+      }
       if (state.llm.quickModel) {
         state.llm.quickModel = normalizeLegacyDeepSeekModel(state.llm.quickModel)
       }
