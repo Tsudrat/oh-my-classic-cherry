@@ -46,7 +46,11 @@ import { merge } from 'lodash'
 import type { OllamaProviderOptions } from 'ollama-ai-provider-v2'
 
 import { addAnthropicHeaders } from '../prepareParams/header'
-import { isCloudflareAnthropicModelId, isCloudflareGeminiModelId } from '../provider/custom/cloudflare-provider'
+import {
+  isCloudflareAnthropicModelId,
+  isCloudflareGeminiModelId,
+  isCloudflareOpenAIModelId
+} from '../provider/custom/cloudflare-provider'
 import { getAiSdkProviderId } from '../provider/factory'
 import type { ProviderCapabilities } from '../types'
 import { buildGeminiGenerateImageParams } from './image'
@@ -615,6 +619,13 @@ function buildCloudflareProviderOptions(
   if (isCloudflareGeminiModelId(model.id)) {
     return {
       ...buildGeminiProviderOptions(assistant, model, capabilities),
+      cloudflare: {}
+    }
+  }
+
+  if (isCloudflareOpenAIModelId(model.id)) {
+    return {
+      ...buildOpenAIProviderOptions(assistant, model, capabilities, undefined),
       cloudflare: {}
     }
   }

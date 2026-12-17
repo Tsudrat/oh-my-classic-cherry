@@ -388,6 +388,23 @@ describe('options utils', () => {
         expect(result.providerOptions).toHaveProperty('cloudflare')
       })
 
+      it('uses native OpenAI Responses options for GPT catalog models', () => {
+        const openAIModel = {
+          id: 'openai/gpt-5.5-pro',
+          name: 'GPT-5.5 Pro',
+          provider: 'cloudflare'
+        } as Model
+
+        const result = buildProviderOptions(mockAssistant, openAIModel, cloudflareProvider, {
+          enableReasoning: true,
+          enableWebSearch: false,
+          enableGenerateImage: false
+        })
+
+        expect(result.providerOptions.openai).toMatchObject({ reasoningEffort: 'medium', store: false })
+        expect(result.providerOptions).toHaveProperty('cloudflare')
+      })
+
       it('normalizes catalog reasoning effort to Cloudflare chat-completions levels', async () => {
         const { getReasoningEffort } = await import('../reasoning')
         vi.mocked(getReasoningEffort).mockReturnValueOnce({ reasoningEffort: 'xhigh' } as any)
