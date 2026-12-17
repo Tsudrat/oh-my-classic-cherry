@@ -622,9 +622,17 @@ function buildCloudflareProviderOptions(
   }
 
   if (isCloudflareOpenAIResponsesModelId(model.id)) {
+    const openAINativeOptions = buildOpenAIProviderOptions(assistant, model, capabilities, undefined)
+    const openAI = openAINativeOptions.openai
     return {
       cloudflare: {},
-      ...buildOpenAIProviderOptions(assistant, model, capabilities, undefined)
+      ...openAINativeOptions,
+      openai: {
+        ...openAI,
+        // Cloudflare's catalog Responses schema does not accept OpenAI's
+        // `minimal` effort tier; low is the nearest supported level.
+        ...(openAI?.reasoningEffort === 'minimal' ? { reasoningEffort: 'low' } : {})
+      }
     }
   }
 
