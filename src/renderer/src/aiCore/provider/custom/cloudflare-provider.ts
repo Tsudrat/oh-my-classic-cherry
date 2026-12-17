@@ -11,6 +11,7 @@ import type {
 } from '@ai-sdk/provider'
 import {
   CLOUDFLARE_DEFAULT_GATEWAY_ID,
+  CLOUDFLARE_FLAT_GATEWAY_KEYS,
   CLOUDFLARE_GATEWAY_ID_HEADER,
   isCloudflareOpenAIResponsesModelId
 } from '@renderer/utils/cloudflare'
@@ -171,20 +172,6 @@ function stringHeaders(value: unknown): Record<string, string> {
   }
   return headers
 }
-
-const CLOUDFLARE_FLAT_GATEWAY_KEYS = [
-  'byokAlias',
-  'cacheKey',
-  'cacheTtl',
-  'collectLog',
-  'eventId',
-  'id',
-  'metadata',
-  'requestTimeoutMs',
-  'retries',
-  'skipCache',
-  'zdr'
-] as const
 
 function cloudflareGatewayOverrideHeaders(providerOptions: unknown): Record<string, string> {
   const bag = isRecord(providerOptions) && isRecord(providerOptions.cloudflare) ? providerOptions.cloudflare : undefined

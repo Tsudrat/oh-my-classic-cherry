@@ -60,6 +60,22 @@ export function isCloudflareExtractionModelId(modelId: string): boolean {
   return /(?:^|\/)clairic(?:-[\w.]+)?(?:\/|$)/.test(modelId.toLowerCase())
 }
 
+export const CLOUDFLARE_FLAT_GATEWAY_KEYS = [
+  'byokAlias',
+  'cacheKey',
+  'cacheTtl',
+  'collectLog',
+  'eventId',
+  'id',
+  'metadata',
+  'requestTimeoutMs',
+  'retries',
+  'skipCache',
+  'zdr'
+] as const
+
+export const CLOUDFLARE_TRANSPORT_OPTION_KEYS = ['gateway', 'headers', ...CLOUDFLARE_FLAT_GATEWAY_KEYS] as const
+
 export function isCloudflareOpenAIResponsesModelId(modelId: string): boolean {
   const normalized = modelId.toLowerCase()
   if (/^openai\/o\d/.test(normalized)) {
