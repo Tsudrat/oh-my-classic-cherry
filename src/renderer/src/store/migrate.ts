@@ -3680,6 +3680,9 @@ const migrateConfig = {
       if (state.llm.translateModel) {
         state.llm.translateModel = normalizeLegacyDeepSeekModel(state.llm.translateModel)
       }
+      if (state.memory?.memoryConfig?.llmModel) {
+        state.memory.memoryConfig.llmModel = normalizeLegacyDeepSeekModel(state.memory.memoryConfig.llmModel)
+      }
       const normalizeDeepSeekAssistantModels = (assistant?: { model?: Model; defaultModel?: Model }) => {
         if (!assistant) {
           return
