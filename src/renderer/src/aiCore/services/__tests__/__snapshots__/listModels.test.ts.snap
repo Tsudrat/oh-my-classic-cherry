@@ -86,18 +86,27 @@ exports[`listModels > Gemini > should strip models/ prefix and use displayName f
 exports[`listModels > OpenAI-compatible (DeepSeek) > should convert real DeepSeek response 1`] = `
 [
   {
+    "contextWindow": 1048576,
     "group": "deepseek",
-    "id": "deepseek-chat",
-    "name": "deepseek-chat",
+    "id": "deepseek-flash",
+    "name": "DeepSeek-V4.1-Flash",
     "owned_by": "deepseek",
     "provider": "deepseek",
+    "providerCapabilities": [
+      "vision",
+      "reasoning",
+    ],
   },
   {
+    "contextWindow": 1048576,
     "group": "deepseek",
-    "id": "deepseek-reasoner",
-    "name": "deepseek-reasoner",
+    "id": "deepseek-v4-pro",
+    "name": "DeepSeek-V4-Pro",
     "owned_by": "deepseek",
     "provider": "deepseek",
+    "providerCapabilities": [
+      "reasoning",
+    ],
   },
 ]
 `;

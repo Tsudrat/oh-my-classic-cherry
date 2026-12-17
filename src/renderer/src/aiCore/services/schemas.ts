@@ -21,6 +21,31 @@ export const OpenAIModelsResponseSchema = z.object({
   object: z.string().optional()
 })
 
+export const DeepSeekModelsResponseSchema = z.object({
+  data: z.array(
+    z.looseObject({
+      id: z.string(),
+      object: z.string().optional().default('model'),
+      owned_by: z
+        .string()
+        .nullable()
+        .optional()
+        .transform((value) => value ?? undefined),
+      name: z.string().optional(),
+      context_window: z.union([z.number(), z.string()]).optional(),
+      input_modalities: z.array(z.string()).optional(),
+      output_modalities: z.array(z.string()).optional(),
+      effort: z
+        .looseObject({
+          supported_levels: z.array(z.string()),
+          default_level: z.string().optional()
+        })
+        .optional()
+    })
+  ),
+  object: z.string().optional()
+})
+
 // === Ollama ===
 
 export const OllamaTagsResponseSchema = z.object({

@@ -24,7 +24,7 @@ import {
   parseCloudflareAccountId
 } from '@renderer/utils/cloudflare'
 import { isGeminiProvider, isOllamaProvider, isVertexProvider } from '@renderer/utils/provider'
-import { defaultAppHeaders } from '@shared/utils'
+import { defaultAppHeaders, formatDeepSeekApiHost } from '@shared/utils'
 import * as z from 'zod'
 
 import {
@@ -40,6 +40,7 @@ import {
   CloudflareCatalogResponseSchema,
   type CloudflareWorkersModelSchema,
   CloudflareWorkersModelsResponseSchema,
+  DeepSeekModelsResponseSchema,
   GeminiModelsResponseSchema,
   GitHubModelsResponseSchema,
   NewApiModelsResponseSchema,
@@ -825,6 +826,34 @@ const cloudflareFetcher: ModelFetcher = {
   }
 }
 
+const deepseekFetcher: ModelFetcher = {
+  match: (p) => p.id === SystemProviderIds.deepseek,
+  fetch: async (provider, signal) => {
+    const baseUrl = formatDeepSeekApiHost(provider.apiHost, true)
+    const response = await getFromApi({
+      url: `${baseUrl}/models`,
+      headers: defaultHeaders(provider),
+      responseSchema: DeepSeekModelsResponseSchema,
+      abortSignal: signal
+    })
+    return dedup(response.data, (m) => m.id).map((m) => {
+      const providerCapabilities: ModelType[] = []
+      if (m.input_modalities?.includes('image')) {
+        providerCapabilities.push('vision')
+      }
+      if (m.effort?.supported_levels.length) {
+        providerCapabilities.push('reasoning')
+      }
+      return toModel(m.id, provider, {
+        name: m.name || m.id,
+        owned_by: m.owned_by,
+        contextWindow: parseContextWindow(m.context_window),
+        ...(providerCapabilities.length > 0 ? { providerCapabilities } : {})
+      })
+    })
+  }
+}
+
 /** Default fallback: OpenAI-compatible /models endpoint */
 const openAICompatibleFetcher: ModelFetcher = {
   match: () => true,
@@ -859,6 +888,7 @@ const fetchers: ModelFetcher[] = [
   ppioFetcher,
   gatewayFetcher,
   cloudflareFetcher,
+  deepseekFetcher,
   openAICompatibleFetcher // always-match fallback, must be last
 ]
 
