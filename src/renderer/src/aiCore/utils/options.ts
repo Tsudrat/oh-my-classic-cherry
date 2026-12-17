@@ -39,6 +39,7 @@ import {
   SystemProviderIds
 } from '@renderer/types'
 import { type AiSdkParam, isAiSdkParam, type OpenAIVerbosity } from '@renderer/types/aiCoreTypes'
+import { isCloudflareOpenAIResponsesModelId } from '@renderer/utils/cloudflare'
 import { isSupportServiceTierProvider, isSupportVerbosityProvider } from '@renderer/utils/provider'
 import type { JSONValue } from 'ai'
 import { t } from 'i18next'
@@ -46,11 +47,7 @@ import { merge } from 'lodash'
 import type { OllamaProviderOptions } from 'ollama-ai-provider-v2'
 
 import { addAnthropicHeaders } from '../prepareParams/header'
-import {
-  isCloudflareAnthropicModelId,
-  isCloudflareGeminiModelId,
-  isCloudflareOpenAIModelId
-} from '../provider/custom/cloudflare-provider'
+import { isCloudflareAnthropicModelId, isCloudflareGeminiModelId } from '../provider/custom/cloudflare-provider'
 import { getAiSdkProviderId } from '../provider/factory'
 import type { ProviderCapabilities } from '../types'
 import { buildGeminiGenerateImageParams } from './image'
@@ -623,7 +620,7 @@ function buildCloudflareProviderOptions(
     }
   }
 
-  if (isCloudflareOpenAIModelId(model.id)) {
+  if (isCloudflareOpenAIResponsesModelId(model.id)) {
     return {
       ...buildOpenAIProviderOptions(assistant, model, capabilities, undefined),
       cloudflare: {}
