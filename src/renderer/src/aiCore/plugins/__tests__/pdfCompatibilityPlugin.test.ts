@@ -223,6 +223,25 @@ describe('pdfCompatibilityPlugin', () => {
     expect(mockExtractPdfText).not.toHaveBeenCalled()
   })
 
+  it('should convert inline PDF data for DeepSeek Responses', async () => {
+    const provider = makeProvider('deepseek', 'openai-response')
+    mockExtractPdfText.mockResolvedValue('Extracted PDF content')
+
+    const params = {
+      prompt: [{ role: 'user' as const, content: [makeTextPart('Hello'), makePdfFilePart('report.pdf')] }]
+    } as unknown as LanguageModelV4CallOptions
+
+    const result = await runMiddleware(provider, params)
+    expect(mockExtractPdfText).toHaveBeenCalledWith('base64pdfdata')
+    expect(result.prompt[0]).toMatchObject({
+      role: 'user',
+      content: [
+        { type: 'text', text: 'Hello' },
+        { type: 'text', text: 'report.pdf\nExtracted PDF content' }
+      ]
+    })
+  })
+
   it('should convert PDF for non-native provider types (new-api, gateway, openai)', async () => {
     const provider = makeProvider('moonshot', 'openai')
     mockExtractPdfText.mockResolvedValue('Extracted PDF content')
