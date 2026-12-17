@@ -89,6 +89,72 @@ describe('store migrations', () => {
     })
   })
 
+  describe('migration 217: DeepSeek Responses provider migration', () => {
+    it('updates the official provider type and canonicalizes retired flash models', async () => {
+      const state = {
+        llm: {
+          providers: [
+            {
+              id: 'deepseek',
+              type: 'openai',
+              isNotSupportArrayContent: true,
+              apiOptions: { isNotSupportArrayContent: true },
+              models: [
+                { id: 'deepseek-v4-flash', provider: 'deepseek', name: 'deepseek-v4-flash', group: 'DeepSeek' },
+                { id: 'deepseek-flash', provider: 'deepseek', name: 'deepseek-flash', group: 'DeepSeek' },
+                { id: 'deepseek-v4-pro', provider: 'deepseek', name: 'deepseek-v4-pro', group: 'DeepSeek' }
+              ]
+            },
+            { id: 'custom-deepseek', type: 'openai' }
+          ],
+          defaultModel: { id: 'deepseek-v4-flash-vision-exp', provider: 'deepseek', name: 'legacy', group: 'DeepSeek' },
+          translateModel: {
+            id: 'deepseek-reasoner',
+            provider: 'deepseek',
+            name: 'deepseek-reasoner',
+            group: 'DeepSeek'
+          }
+        },
+        assistants: {
+          defaultAssistant: {
+            id: 'default',
+            model: { id: 'deepseek-chat', provider: 'deepseek', name: 'deepseek-chat', group: 'DeepSeek' }
+          },
+          assistants: [
+            {
+              id: 'assistant-1',
+              model: { id: 'deepseek-v4.1-flash', provider: 'deepseek', name: 'legacy', group: 'DeepSeek' }
+            }
+          ],
+          presets: [
+            {
+              id: 'preset-1',
+              defaultModel: { id: 'deepseek-reasoner', provider: 'deepseek', name: 'legacy', group: 'DeepSeek' }
+            }
+          ]
+        },
+        _persist: { version: 216, rehydrated: false }
+      }
+
+      const migrated: any = await migrate(state, 217)
+
+      expect(migrated.llm.providers[0].type).toBe('openai-response')
+      expect(migrated.llm.providers[0].isNotSupportArrayContent).toBeUndefined()
+      expect(migrated.llm.providers[0].apiOptions.isNotSupportArrayContent).toBeUndefined()
+      expect(migrated.llm.providers[0].models.map((model: any) => model.id)).toEqual([
+        'deepseek-flash',
+        'deepseek-v4-pro'
+      ])
+      expect(migrated.llm.providers[1].type).toBe('openai')
+      expect(migrated.llm.defaultModel.id).toBe('deepseek-flash')
+      expect(migrated.llm.defaultModel.name).toBe('legacy')
+      expect(migrated.llm.translateModel.id).toBe('deepseek-v4-pro')
+      expect(migrated.assistants.defaultAssistant.model.id).toBe('deepseek-flash')
+      expect(migrated.assistants.assistants[0].model.id).toBe('deepseek-flash')
+      expect(migrated.assistants.presets[0].defaultModel.id).toBe('deepseek-v4-pro')
+    })
+  })
+
   describe('migration 209: mcp-auto-install package repair', () => {
     it('replaces only the stale package name while preserving command and extra args', async () => {
       const state = {

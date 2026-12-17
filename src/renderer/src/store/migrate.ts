@@ -3610,6 +3610,82 @@ const migrateConfig = {
       logger.error('migrate 216 error', error as Error)
       return state
     }
+  },
+  '217': (state: RootState) => {
+    try {
+      const legacyFlashModelIds = new Set([
+        'deepseek-chat',
+        'deepseek-v4.1-flash',
+        'deepseek-v4-flash-vision-exp',
+        'deepseek-v4-flash'
+      ])
+      const legacyProModelIds = new Set(['deepseek-reasoner'])
+      const flashReplacement = SYSTEM_MODELS.deepseek.find((model) => model.id === 'deepseek-flash')
+      const proReplacement = SYSTEM_MODELS.deepseek.find((model) => model.id === 'deepseek-v4-pro')
+      const normalizeLegacyDeepSeekModel = (model: Model): Model => {
+        if (model.provider !== SystemProviderIds.deepseek) {
+          return model
+        }
+        let replacement: Model | undefined
+        if (legacyFlashModelIds.has(model.id)) {
+          replacement = flashReplacement
+        } else if (legacyProModelIds.has(model.id)) {
+          replacement = proReplacement
+        }
+        if (!replacement) {
+          return model
+        }
+        return {
+          ...model,
+          id: replacement.id,
+          name: model.name === model.id ? replacement.name : model.name
+        }
+      }
+
+      state.llm.providers.forEach((provider) => {
+        if (provider.id === SystemProviderIds.deepseek) {
+          provider.type = 'openai-response'
+          delete provider.isNotSupportArrayContent
+          if (provider.apiOptions) {
+            delete provider.apiOptions.isNotSupportArrayContent
+          }
+          if (Array.isArray(provider.models)) {
+            const normalizedModels = provider.models.map(normalizeLegacyDeepSeekModel)
+            provider.models = [...new Map(normalizedModels.map((model) => [model.id, model])).values()]
+          }
+        }
+      })
+
+      if (state.llm.defaultModel) {
+        state.llm.defaultModel = normalizeLegacyDeepSeekModel(state.llm.defaultModel)
+      }
+      if (state.llm.quickModel) {
+        state.llm.quickModel = normalizeLegacyDeepSeekModel(state.llm.quickModel)
+      }
+      if (state.llm.translateModel) {
+        state.llm.translateModel = normalizeLegacyDeepSeekModel(state.llm.translateModel)
+      }
+      const normalizeDeepSeekAssistantModels = (assistant?: { model?: Model; defaultModel?: Model }) => {
+        if (!assistant) {
+          return
+        }
+        if (assistant.model) {
+          assistant.model = normalizeLegacyDeepSeekModel(assistant.model)
+        }
+        if (assistant.defaultModel) {
+          assistant.defaultModel = normalizeLegacyDeepSeekModel(assistant.defaultModel)
+        }
+      }
+
+      normalizeDeepSeekAssistantModels(state.assistants?.defaultAssistant)
+      state.assistants?.assistants?.forEach(normalizeDeepSeekAssistantModels)
+      state.assistants?.presets?.forEach(normalizeDeepSeekAssistantModels)
+      logger.info('migrate 217 success')
+      return state
+    } catch (error) {
+      logger.error('migrate 217 error', error as Error)
+      return state
+    }
   }
 }
 
