@@ -209,6 +209,7 @@ packageExtensionsChecksum: sha256-JtXNsEROZ8etLAuK0Z91iS8I8oSn6qZ2UVYZssE9bI4=
 
 patchedDependencies:
   '@ai-sdk/anthropic@4.0.120': 629286c4761c1a3115cd517ae70f2ec4bb4df03bda6708b01bd200dd873a6ff3
+  '@ai-sdk/deepseek@3.0.98': fc3af74272f2ebc78cb604deffd5a301eecaa899c2eb1029107a0b0347ab4321
   '@ai-sdk/openai-compatible@3.0.105': 14e870452c782a2e68010d5d1aa3f82273af6036edf1a430bdd1d8aac1d54fe0
   '@cherrystudio/embedjs-loader-web@0.1.31': 788a09b256cc5e6219b770de7fb13d5e531b67a3de59e796446fb279104ea3b2
   '@cherrystudio/embedjs@0.1.31': 7a2074b652461ee3dfb8949f39847054fc442093dc628bad263ef1aadbd413c7
@@ -1343,7 +1344,7 @@ importers:
         version: 4.0.142(zod@4.3.6)
       '@ai-sdk/deepseek':
         specifier: ^3.0.98
-        version: 3.0.98(zod@4.3.6)
+        version: 3.0.98(patch_hash=fc3af74272f2ebc78cb604deffd5a301eecaa899c2eb1029107a0b0347ab4321)(zod@4.3.6)
       '@ai-sdk/google':
         specifier: 4.0.139
         version: 4.0.139(zod@4.3.6)
@@ -13091,7 +13092,7 @@ snapshots:
 
   '@ai-sdk/azure@4.0.142(zod@4.3.6)':
     dependencies:
-      '@ai-sdk/deepseek': 3.0.98(zod@4.3.6)
+      '@ai-sdk/deepseek': 3.0.98(patch_hash=fc3af74272f2ebc78cb604deffd5a301eecaa899c2eb1029107a0b0347ab4321)(zod@4.3.6)
       '@ai-sdk/openai': 4.0.134(zod@4.3.6)
       '@ai-sdk/provider': 4.0.40
       '@ai-sdk/provider-utils': 5.0.92(zod@4.3.6)
@@ -13104,7 +13105,7 @@ snapshots:
       '@ai-sdk/provider-utils': 5.0.92(zod@4.3.6)
       zod: 4.3.6
 
-  '@ai-sdk/deepseek@3.0.98(zod@4.3.6)':
+  '@ai-sdk/deepseek@3.0.98(patch_hash=fc3af74272f2ebc78cb604deffd5a301eecaa899c2eb1029107a0b0347ab4321)(zod@4.3.6)':
     dependencies:
       '@ai-sdk/provider': 4.0.40
       '@ai-sdk/provider-utils': 5.0.92(zod@4.3.6)

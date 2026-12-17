@@ -1,0 +1,23 @@
+diff --git a/dist/index.js b/dist/index.js
+index 24a100eaab2cf125ad4a1a3686cf7b4ac61b945f..74177aa76e6601f9d13b853b5b2ebc36401030de 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -2074,6 +2074,18 @@ var DeepSeekResponsesLanguageModel = class DeepSeekResponsesLanguageModel {
+ 									id: call.call_id,
+ 									toolName: call.name
+ 								});
++							} else if (item.type === "web_search_call") {
++								controller.enqueue({
++									type: "tool-input-start",
++									id: item.id,
++									toolName: webSearchToolName ?? "web_search",
++									providerExecuted: true,
++									providerMetadata: { [providerOptionsName]: { webSearchCall: item } }
++								});
++								controller.enqueue({
++									type: "tool-input-end",
++									id: item.id
++								});
+ 							}
+ 							return;
+ 						}
