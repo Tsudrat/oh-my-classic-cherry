@@ -37,6 +37,7 @@ import {
   isGemini31FlashImageModel,
   isGemini31FlashLiteModel,
   isGemini31ProModel,
+  isGeminiHeliumModel,
   isKimi25OrNewerModel,
   isSupportAdaptiveThinkingClaudeModel,
   withModelIdAndNameAsId
@@ -102,6 +103,8 @@ export const MODEL_SUPPORTED_REASONING_EFFORT = {
   gemini4: ['low', 'medium', 'high'] as const,
   // Gemini 4 Hydrogen / Neon additionally support `xhigh` (default `high`).
   gemini4_hydrogen: ['low', 'medium', 'high', 'xhigh'] as const,
+  // Gemini Helium supports `minimal` in addition to the Hydrogen/Neon ladder.
+  gemini_helium: ['minimal', 'low', 'medium', 'high', 'xhigh'] as const,
   // Google-hosted Gemma 4 documents `minimal` as the closest supported near-off
   // setting for most requests, but does not guarantee thinking is fully disabled.
   // Keep the formal UI options aligned with the API guarantee and omit `none`.
@@ -207,6 +210,7 @@ export const MODEL_SUPPORTED_OPTIONS: ThinkingOptionConfig = {
   gemini3_image: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini3_image] as const,
   gemini4: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini4] as const,
   gemini4_hydrogen: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini4_hydrogen] as const,
+  gemini_helium: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemini_helium] as const,
   gemma4_hosted: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.gemma4_hosted] as const,
   qwen: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.qwen] as const,
   qwen_thinking: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.qwen_thinking] as const,
@@ -400,7 +404,9 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
   } else if (isGrok4FastReasoningModel(model)) {
     thinkingModelType = 'grok4_fast'
   } else if (isSupportedThinkingTokenGeminiModel(model)) {
-    if (isGemini4Model(model)) {
+    if (isGeminiHeliumModel(model)) {
+      thinkingModelType = 'gemini_helium'
+    } else if (isGemini4Model(model)) {
       thinkingModelType = isGemini4XHighModel(model) ? 'gemini4_hydrogen' : 'gemini4'
     } else if (isHostedGemma4ThinkingModel(model)) {
       thinkingModelType = 'gemma4_hosted'
@@ -727,7 +733,7 @@ export function isGeminiReasoningModel(model?: Model): boolean {
 
 // Gemini 支持思考模式的模型正则
 export const GEMINI_THINKING_MODEL_REGEX =
-  /gemini-(?:2\.5.*(?:-latest)?|3(?:\.\d+)?-(?:flash|pro)(?:-preview)?|4(?:\.\d+)?-(?:argon|carbon|hydrogen|neon)(?:-[\w-]+)*|flash-latest|pro-latest|flash-lite-latest)(?:-[\w-]+)*$/i
+  /gemini-(?:2\.5.*(?:-latest)?|3(?:\.\d+)?-(?:flash|pro)(?:-preview)?|4(?:\.\d+)?-(?:argon|carbon|hydrogen|neon)(?:-[\w-]+)*|helium|flash-latest|pro-latest|flash-lite-latest)(?:-[\w-]+)*$/i
 
 export const isHostedGemma4ThinkingModel = (model?: Model): boolean => {
   if (!model) {

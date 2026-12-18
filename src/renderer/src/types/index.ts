@@ -132,6 +132,8 @@ const ThinkModelTypes = [
   'gemini4',
   // Gemini 4 Hydrogen / Neon — same ladder plus `xhigh`
   'gemini4_hydrogen',
+  // Gemini Helium — `minimal` plus the Hydrogen/Neon ladder
+  'gemini_helium',
   'gemma4_hosted',
   'qwen',
   'qwen_thinking',

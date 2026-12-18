@@ -22,6 +22,7 @@ import {
   isGemini3ThinkingTokenModel,
   isGemini4Model,
   isGemini4XHighModel,
+  isGeminiHeliumModel,
   isGLM52Model,
   isGLM53Model,
   isGrok4FastReasoningModel,
@@ -92,6 +93,22 @@ function normalizeQwen4ReasoningEffort(reasoningEffort: ReasoningEffortOption): 
     high: 'high',
     xhigh: 'xhigh',
     max: 'xhigh'
+  } as const
+  return effortMap[reasoningEffort as keyof typeof effortMap]
+}
+
+// DeepSeek documents low/high/max as its native efforts. Compatibility aliases
+// minimal/medium map upward as below, while xhigh maps to high rather than max.
+function normalizeDeepSeekV4ReasoningEffort(
+  reasoningEffort: ReasoningEffortOption
+): 'low' | 'high' | 'max' | undefined {
+  const effortMap = {
+    minimal: 'low',
+    low: 'low',
+    medium: 'high',
+    high: 'high',
+    xhigh: 'high',
+    max: 'max'
   } as const
   return effortMap[reasoningEffort as keyof typeof effortMap]
 }
@@ -580,15 +597,7 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
   // Both DeepSeek and OpenAI-compatible SDKs accept camelCase provider options
   // and serialize this field as `reasoning_effort` on the wire.
   if (isDeepSeekV4PlusModel(model)) {
-    const effortMap = {
-      minimal: 'low',
-      low: 'low',
-      medium: 'high',
-      high: 'high',
-      xhigh: 'max',
-      max: 'max'
-    } as const
-    const effort = effortMap[reasoningEffort as keyof typeof effortMap]
+    const effort = normalizeDeepSeekV4ReasoningEffort(reasoningEffort)
     if (!effort) return {}
     return {
       thinking: { type: 'enabled' as const },
@@ -766,15 +775,24 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
   // gemini series, openai compatible api
   if (isSupportedThinkingTokenGeminiModel(model)) {
     // https://ai.google.dev/gemini-api/docs/gemini-3?thinking=high#openai_compatibility
-    // Gemini 4 accepts the same OpenAI-compatible `reasoning_effort` (low..high, xhigh on Hydrogen).
-    if (isGemini3ThinkingTokenModel(model) || isGemini4Model(model)) {
+    // Gemini 3, 4, and Helium accept the same OpenAI-compatible `thinking_level` shape.
+    if (isGemini3ThinkingTokenModel(model) || isGemini4Model(model) || isGeminiHeliumModel(model)) {
       // Gemini 4 can't disable thinking and rejects `minimal`/`max`: clamp to a valid level.
       const gemini4Clamp: Partial<Record<ReasoningEffortOption, OpenAIReasoningEffort>> = {
         none: 'low',
         minimal: 'low',
         max: isGemini4XHighModel(model) ? 'xhigh' : 'high'
       }
-      const effort = isGemini4Model(model) ? (gemini4Clamp[reasoningEffort] ?? reasoningEffort) : reasoningEffort
+      // Helium supports `minimal` and `xhigh`, but not `max` or a hard off switch.
+      const geminiHeliumClamp: Partial<Record<ReasoningEffortOption, OpenAIReasoningEffort>> = {
+        none: 'minimal',
+        max: 'xhigh'
+      }
+      const effort = isGeminiHeliumModel(model)
+        ? (geminiHeliumClamp[reasoningEffort] ?? reasoningEffort)
+        : isGemini4Model(model)
+          ? (gemini4Clamp[reasoningEffort] ?? reasoningEffort)
+          : reasoningEffort
       // Google's OpenAI-compatible endpoint rejects requests carrying both
       // `reasoning_effort` and `thinking_config`, and never returns thought text
       // unless `include_thoughts` is requested — translate the effort into an
@@ -1179,13 +1197,7 @@ export function getAnthropicReasoningParams(
     // https://api-docs.deepseek.com/guides/thinking_mode
     // Keep the Claude-compatible endpoint aligned with DeepSeek's native effort values.
     if (isDeepSeekV4PlusModel(model)) {
-      const deepSeekV4EffortMap = {
-        low: 'low',
-        high: 'high',
-        xhigh: 'max',
-        max: 'max'
-      } as const
-      const effort = deepSeekV4EffortMap[reasoningEffort as keyof typeof deepSeekV4EffortMap]
+      const effort = normalizeDeepSeekV4ReasoningEffort(reasoningEffort)
       if (effort) {
         params.effort = effort
       }
@@ -1253,6 +1265,21 @@ export function getGeminiReasoningParams(
     const isHighThinking = reasoningEffort === 'high' || reasoningEffort === 'xhigh'
     thinkingLevel = isHighThinking ? 'high' : 'minimal'
 
+    return {
+      thinkingConfig: {
+        includeThoughts,
+        thinkingLevel
+      }
+    }
+  }
+
+  // Gemini Helium accepts `minimal` and `xhigh`, but not `max` or a hard off switch.
+  // Clamp legacy `none` to `minimal` and `max` to its top level.
+  if (isGeminiHeliumModel(model)) {
+    thinkingLevel = mapToGeminiThinkingLevel(reasoningEffort)
+    if (reasoningEffort === 'xhigh' || reasoningEffort === 'max') {
+      thinkingLevel = 'xhigh'
+    }
     return {
       thinkingConfig: {
         includeThoughts,

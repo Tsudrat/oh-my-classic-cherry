@@ -983,7 +983,7 @@ describe('reasoning utils', () => {
       expect(result).toEqual({ reasoning: { effort: 'high' } })
     })
 
-    it('should map xhigh to max for DeepSeek V4+', async () => {
+    it('should map xhigh to high for DeepSeek V4+', async () => {
       const { isReasoningModel, isDeepSeekV4PlusModel } = await import('@renderer/config/models')
 
       vi.mocked(isReasoningModel).mockReturnValue(true)
@@ -1006,7 +1006,7 @@ describe('reasoning utils', () => {
       const result = getReasoningEffort(assistant, model)
       expect(result).toEqual({
         thinking: { type: 'enabled' },
-        reasoningEffort: 'max'
+        reasoningEffort: 'high'
       })
     })
 
@@ -1145,6 +1145,36 @@ describe('reasoning utils', () => {
         }
       })
     })
+
+    it.each(['minimal', 'xhigh'] as const)(
+      'should preserve Gemini Helium %s effort in thinking_config',
+      async (effort) => {
+        const { isReasoningModel, isSupportedThinkingTokenGeminiModel } = await import('@renderer/config/models')
+
+        vi.mocked(isReasoningModel).mockReturnValue(true)
+        vi.mocked(isSupportedThinkingTokenGeminiModel).mockReturnValue(true)
+
+        const result = getReasoningEffort(
+          {
+            id: 'test',
+            name: 'Test',
+            settings: { reasoning_effort: effort }
+          } as Assistant,
+          { id: 'gemini-helium', name: 'Gemini Helium', provider: 'custom-provider' } as Model
+        )
+
+        expect(result).toEqual({
+          extra_body: {
+            google: {
+              thinking_config: {
+                include_thoughts: true,
+                thinking_level: effort
+              }
+            }
+          }
+        })
+      }
+    )
 
     it('should omit thinking_level for Gemini 3/4 auto effort but still request thoughts', async () => {
       const {
@@ -1991,7 +2021,7 @@ describe('reasoning utils', () => {
       expect(highThinking.budgetTokens).toBeGreaterThanOrEqual(lowThinking.budgetTokens!)
     })
 
-    it('should map DeepSeek V4+ xhigh effort to max on the Claude endpoint', async () => {
+    it('should map DeepSeek V4+ xhigh effort to high on the Claude endpoint', async () => {
       const { isReasoningModel, isSupportedThinkingTokenClaudeModel, isDeepSeekV4PlusModel, findTokenLimit } =
         await import('@renderer/config/models')
 
@@ -2016,7 +2046,7 @@ describe('reasoning utils', () => {
       expect(result).toEqual({
         thinking: { type: 'enabled', budgetTokens: expect.any(Number) },
         sendReasoning: true,
-        effort: 'max'
+        effort: 'high'
       })
     })
 
@@ -2049,7 +2079,7 @@ describe('reasoning utils', () => {
       })
     })
 
-    it('should not add effort for DeepSeek V4+ when effort is outside the documented set', async () => {
+    it('should map DeepSeek V4+ medium compatibility effort to high on the Claude endpoint', async () => {
       const { isReasoningModel, isSupportedThinkingTokenClaudeModel, isDeepSeekV4PlusModel, findTokenLimit } =
         await import('@renderer/config/models')
 
@@ -2073,9 +2103,9 @@ describe('reasoning utils', () => {
       const result = getAnthropicReasoningParams(assistant, model)
       expect(result).toEqual({
         thinking: { type: 'enabled', budgetTokens: expect.any(Number) },
-        sendReasoning: true
+        sendReasoning: true,
+        effort: 'high'
       })
-      expect(result).not.toHaveProperty('effort')
     })
 
     it('should not add effort for non-DeepSeek models on the Claude endpoint', async () => {
@@ -2445,6 +2475,35 @@ describe('reasoning utils', () => {
         thinkingConfig: {
           includeThoughts: true,
           thinkingLevel: 'minimal'
+        }
+      })
+    })
+
+    it.each([
+      ['minimal', 'minimal'],
+      ['xhigh', 'xhigh'],
+      ['max', 'xhigh']
+    ] as const)('should map Gemini Helium %s effort to %s thinkingLevel', (effort, expected) => {
+      vi.mocked(mockModels.isReasoningModel).mockReturnValue(true)
+      vi.mocked(mockModels.isSupportedThinkingTokenGeminiModel).mockReturnValue(true)
+
+      const result = getGeminiReasoningParams(
+        {
+          id: 'test',
+          name: 'Test',
+          settings: { reasoning_effort: effort }
+        } as Assistant,
+        {
+          id: 'gemini-helium',
+          name: 'Gemini Helium',
+          provider: SystemProviderIds.gemini
+        } as Model
+      )
+
+      expect(result).toEqual({
+        thinkingConfig: {
+          includeThoughts: true,
+          thinkingLevel: expected
         }
       })
     })

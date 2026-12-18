@@ -5,6 +5,7 @@ import {
   isDeepSeekModel,
   isGemini3Model,
   isGemini4Model,
+  isGeminiHeliumModel,
   isGeminiModel,
   isQwen35to39Model,
   isSupportedThinkingTokenQwenModel
@@ -127,8 +128,8 @@ export function buildPlugins({ provider, model, config }: BuildPluginsContext): 
     plugins.push(createQwenThinkingPlugin(enableThinking))
   }
 
-  // 0.6 Skip Gemini thought signature for OpenAI-compatible API (Gemini 3 and 4 both require it)
-  if (isGemini3Model(model) || isGemini4Model(model)) {
+  // 0.6 Skip Gemini thought signature for OpenAI-compatible API (Gemini 3/4/Helium require it)
+  if (isGemini3Model(model) || isGemini4Model(model) || isGeminiHeliumModel(model)) {
     plugins.push(createSkipGeminiThoughtSignaturePlugin())
   }
 
