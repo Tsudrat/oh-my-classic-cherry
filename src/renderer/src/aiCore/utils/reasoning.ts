@@ -96,6 +96,22 @@ function normalizeQwen4ReasoningEffort(reasoningEffort: ReasoningEffortOption): 
   return effortMap[reasoningEffort as keyof typeof effortMap]
 }
 
+// DeepSeek documents low/high/max as its native efforts. Compatibility aliases
+// minimal/medium map upward as below, while xhigh maps to high rather than max.
+function normalizeDeepSeekV4ReasoningEffort(
+  reasoningEffort: ReasoningEffortOption
+): 'low' | 'high' | 'max' | undefined {
+  const effortMap = {
+    minimal: 'low',
+    low: 'low',
+    medium: 'high',
+    high: 'high',
+    xhigh: 'high',
+    max: 'max'
+  } as const
+  return effortMap[reasoningEffort as keyof typeof effortMap]
+}
+
 function getEffortRatio(reasoningEffort: string | undefined): number {
   return reasoningEffort && reasoningEffort in EFFORT_RATIO
     ? EFFORT_RATIO[reasoningEffort as ReasoningEffortOption]
@@ -580,15 +596,7 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
   // Both DeepSeek and OpenAI-compatible SDKs accept camelCase provider options
   // and serialize this field as `reasoning_effort` on the wire.
   if (isDeepSeekV4PlusModel(model)) {
-    const effortMap = {
-      minimal: 'low',
-      low: 'low',
-      medium: 'high',
-      high: 'high',
-      xhigh: 'max',
-      max: 'max'
-    } as const
-    const effort = effortMap[reasoningEffort as keyof typeof effortMap]
+    const effort = normalizeDeepSeekV4ReasoningEffort(reasoningEffort)
     if (!effort) return {}
     return {
       thinking: { type: 'enabled' as const },
@@ -1179,13 +1187,7 @@ export function getAnthropicReasoningParams(
     // https://api-docs.deepseek.com/guides/thinking_mode
     // Keep the Claude-compatible endpoint aligned with DeepSeek's native effort values.
     if (isDeepSeekV4PlusModel(model)) {
-      const deepSeekV4EffortMap = {
-        low: 'low',
-        high: 'high',
-        xhigh: 'max',
-        max: 'max'
-      } as const
-      const effort = deepSeekV4EffortMap[reasoningEffort as keyof typeof deepSeekV4EffortMap]
+      const effort = normalizeDeepSeekV4ReasoningEffort(reasoningEffort)
       if (effort) {
         params.effort = effort
       }

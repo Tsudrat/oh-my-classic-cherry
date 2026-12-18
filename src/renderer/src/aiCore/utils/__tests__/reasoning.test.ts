@@ -983,7 +983,7 @@ describe('reasoning utils', () => {
       expect(result).toEqual({ reasoning: { effort: 'high' } })
     })
 
-    it('should map xhigh to max for DeepSeek V4+', async () => {
+    it('should map xhigh to high for DeepSeek V4+', async () => {
       const { isReasoningModel, isDeepSeekV4PlusModel } = await import('@renderer/config/models')
 
       vi.mocked(isReasoningModel).mockReturnValue(true)
@@ -1006,7 +1006,7 @@ describe('reasoning utils', () => {
       const result = getReasoningEffort(assistant, model)
       expect(result).toEqual({
         thinking: { type: 'enabled' },
-        reasoningEffort: 'max'
+        reasoningEffort: 'high'
       })
     })
 
@@ -1991,7 +1991,7 @@ describe('reasoning utils', () => {
       expect(highThinking.budgetTokens).toBeGreaterThanOrEqual(lowThinking.budgetTokens!)
     })
 
-    it('should map DeepSeek V4+ xhigh effort to max on the Claude endpoint', async () => {
+    it('should map DeepSeek V4+ xhigh effort to high on the Claude endpoint', async () => {
       const { isReasoningModel, isSupportedThinkingTokenClaudeModel, isDeepSeekV4PlusModel, findTokenLimit } =
         await import('@renderer/config/models')
 
@@ -2016,7 +2016,7 @@ describe('reasoning utils', () => {
       expect(result).toEqual({
         thinking: { type: 'enabled', budgetTokens: expect.any(Number) },
         sendReasoning: true,
-        effort: 'max'
+        effort: 'high'
       })
     })
 
@@ -2049,7 +2049,7 @@ describe('reasoning utils', () => {
       })
     })
 
-    it('should not add effort for DeepSeek V4+ when effort is outside the documented set', async () => {
+    it('should map DeepSeek V4+ medium compatibility effort to high on the Claude endpoint', async () => {
       const { isReasoningModel, isSupportedThinkingTokenClaudeModel, isDeepSeekV4PlusModel, findTokenLimit } =
         await import('@renderer/config/models')
 
@@ -2073,9 +2073,9 @@ describe('reasoning utils', () => {
       const result = getAnthropicReasoningParams(assistant, model)
       expect(result).toEqual({
         thinking: { type: 'enabled', budgetTokens: expect.any(Number) },
-        sendReasoning: true
+        sendReasoning: true,
+        effort: 'high'
       })
-      expect(result).not.toHaveProperty('effort')
     })
 
     it('should not add effort for non-DeepSeek models on the Claude endpoint', async () => {
