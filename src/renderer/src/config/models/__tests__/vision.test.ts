@@ -207,6 +207,7 @@ describe('isVisionModel', () => {
     'gemini-4-argon',
     'gemini-4-neon',
     'gemini-4-hydrogen',
+    'gemini-helium',
     'inkling',
     'thinkingmachines/inkling-2-small',
     'thinkingmachines/inkling-2-flash',

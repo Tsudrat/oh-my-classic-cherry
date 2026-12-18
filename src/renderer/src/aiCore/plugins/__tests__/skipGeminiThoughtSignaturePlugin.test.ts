@@ -112,7 +112,7 @@ describe('createSkipGeminiThoughtSignaturePlugin', () => {
 })
 
 describe('buildPlugins gemini thought signature gating', () => {
-  it.each(['gemini-3-pro-preview', 'gemini-4-hydrogen', 'gemini-4.1-hydrogen-preview'])(
+  it.each(['gemini-3-pro-preview', 'gemini-4-hydrogen', 'gemini-4.1-hydrogen-preview', 'gemini-helium'])(
     'enables the sentinel plugin for %s',
     (modelId) => {
       expect(buildPluginNames(modelId)).toContain('skipGeminiThoughtSignature')

@@ -1146,6 +1146,36 @@ describe('reasoning utils', () => {
       })
     })
 
+    it.each(['minimal', 'xhigh'] as const)(
+      'should preserve Gemini Helium %s effort in thinking_config',
+      async (effort) => {
+        const { isReasoningModel, isSupportedThinkingTokenGeminiModel } = await import('@renderer/config/models')
+
+        vi.mocked(isReasoningModel).mockReturnValue(true)
+        vi.mocked(isSupportedThinkingTokenGeminiModel).mockReturnValue(true)
+
+        const result = getReasoningEffort(
+          {
+            id: 'test',
+            name: 'Test',
+            settings: { reasoning_effort: effort }
+          } as Assistant,
+          { id: 'gemini-helium', name: 'Gemini Helium', provider: 'custom-provider' } as Model
+        )
+
+        expect(result).toEqual({
+          extra_body: {
+            google: {
+              thinking_config: {
+                include_thoughts: true,
+                thinking_level: effort
+              }
+            }
+          }
+        })
+      }
+    )
+
     it('should omit thinking_level for Gemini 3/4 auto effort but still request thoughts', async () => {
       const {
         isReasoningModel,
@@ -2445,6 +2475,35 @@ describe('reasoning utils', () => {
         thinkingConfig: {
           includeThoughts: true,
           thinkingLevel: 'minimal'
+        }
+      })
+    })
+
+    it.each([
+      ['minimal', 'minimal'],
+      ['xhigh', 'xhigh'],
+      ['max', 'xhigh']
+    ] as const)('should map Gemini Helium %s effort to %s thinkingLevel', (effort, expected) => {
+      vi.mocked(mockModels.isReasoningModel).mockReturnValue(true)
+      vi.mocked(mockModels.isSupportedThinkingTokenGeminiModel).mockReturnValue(true)
+
+      const result = getGeminiReasoningParams(
+        {
+          id: 'test',
+          name: 'Test',
+          settings: { reasoning_effort: effort }
+        } as Assistant,
+        {
+          id: 'gemini-helium',
+          name: 'Gemini Helium',
+          provider: SystemProviderIds.gemini
+        } as Model
+      )
+
+      expect(result).toEqual({
+        thinkingConfig: {
+          includeThoughts: true,
+          thinkingLevel: expected
         }
       })
     })

@@ -67,6 +67,7 @@ describe('Built-in model catalog', () => {
     expect(SYSTEM_MODELS.dashscope.map((model) => model.id)).toEqual(
       expect.arrayContaining(['qwen4-max', 'qwen4-35b-a3b', 'qwen3.8-max', 'qwen3.8-max-preview', 'qwen3.8-flash'])
     )
+    expect(SYSTEM_MODELS.gemini.some((model) => model.id === 'gemini-helium')).toBe(true)
     expect(SYSTEM_MODELS.gemini.some((model) => model.id === 'gemini-4-neon')).toBe(true)
     expect(SYSTEM_MODELS.openai.map((model) => model.id)).toEqual(
       expect.arrayContaining(['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol'])

@@ -14,11 +14,11 @@ import {
 import type { QuickPanelListItem } from '@renderer/components/QuickPanel'
 import { QuickPanelReservedSymbol } from '@renderer/components/QuickPanel'
 import {
-  isGemini3Model,
   isGeminiModel,
   isGPT5SeriesReasoningModel,
   isOpenAIWebSearchModel,
-  isWebSearchModel
+  isWebSearchModel,
+  supportsCombinedGeminiProviderAndFunctionTools
 } from '@renderer/config/models'
 import { useAssistant } from '@renderer/hooks/useAssistant'
 import { useTimer } from '@renderer/hooks/useTimer'
@@ -118,11 +118,11 @@ export const useWebSearchPanelController = (assistantId: string, quickPanelContr
       window.toast.error(t('error.model.not_exists'))
       return
     }
-    // Gemini 3+ supports combining built-in tools with function calling
+    // Supported Gemini generations can combine built-in tools with function calling
     if (
       isGeminiWebSearchProvider(provider) &&
       isGeminiModel(model) &&
-      !isGemini3Model(model) &&
+      !supportsCombinedGeminiProviderAndFunctionTools(model) &&
       isToolUseModeFunction(assistant) &&
       update.enableWebSearch &&
       getEffectiveMcpMode(assistant) !== 'disabled'

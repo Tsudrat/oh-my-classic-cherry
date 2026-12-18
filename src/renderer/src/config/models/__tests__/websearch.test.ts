@@ -412,11 +412,12 @@ describe('websearch helpers', () => {
         expect(GEMINI_SEARCH_REGEX.test('gemini-flash-lite-latest')).toBe(true)
       })
 
-      it('should match gemini 4 models', () => {
+      it('should match gemini 4 and helium models', () => {
         expect(GEMINI_SEARCH_REGEX.test('gemini-4-argon')).toBe(true)
         expect(GEMINI_SEARCH_REGEX.test('gemini-4-carbon')).toBe(true)
         expect(GEMINI_SEARCH_REGEX.test('gemini-4-hydrogen')).toBe(true)
         expect(GEMINI_SEARCH_REGEX.test('gemini-4-neon')).toBe(true)
+        expect(GEMINI_SEARCH_REGEX.test('gemini-helium')).toBe(true)
       })
 
       it('should match gemini 3 models', () => {
