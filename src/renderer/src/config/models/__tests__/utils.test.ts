@@ -20,6 +20,7 @@ import {
   isGemini3Model,
   isGemini3ProModel,
   isGemini31ProModel,
+  isGeminiHeliumModel,
   isGeminiModel,
   isGemmaModel,
   isGenerateImageModels,
@@ -34,7 +35,8 @@ import {
   isSupportTopPModel,
   isTemperatureTopPMutuallyExclusiveModel,
   isVisionModels,
-  isZhipuModel
+  isZhipuModel,
+  supportsCombinedGeminiProviderAndFunctionTools
 } from '../utils'
 import { isGenerateImageModel, isTextToImageModel, isVisionModel } from '../vision'
 import { isOpenAIWebSearchChatCompletionOnlyModel } from '../websearch'
@@ -432,6 +434,31 @@ describe('model utils', () => {
       it('returns false for non-Gemini 3 models', () => {
         expect(isGemini3Model(createModel({ id: 'gemini-2.5-flash' }))).toBe(false)
         expect(isGemini3Model(createModel({ id: 'gemini-flash-lite-latest' }))).toBe(false)
+      })
+    })
+
+    describe('isGeminiHeliumModel', () => {
+      it('detects Gemini Helium and variants', () => {
+        expect(isGeminiHeliumModel(createModel({ id: 'gemini-helium' }))).toBe(true)
+        expect(isGeminiHeliumModel(createModel({ id: 'google/gemini-helium' }))).toBe(true)
+        expect(isGeminiHeliumModel(createModel({ id: 'GEMINI-HELIUM-PREVIEW' }))).toBe(true)
+      })
+
+      it('returns false for other Gemini models', () => {
+        expect(isGeminiHeliumModel(createModel({ id: 'gemini-4-hydrogen' }))).toBe(false)
+        expect(isGeminiHeliumModel(createModel({ id: 'gemini-3-flash' }))).toBe(false)
+      })
+    })
+
+    describe('supportsCombinedGeminiProviderAndFunctionTools', () => {
+      it('detects Gemini generations that combine provider and function tools', () => {
+        expect(supportsCombinedGeminiProviderAndFunctionTools(createModel({ id: 'gemini-3.1-pro-preview' }))).toBe(true)
+        expect(supportsCombinedGeminiProviderAndFunctionTools(createModel({ id: 'gemini-4-hydrogen' }))).toBe(true)
+        expect(supportsCombinedGeminiProviderAndFunctionTools(createModel({ id: 'gemini-helium' }))).toBe(true)
+      })
+
+      it('returns false for older Gemini models', () => {
+        expect(supportsCombinedGeminiProviderAndFunctionTools(createModel({ id: 'gemini-2.5-flash' }))).toBe(false)
       })
     })
 

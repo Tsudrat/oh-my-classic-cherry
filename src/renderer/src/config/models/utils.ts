@@ -365,6 +365,29 @@ export const isGemini4XHighModel = (model: Model | undefined | null): boolean =>
   return /^gemini-4(?:[.-]\d+)?-(?:hydrogen|neon)(?:-[\w-]+)*$/i.test(modelId)
 }
 
+/**
+ * Check if the model is Gemini Helium.
+ * Helium is unnumbered but uses the newer thinking_level/tooling contract.
+ */
+export const isGeminiHeliumModel = (model: Model | undefined | null): boolean => {
+  if (!model) {
+    return false
+  }
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return /^gemini-helium(?:-[\w-]+)*$/i.test(modelId)
+}
+
+/**
+ * Gemini 3, 4, and Helium can combine provider tools such as Google Search
+ * with client-side function calling.
+ */
+export const supportsCombinedGeminiProviderAndFunctionTools = (model: Model | undefined | null): boolean => {
+  if (!model) {
+    return false
+  }
+  return isGemini3Model(model) || isGemini4Model(model) || isGeminiHeliumModel(model)
+}
+
 export const isGrokModel = (model: Model) => {
   const modelId = getLowerBaseModelName(model.id)
   return modelId.includes('grok')

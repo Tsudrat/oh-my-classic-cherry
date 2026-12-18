@@ -353,6 +353,12 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
   ],
   gemini: [
     {
+      id: 'gemini-helium',
+      provider: 'gemini',
+      name: 'Gemini Helium',
+      group: 'Gemini Helium'
+    },
+    {
       id: 'gemini-4-neon',
       provider: 'gemini',
       name: 'Gemini 4 Neon',

@@ -24,7 +24,7 @@ const CLAUDE_SUPPORTED_WEBSEARCH_REGEX = new RegExp(
 )
 
 export const GEMINI_SEARCH_REGEX = new RegExp(
-  'gemini-(?:2(?!.*-image-preview).*(?:-latest)?|3(?:\\.\\d+)?-(?:flash|pro)(?:-(?:image-)?preview)?|4(?:\\.\\d+)?-(?:argon|carbon|hydrogen|neon)(?:-[\\w-]+)*|flash-latest|pro-latest|flash-lite-latest)(?:-[\\w-]+)*$',
+  'gemini-(?:2(?!.*-image-preview).*(?:-latest)?|3(?:\\.\\d+)?-(?:flash|pro)(?:-(?:image-)?preview)?|4(?:\\.\\d+)?-(?:argon|carbon|hydrogen|neon)(?:-[\\w-]+)*|helium|flash-latest|pro-latest|flash-lite-latest)(?:-[\\w-]+)*$',
   'i'
 )
 

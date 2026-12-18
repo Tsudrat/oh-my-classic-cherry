@@ -15,6 +15,7 @@ const visionAllowedModels = [
   'gemini-2\\.5',
   'gemini-3(?:\\.\\d)?-(?:flash|pro)(?:-preview)?',
   'gemini-4(?:\\.\\d+)?-(?:argon|carbon|hydrogen|neon)(?:-[\\w-]+)?',
+  'gemini-helium(?:-[\\w-]+)?',
   'gemini-(flash|pro|flash-lite)-latest',
   'gemini-exp',
   'claude-3',
