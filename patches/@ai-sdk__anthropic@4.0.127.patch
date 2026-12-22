@@ -1,8 +1,7 @@
 diff --git a/dist/index.js b/dist/index.js
-index 8259644c0802d4238895cbdf0ea6640d858bd8d8..9f8f0834792cad7b5a36f22b93aeae9bcc3a0dde 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -1241,7 +1241,7 @@ const anthropicResponseSchema = lazySchema(() => zodSchema(z.object({
+@@ -1382,7 +1382,7 @@
  		z.object({
  			type: z.literal("thinking"),
  			thinking: z.string(),
@@ -11,10 +10,10 @@ index 8259644c0802d4238895cbdf0ea6640d858bd8d8..9f8f0834792cad7b5a36f22b93aeae9b
  		}),
  		z.object({
  			type: z.literal("redacted_thinking"),
-@@ -5257,10 +5257,10 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
- 		const sendThinking = isThinking || thinkingType === "disabled" || thinkingBlockBinding != null;
- 		let thinkingBudget = thinkingType === "enabled" ? anthropicOptions?.thinking?.budgetTokens : void 0;
- 		const thinkingDisplay = thinkingType === "adaptive" ? anthropicOptions?.thinking?.display : void 0;
+@@ -5452,10 +5452,10 @@
+ 		const sendThinking = isThinking || thinkingType === "disabled" || prefixMismatchBehavior != null;
+ 		let thinkingBudget = thinking?.type === "enabled" ? thinking.budgetTokens : void 0;
+ 		const thinkingDisplay = thinking?.type === "adaptive" ? thinking.display : void 0;
 -		const maxTokens = maxOutputTokens ?? maxOutputTokensForModel;
 +		const maxTokens = maxOutputTokens ?? (isAnthropicModel ? maxOutputTokensForModel : void 0);
  		const baseArgs = {
@@ -24,7 +23,7 @@ index 8259644c0802d4238895cbdf0ea6640d858bd8d8..9f8f0834792cad7b5a36f22b93aeae9b
  			temperature,
  			top_k: topK,
  			top_p: topP,
-@@ -5389,7 +5389,7 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+@@ -5584,7 +5584,7 @@
  					details: "topP is not supported when thinking is enabled"
  				});
  			}
@@ -33,7 +32,7 @@ index 8259644c0802d4238895cbdf0ea6640d858bd8d8..9f8f0834792cad7b5a36f22b93aeae9b
  		} else if (isAnthropicModel && topP != null && temperature != null) {
  			warnings.push({
  				type: "unsupported",
-@@ -5398,7 +5398,7 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+@@ -5593,7 +5593,7 @@
  			});
  			baseArgs.top_p = void 0;
  		}
@@ -43,10 +42,9 @@ index 8259644c0802d4238895cbdf0ea6640d858bd8d8..9f8f0834792cad7b5a36f22b93aeae9b
  				type: "unsupported",
  				feature: "maxOutputTokens",
 diff --git a/dist/internal/index.js b/dist/internal/index.js
-index becc2d4efcbb5a9b48506b4e1eec9020bfe1bf99..4844f16c01f2b0920b7875a3d840ab02f82213fd 100644
 --- a/dist/internal/index.js
 +++ b/dist/internal/index.js
-@@ -1216,7 +1216,7 @@ const anthropicResponseSchema = lazySchema(() => zodSchema(z.object({
+@@ -1357,7 +1357,7 @@
  		z.object({
  			type: z.literal("thinking"),
  			thinking: z.string(),
@@ -55,10 +53,10 @@ index becc2d4efcbb5a9b48506b4e1eec9020bfe1bf99..4844f16c01f2b0920b7875a3d840ab02
  		}),
  		z.object({
  			type: z.literal("redacted_thinking"),
-@@ -5232,10 +5232,10 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
- 		const sendThinking = isThinking || thinkingType === "disabled" || thinkingBlockBinding != null;
- 		let thinkingBudget = thinkingType === "enabled" ? anthropicOptions?.thinking?.budgetTokens : void 0;
- 		const thinkingDisplay = thinkingType === "adaptive" ? anthropicOptions?.thinking?.display : void 0;
+@@ -5427,10 +5427,10 @@
+ 		const sendThinking = isThinking || thinkingType === "disabled" || prefixMismatchBehavior != null;
+ 		let thinkingBudget = thinking?.type === "enabled" ? thinking.budgetTokens : void 0;
+ 		const thinkingDisplay = thinking?.type === "adaptive" ? thinking.display : void 0;
 -		const maxTokens = maxOutputTokens ?? maxOutputTokensForModel;
 +		const maxTokens = maxOutputTokens ?? (isAnthropicModel ? maxOutputTokensForModel : void 0);
  		const baseArgs = {
@@ -68,7 +66,7 @@ index becc2d4efcbb5a9b48506b4e1eec9020bfe1bf99..4844f16c01f2b0920b7875a3d840ab02
  			temperature,
  			top_k: topK,
  			top_p: topP,
-@@ -5364,7 +5364,7 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+@@ -5559,7 +5559,7 @@
  					details: "topP is not supported when thinking is enabled"
  				});
  			}
@@ -77,7 +75,7 @@ index becc2d4efcbb5a9b48506b4e1eec9020bfe1bf99..4844f16c01f2b0920b7875a3d840ab02
  		} else if (isAnthropicModel && topP != null && temperature != null) {
  			warnings.push({
  				type: "unsupported",
-@@ -5373,7 +5373,7 @@ var AnthropicLanguageModel = class AnthropicLanguageModel {
+@@ -5568,7 +5568,7 @@
  			});
  			baseArgs.top_p = void 0;
  		}

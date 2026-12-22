@@ -37,11 +37,11 @@ overrides:
   # Keep every AI SDK consumer on one copy so `instanceof APICallError` and
   # provider interface types stay consistent across direct and transitive deps.
   ai: 7.1.5
-  '@ai-sdk/provider': 4.0.40
-  '@ai-sdk/provider-utils': 5.0.92
+  '@ai-sdk/provider': 4.0.43
+  '@ai-sdk/provider-utils': 5.0.98
   '@ai-sdk/openai': 4.0.134
   '@ai-sdk/openai-compatible': 3.0.105
-  '@ai-sdk/anthropic': 4.0.120
+  '@ai-sdk/anthropic': 4.0.127
   '@ai-sdk/google': 4.0.139
   # oxlint JS plugins (@eslint-react / typescript-eslint chain) still require
   # the classic TypeScript compiler JS API, which typescript@7 removed. Give
@@ -74,7 +74,7 @@ patchedDependencies:
   '@cherrystudio/embedjs@0.1.31': patches/@cherrystudio__embedjs@0.1.31.patch
   ollama-ai-provider-v2@4.1.0: patches/ollama-ai-provider-v2@4.1.0.patch
   '@ai-sdk/openai-compatible@3.0.105': patches/@ai-sdk__openai-compatible@3.0.105.patch
-  '@ai-sdk/anthropic@4.0.120': patches/@ai-sdk__anthropic@4.0.120.patch
+  '@ai-sdk/anthropic@4.0.127': patches/@ai-sdk__anthropic@4.0.127.patch
   '@ai-sdk/deepseek@3.0.98': patches/@ai-sdk__deepseek@3.0.98.patch
 
 allowBuilds:
@@ -108,7 +108,7 @@ minimumReleaseAgeExclude:
   - '@tsrs/win32-x64@7.1.0-beta.tsrs4'
   - tsrs@7.1.0-beta.tsrs4
   - '@ai-sdk/amazon-bedrock@5.0.161'
-  - '@ai-sdk/anthropic@4.0.120'
+  - '@ai-sdk/anthropic@4.0.127'
   - '@ai-sdk/azure@4.0.142'
   - '@ai-sdk/cerebras@3.0.106'
   - '@ai-sdk/deepseek@3.0.98'
@@ -117,11 +117,11 @@ minimumReleaseAgeExclude:
   - '@ai-sdk/google@4.0.139'
   - '@ai-sdk/groq@4.0.95'
   - '@ai-sdk/huggingface@2.0.107'
-  - '@ai-sdk/mistral@4.0.99'
+  - '@ai-sdk/mistral@4.0.106'
   - '@ai-sdk/openai-compatible@3.0.105'
   - '@ai-sdk/openai@4.0.134'
   - '@ai-sdk/perplexity@5.0.47'
-  - '@ai-sdk/provider-utils@5.0.92'
+  - '@ai-sdk/provider-utils@5.0.98'
   - '@ai-sdk/togetherai@3.0.108'
   - '@ai-sdk/xai@5.0.62'
   - ai@7.1.5
