@@ -12,7 +12,9 @@ import {
   getCurrentCatalogThinkingType,
   getModelSupportedReasoningEffortOptions,
   isClaude46SeriesModel,
+  isClaudeAdaptiveThinkingByDefaultModel,
   isClaudeAlwaysOnAdaptiveThinkingModel,
+  isClaudeBetweenToolsThinkingModel,
   isDeepSeekHybridInferenceModel,
   isDeepSeekV4PlusModel,
   isDoubaoSeed18Model,
@@ -36,6 +38,7 @@ import {
   isMiniMaxM3Model,
   isMiniMaxM4Model,
   isMiniMaxReasoningModel,
+  isMistral5Model,
   isOpenAIDeepResearchModel,
   isOpenAIModel,
   isOpenAIOpenWeightModel,
@@ -97,6 +100,20 @@ function normalizeQwen4ReasoningEffort(reasoningEffort: ReasoningEffortOption): 
   return effortMap[reasoningEffort as keyof typeof effortMap]
 }
 
+// Mistral 5 documents low/high/max as its native efforts. Compatibility aliases
+// minimal/medium map upward, while xhigh maps to max.
+function normalizeMistral5ReasoningEffort(reasoningEffort: ReasoningEffortOption): 'low' | 'high' | 'max' | undefined {
+  const effortMap = {
+    minimal: 'low',
+    low: 'low',
+    medium: 'high',
+    high: 'high',
+    xhigh: 'max',
+    max: 'max'
+  } as const
+  return effortMap[reasoningEffort as keyof typeof effortMap]
+}
+
 // DeepSeek documents low/high/max as its native efforts. Compatibility aliases
 // minimal/medium map upward as below, while xhigh maps to high rather than max.
 function normalizeDeepSeekV4ReasoningEffort(
@@ -121,7 +138,7 @@ function getEffortRatio(reasoningEffort: string | undefined): number {
 
 type ReasoningEffortOptionalParams = {
   thinking?: {
-    type: 'disabled' | 'enabled' | 'auto' | 'adaptive'
+    type: 'disabled' | 'enabled' | 'auto' | 'adaptive' | 'between_tools'
     budget_tokens?: number
     display?: 'summarized'
   }
@@ -211,6 +228,11 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
   // Generally, for every model which supports reasoning control, the reasoning effort won't be undefined.
   // It's for some reasoning models that don't support reasoning control, such as deepseek reasoner.
   if (!reasoningEffort || reasoningEffort === 'default') {
+    // Claude 5+ families already think by default when the field is omitted,
+    // but the API hides reasoning text unless summarized display is requested.
+    if (isSupportedThinkingTokenClaudeModel(model) && isClaudeAdaptiveThinkingByDefaultModel(model)) {
+      return { thinking: { type: 'adaptive', display: 'summarized' } }
+    }
     return {}
   }
 
@@ -385,15 +407,23 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
       }
     }
 
+    // Mistral 5 reasoning is always on; stale `none` settings must omit the
+    // parameter rather than sending an invalid effort.
+    if (isMistral5Model(model)) {
+      return {}
+    }
+
     // Mistral Small models: reasoningEffort 'none'
     if (modelId.includes('mistral-small-2603')) {
       return { reasoningEffort: 'none' }
     }
 
-    // Claude: budget-based models accept `{type:'disabled'}`, but always-on
-    // adaptive models (Fable 5+ / Opus 5.5+) reject it with a 400 — omit instead.
+    // Claude: budget-based models accept `{type:'disabled'}`. Sonnet 5.5 uses
+    // `between_tools` as its lowest setting instead; always-on adaptive models
+    // (Fable 5+ / Opus 5.5+ / Sonnet 5.6+) reject disabling entirely.
     if (isSupportedThinkingTokenClaudeModel(model)) {
       if (isClaudeAlwaysOnAdaptiveThinkingModel(model)) return {}
+      if (isClaudeBetweenToolsThinkingModel(model)) return { thinking: { type: 'between_tools' } }
       return { thinking: { type: 'disabled' } }
     }
 
@@ -472,6 +502,10 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     }
     if (isGLM52Model(model)) {
       return ['high', 'xhigh'].includes(reasoningEffort) ? { reasoning: { effort: reasoningEffort } } : {}
+    }
+    if (isMistral5Model(model)) {
+      const effort = normalizeMistral5ReasoningEffort(reasoningEffort)
+      return effort ? { reasoning: { effort } } : {}
     }
     if (isDeepSeekV4PlusModel(model) || isGLM53Model(model)) {
       const effortMap = {
@@ -750,6 +784,11 @@ export function getReasoningEffort(assistant: Assistant, model: Model): Reasonin
     return {
       enable_thinking: true
     }
+  }
+
+  if (isMistral5Model(model)) {
+    const effort = normalizeMistral5ReasoningEffort(reasoningEffort)
+    return effort ? { reasoningEffort: effort } : {}
   }
 
   // Grok models/Perplexity models/OpenAI models, use reasoning_effort.
@@ -1049,7 +1088,7 @@ function getFallbackBudgetTokens(reasoningEffort: string | undefined): number {
  *
  * Returns different parameter shapes depending on the model:
  * - **Claude Opus 4.7+ / Fable 5+ / Sonnet 5+**: `{ thinking: { type: 'adaptive', display: 'summarized' }, effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' }`
- *   Uses the adaptive thinking API with native effort levels (Fable 5+ / Opus 5.5+ cannot disable thinking).
+ *   Uses the adaptive thinking API with native effort levels (Fable 5+ / Opus 5.5+ / Sonnet 5.6+ cannot disable thinking).
  * - **Claude 4.6**: `{ thinking: { type: 'adaptive' }, effort: 'low' | 'medium' | 'high' | 'max' }`
  *   Uses the adaptive thinking API; UI `xhigh` is mapped to API `max`.
  * - **Other Claude models** (4.0, 4.1, 4.5, etc.): `{ thinking: { type: 'enabled', budgetTokens: number } }`
@@ -1074,6 +1113,11 @@ export function getAnthropicReasoningParams(
   const reasoningEffort = assistant?.settings?.reasoning_effort
 
   if (!reasoningEffort || reasoningEffort === 'default') {
+    // Claude 5+ families think by default; request summarized display so the
+    // unavoidable reasoning is visible instead of empty omitted blocks.
+    if (isClaudeAdaptiveThinkingByDefaultModel(model)) {
+      return { thinking: { type: 'adaptive', display: 'summarized' } }
+    }
     return {}
   }
 
@@ -1088,8 +1132,16 @@ export function getAnthropicReasoningParams(
     // kimi-k2.7-code is always-think: cannot be disabled, so skip the generic
     // {type:'disabled'} early-return and let the default-on branch below handle it.
     if (isKimiK27CodeModel(model)) return {}
-    // Claude Fable 5+ / Opus 5.5+: adaptive thinking is always on; disabling → 400.
+    // Claude Fable 5+ / Opus 5.5+ / Sonnet 5.6+: adaptive thinking is always on; disabling → 400.
     if (isClaudeAlwaysOnAdaptiveThinkingModel(model)) return {}
+    // Sonnet 5.5 cannot fully disable thinking; between_tools is its lowest setting.
+    if (isClaudeBetweenToolsThinkingModel(model)) {
+      return {
+        thinking: {
+          type: 'between_tools'
+        }
+      }
+    }
     return {
       thinking: {
         type: 'disabled'
@@ -1435,6 +1487,9 @@ export function getBedrockReasoningParams(
   const reasoningEffort = assistant?.settings?.reasoning_effort
 
   if (reasoningEffort === undefined || reasoningEffort === 'default') {
+    if (isClaudeAdaptiveThinkingByDefaultModel(model)) {
+      return { reasoningConfig: { type: 'adaptive', display: 'summarized' } }
+    }
     return {}
   }
 
@@ -1486,8 +1541,8 @@ export function getBedrockReasoningParams(
     >
     const maxReasoningEffort = effortMap[reasoningEffort]
     return maxReasoningEffort
-      ? { reasoningConfig: { type: 'adaptive', maxReasoningEffort } }
-      : { reasoningConfig: { type: 'adaptive' } }
+      ? { reasoningConfig: { type: 'adaptive', maxReasoningEffort, display: 'summarized' } }
+      : { reasoningConfig: { type: 'adaptive', display: 'summarized' } }
   }
 
   // Other Claude models use enabled + budgetTokens

@@ -55,6 +55,7 @@ export const FUNCTION_CALLING_MODELS = [
   '(?:sakana-)?namazu(?:-[\\w-]+)?',
   '(?:llama-3-1-)?nemotron-(?:\\d+(?:[.-]\\d+)*-)?(?:nano|super|ultra|lightning|bolt)(?:-[\\w-]+)?',
   'solar-pro-?[2-9](?:-[\\w-]+)?',
+  'mistral-5(?:[.-]\\d+)?-(?:nano|flash)(?:-[\\w-]+)?',
   'voxtral-small(?:-[\\w-]+)?',
   '(?:amazon[.-])?ergo-?\\d+(?:\\.\\d+)*(?:-[\\w-]+)?'
 ] as const

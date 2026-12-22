@@ -10,7 +10,9 @@ import {
   groupQwenModels,
   isAnthropicModel,
   isClaude46SeriesModel,
+  isClaudeAdaptiveThinkingByDefaultModel,
   isClaudeAlwaysOnAdaptiveThinkingModel,
+  isClaudeBetweenToolsThinkingModel,
   isClaudeModelRejectsTemperature,
   isClaudeModelRejectsTopK,
   isClaudeModelRejectsTopP,
@@ -921,6 +923,7 @@ describe('model utils', () => {
         expect(isSupportAdaptiveThinkingClaudeModel(createModel({ id: 'claude-haiku-4-7' }))).toBe(false)
         // Sonnet 5+ uses adaptive thinking; Haiku 5 does not (still extended / budget).
         expect(isSupportAdaptiveThinkingClaudeModel(createModel({ id: 'claude-sonnet-5' }))).toBe(true)
+        expect(isSupportAdaptiveThinkingClaudeModel(createModel({ id: 'claude-sonnet-5-6' }))).toBe(true)
         expect(isSupportAdaptiveThinkingClaudeModel(createModel({ id: 'claude-haiku-5' }))).toBe(false)
         // Fable only qualifies from major 5 onward.
         expect(isSupportAdaptiveThinkingClaudeModel(createModel({ id: 'claude-fable-4' }))).toBe(false)
@@ -970,11 +973,15 @@ describe('model utils', () => {
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'anthropic.claude-fable-5-v1:0' }))).toBe(true)
       })
 
-      it('detects Opus 5.5+ as always-on adaptive thinking', () => {
+      it('detects Opus 5.5+ and Sonnet 5.6+ as always-on adaptive thinking', () => {
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-opus-5-5' }))).toBe(true)
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-opus-5.5' }))).toBe(true)
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-opus-5-6' }))).toBe(true)
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-opus-6' }))).toBe(true)
+        expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-sonnet-5-6' }))).toBe(true)
+        expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'anthropic.claude-sonnet-5-6-v1:0' }))).toBe(
+          true
+        )
       })
 
       it('returns false for adaptive models that still allow disabling thinking', () => {
@@ -983,12 +990,44 @@ describe('model utils', () => {
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-opus-5-0' }))).toBe(false)
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-opus-5-4' }))).toBe(false)
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-sonnet-5' }))).toBe(false)
+        expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-sonnet-5-5' }))).toBe(false)
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(createModel({ id: 'claude-fable-4' }))).toBe(false)
       })
 
       it('returns false for undefined and null', () => {
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(undefined as unknown as Model)).toBe(false)
         expect(isClaudeAlwaysOnAdaptiveThinkingModel(null)).toBe(false)
+      })
+    })
+
+    describe('isClaudeAdaptiveThinkingByDefaultModel', () => {
+      it('detects Claude 5+ families that think when the field is omitted', () => {
+        for (const id of [
+          'claude-sonnet-5',
+          'claude-sonnet-5-5',
+          'claude-sonnet-5-6',
+          'claude-opus-5',
+          'claude-opus-5-6',
+          'claude-fable-5',
+          'claude-haiku-5-5'
+        ]) {
+          expect(isClaudeAdaptiveThinkingByDefaultModel(createModel({ id }))).toBe(true)
+        }
+      })
+
+      it('excludes adaptive-capable Claude 4 models that default to off', () => {
+        for (const id of ['claude-opus-4-7', 'claude-opus-4-8', 'claude-sonnet-4-6']) {
+          expect(isClaudeAdaptiveThinkingByDefaultModel(createModel({ id }))).toBe(false)
+        }
+      })
+    })
+
+    describe('isClaudeBetweenToolsThinkingModel', () => {
+      it('detects only Claude Sonnet 5.5', () => {
+        expect(isClaudeBetweenToolsThinkingModel(createModel({ id: 'claude-sonnet-5-5' }))).toBe(true)
+        expect(isClaudeBetweenToolsThinkingModel(createModel({ id: 'anthropic.claude-sonnet-5-5-v1:0' }))).toBe(true)
+        expect(isClaudeBetweenToolsThinkingModel(createModel({ id: 'claude-sonnet-5-6' }))).toBe(false)
+        expect(isClaudeBetweenToolsThinkingModel(createModel({ id: 'claude-opus-5-5' }))).toBe(false)
       })
     })
   })

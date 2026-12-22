@@ -171,8 +171,10 @@ export const MODEL_SUPPORTED_REASONING_EFFORT = {
   claude46: ['low', 'medium', 'high', 'xhigh'] as const,
   // Claude Opus 4.7+ / Sonnet 5 / Opus 5: native low/medium/high/xhigh/max
   claude5: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
-  // Claude Fable 5+ / Opus 5.5+: same ladder, thinking always on
+  // Claude Fable 5+ / Opus 5.5+ / Sonnet 5.6+: same ladder, thinking always on
   claude5_always: ['low', 'medium', 'high', 'xhigh', 'max'] as const,
+  // Mistral 5: thinking is always on; reasoning_effort low|high|max
+  mistral5: ['low', 'high', 'max'] as const,
   mistral: ['high'] as const
 } as const satisfies ReasoningEffortConfig
 
@@ -262,6 +264,7 @@ export const MODEL_SUPPORTED_OPTIONS: ThinkingOptionConfig = {
   claude46: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.claude46] as const,
   claude5: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.claude5] as const,
   claude5_always: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.claude5_always] as const,
+  mistral5: ['default', ...MODEL_SUPPORTED_REASONING_EFFORT.mistral5] as const,
   mistral: ['default', 'none', ...MODEL_SUPPORTED_REASONING_EFFORT.mistral] as const
 } as const
 
@@ -345,7 +348,7 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
     if (isClaude46SeriesModel(model)) {
       thinkingModelType = 'claude46'
     } else if (isClaudeAlwaysOnAdaptiveThinkingModel(model)) {
-      // Fable 5+ / Opus 5.5+: adaptive always on; omit `none`
+      // Fable 5+ / Opus 5.5+ / Sonnet 5.6+: adaptive always on; omit `none`
       thinkingModelType = 'claude5_always'
     } else if (isSupportAdaptiveThinkingClaudeModel(model)) {
       // Opus 4.7+ / Sonnet 5 / Opus 5: native xhigh + max; thinking disableable
@@ -475,6 +478,8 @@ const _getThinkModelType = (model: Model): ThinkingModelType => {
     }
   } else if (isSupportedThinkingTokenLongCatModel(model)) {
     thinkingModelType = 'longcat'
+  } else if (isMistral5Model(model)) {
+    thinkingModelType = 'mistral5'
   } else if (isMistralReasoningModel(model)) {
     thinkingModelType = 'mistral'
   }
@@ -592,6 +597,7 @@ export function isSupportedReasoningEffortModel(model?: Model): boolean {
     isSupportedReasoningEffortGrokModel(model) ||
     isSupportedReasoningEffortPerplexityModel(model) ||
     isSolarProReasoningEffortModel(model) ||
+    isMistral5Model(model) ||
     isMistralReasoningModel(model)
   )
 }
@@ -638,6 +644,15 @@ export function isSupportedReasoningEffortGrokModel(model?: Model): boolean {
   }
 
   return false
+}
+
+// Mistral 5 Nano / Flash are reasoning MoE models with effort low|high|max.
+// Mistral publishes both plain aliases (mistral-5-flash) and zero-versioned ids
+// (mistral-5-0-flash).
+export function isMistral5Model(model?: Model): boolean {
+  if (!model) return false
+  const modelId = getLowerBaseModelName(model.id, '/')
+  return /^mistral-5(?:[.-]\d+)?-(?:nano|flash)(?:-[\w-]+)?$/i.test(modelId)
 }
 
 // Mistral Small models with adjustable reasoning (mistral-small-2603+)
@@ -1305,6 +1320,7 @@ export function isReasoningModel(model?: Model): boolean {
     isProviderRegistryReasoningFamily(model) ||
     isCurrentCatalogFixedReasoningModel(model) ||
     modelId.includes('magistral') ||
+    isMistral5Model(model) ||
     modelId.includes('mistral-small-2603') ||
     modelId.includes('pangu-pro-moe') ||
     modelId.includes('seed-oss') ||
@@ -1344,6 +1360,9 @@ const THINKING_TOKEN_MAP: Record<string, { min: number; max: number }> = {
   'qwen3-(?!max).*$': { min: 1024, max: 38_912 },
 
   // Claude models (supports AWS Bedrock 'anthropic.' prefix, GCP Vertex AI '@' separator, and '-v1:0' suffix)
+  // Opus/Sonnet 5.6 support 128K output tokens. They use adaptive thinking
+  // (no budgetTokens sent), but the limit is still consulted for fallback paths.
+  '(?:anthropic\\.)?claude-(?:sonnet|opus)-5[.-]6(?:[@\\-:][\\w\\-:]+)?$': { min: 1024, max: 128_000 },
   // Opus 4.7+ supports 128K output tokens. Uses adaptive thinking (no budgetTokens sent),
   // but the limit entry is still consulted for the Poe / openai-compatible fallback paths.
   '(?:anthropic\\.)?claude-opus-4[.-](?:[7-9]|[1-9]\\d)(?:[@\\-:][\\w\\-:]+)?$': { min: 1024, max: 128_000 },

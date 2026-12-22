@@ -55,6 +55,11 @@ describe('Built-in model catalog', () => {
     expect(SYSTEM_MODELS.deepseek.map((model) => model.id)).toEqual(['deepseek-flash', 'deepseek-v4-pro'])
     expect(SYSTEM_MODELS.zhipu.some((model) => model.id === 'glm-5.3-flash')).toBe(true)
     expect(SYSTEM_MODELS.zai.some((model) => model.id === 'glm-5.3-flash')).toBe(true)
+    expect(SYSTEM_MODELS.anthropic.map((model) => model.id).slice(0, 2)).toEqual([
+      'claude-opus-5-6',
+      'claude-sonnet-5-6'
+    ])
+    expect(SYSTEM_MODELS.mistral.map((model) => model.id).slice(0, 2)).toEqual(['mistral-5-flash', 'mistral-5-nano'])
   })
 
   test('includes the remaining current model contracts from main', () => {

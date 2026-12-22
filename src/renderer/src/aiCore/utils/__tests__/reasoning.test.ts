@@ -456,6 +456,53 @@ describe('reasoning utils', () => {
       })
     })
 
+    it('should map Claude Sonnet 5.5 none to between_tools while Sonnet 5.6 omits disabling', async () => {
+      const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+      const makeAssistant = () =>
+        ({
+          id: 'test',
+          name: 'Test',
+          settings: { reasoning_effort: 'none' }
+        }) as Assistant
+
+      for (const [id, expected] of [
+        ['claude-sonnet-5-5', { thinking: { type: 'between_tools' } }],
+        ['claude-sonnet-5-6', {}]
+      ] as const) {
+        const model: Model = {
+          id,
+          name: id,
+          provider: 'my-gateway'
+        } as Model
+        expect(getReasoningEffort(makeAssistant(), model)).toEqual(expected)
+      }
+    })
+
+    it('should request summarized display for Claude models that think by default', async () => {
+      const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: { reasoning_effort: 'default' }
+      } as Assistant
+
+      for (const id of ['claude-sonnet-5', 'claude-sonnet-5-6', 'claude-opus-5-6'] as const) {
+        const model: Model = { id, name: id, provider: 'my-gateway' } as Model
+        expect(getReasoningEffort(assistant, model)).toEqual({ thinking: { type: 'adaptive', display: 'summarized' } })
+      }
+
+      const opus47: Model = { id: 'claude-opus-4-7', name: 'Claude Opus 4.7', provider: 'my-gateway' } as Model
+      expect(getReasoningEffort(assistant, opus47)).toEqual({})
+    })
+
     it('should disable thinking for budget-based Claude when effort is none', async () => {
       const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
 
@@ -478,7 +525,7 @@ describe('reasoning utils', () => {
       expect(result).toEqual({ thinking: { type: 'disabled' } })
     })
 
-    it.each(['claude-fable-5-1', 'claude-opus-5-5'])(
+    it.each(['claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5-6', 'claude-sonnet-5-6'])(
       'should omit disabled thinking for always-on adaptive %s when effort is none',
       async (id) => {
         const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
@@ -1275,6 +1322,54 @@ describe('reasoning utils', () => {
           }
         }) as Assistant
 
+      describe('mistral-5 nano and flash', () => {
+        it.each(['mistral-5-nano', 'mistral-5-flash', 'mistral-5-0-flash'])(
+          'should pass low effort through for %s',
+          async (id) => {
+            const { isReasoningModel } = await import('@renderer/config/models')
+            vi.mocked(isReasoningModel).mockReturnValue(true)
+
+            const result = getReasoningEffort(createAssistantWithReasoning('low'), createMistralModel(id))
+            expect(result).toEqual({ reasoningEffort: 'low' })
+          }
+        )
+
+        it('should pass max effort through', async () => {
+          const { isReasoningModel } = await import('@renderer/config/models')
+          vi.mocked(isReasoningModel).mockReturnValue(true)
+
+          const result = getReasoningEffort(createAssistantWithReasoning('max'), createMistralModel('mistral-5-flash'))
+          expect(result).toEqual({ reasoningEffort: 'max' })
+        })
+
+        it('should map compatibility efforts onto the Mistral 5 ladder', async () => {
+          const { isReasoningModel } = await import('@renderer/config/models')
+          vi.mocked(isReasoningModel).mockReturnValue(true)
+
+          const model = createMistralModel('mistral-5-flash')
+          expect(getReasoningEffort(createAssistantWithReasoning('minimal'), model)).toEqual({ reasoningEffort: 'low' })
+          expect(getReasoningEffort(createAssistantWithReasoning('medium'), model)).toEqual({ reasoningEffort: 'high' })
+          expect(getReasoningEffort(createAssistantWithReasoning('xhigh'), model)).toEqual({ reasoningEffort: 'max' })
+        })
+
+        it('should omit the parameter for stale none settings because thinking is always on', async () => {
+          const { isReasoningModel } = await import('@renderer/config/models')
+          vi.mocked(isReasoningModel).mockReturnValue(true)
+
+          const result = getReasoningEffort(createAssistantWithReasoning('none'), createMistralModel('mistral-5-flash'))
+          expect(result).toEqual({})
+        })
+
+        it('should use OpenRouter reasoning object shape for hosted Mistral 5 models', async () => {
+          const { isReasoningModel } = await import('@renderer/config/models')
+          vi.mocked(isReasoningModel).mockReturnValue(true)
+
+          const model = { ...createMistralModel('mistralai/mistral-5-flash'), provider: 'openrouter' }
+          const result = getReasoningEffort(createAssistantWithReasoning('xhigh'), model)
+          expect(result).toEqual({ reasoning: { effort: 'max' } })
+        })
+      })
+
       describe('mistral-small-2603', () => {
         const mistralModel = createMistralModel('mistral-small-2603')
 
@@ -1843,13 +1938,13 @@ describe('reasoning utils', () => {
       })
     })
 
-    it('should not disable thinking for always-on Claude Fable / Opus 5.5', async () => {
+    it('should not disable thinking for always-on Claude Fable / Opus 5.5+ / Sonnet 5.6', async () => {
       const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
 
       vi.mocked(isReasoningModel).mockReturnValue(true)
       vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
 
-      for (const id of ['claude-fable-5-1', 'claude-opus-5-5'] as const) {
+      for (const id of ['claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5-6', 'claude-sonnet-5-6'] as const) {
         const model: Model = {
           id,
           name: id,
@@ -1864,6 +1959,52 @@ describe('reasoning utils', () => {
 
         expect(getAnthropicReasoningParams(assistant, model)).toEqual({})
       }
+    })
+
+    it('should map Claude Sonnet 5.5 none to between_tools on the native endpoint', async () => {
+      const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+      const model: Model = {
+        id: 'claude-sonnet-5-5',
+        name: 'Claude Sonnet 5.5',
+        provider: SystemProviderIds.anthropic
+      } as Model
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: { reasoning_effort: 'none' }
+      } as Assistant
+
+      expect(getAnthropicReasoningParams(assistant, model)).toEqual({
+        thinking: { type: 'between_tools' }
+      })
+    })
+
+    it('should request summarized display for Claude 5.6 default reasoning on the native endpoint', async () => {
+      const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+      const model: Model = {
+        id: 'claude-sonnet-5-6',
+        name: 'Claude Sonnet 5.6',
+        provider: SystemProviderIds.anthropic
+      } as Model
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: { reasoning_effort: 'default' }
+      } as Assistant
+
+      expect(getAnthropicReasoningParams(assistant, model)).toEqual({
+        thinking: { type: 'adaptive', display: 'summarized' }
+      })
     })
 
     it('should use adaptive thinking for future Claude Opus 4 minor versions by default', async () => {
@@ -2910,7 +3051,34 @@ describe('reasoning utils', () => {
       expect(result).toEqual({
         reasoningConfig: {
           type: 'adaptive',
-          maxReasoningEffort: 'max'
+          maxReasoningEffort: 'max',
+          display: 'summarized'
+        }
+      })
+    })
+
+    it('should request summarized display for Claude 5.6 default reasoning on Bedrock', async () => {
+      const { isReasoningModel, isSupportedThinkingTokenClaudeModel } = await import('@renderer/config/models')
+
+      vi.mocked(isReasoningModel).mockReturnValue(true)
+      vi.mocked(isSupportedThinkingTokenClaudeModel).mockReturnValue(true)
+
+      const model: Model = {
+        id: 'anthropic.claude-sonnet-5-6-v1:0',
+        name: 'Claude Sonnet 5.6',
+        provider: 'bedrock'
+      } as Model
+
+      const assistant: Assistant = {
+        id: 'test',
+        name: 'Test',
+        settings: { reasoning_effort: 'default' }
+      } as Assistant
+
+      expect(getBedrockReasoningParams(assistant, model)).toEqual({
+        reasoningConfig: {
+          type: 'adaptive',
+          display: 'summarized'
         }
       })
     })

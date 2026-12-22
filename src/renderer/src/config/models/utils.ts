@@ -584,7 +584,7 @@ export function isSupportAdaptiveThinkingClaudeModel(model: Model | undefined | 
 
 /**
  * Adaptive thinking that cannot be turned off (`thinking: { type: "disabled" }` → 400).
- * Fable 5+ and Opus 5.5+ per Anthropic model overviews.
+ * Fable 5+, Opus 5.5+, and Sonnet 5.6+ per Anthropic model overviews.
  */
 export function isClaudeAlwaysOnAdaptiveThinkingModel(model: Model | undefined | null): boolean {
   const parsed = parseClaudeAdaptiveFamilyVersion(model)
@@ -597,7 +597,38 @@ export function isClaudeAlwaysOnAdaptiveThinkingModel(model: Model | undefined |
   if (parsed.family === 'opus') {
     return isAtLeastVersion(parsed.major, parsed.minor, 5, 5)
   }
-  return false
+  return parsed.family === 'sonnet' && isAtLeastVersion(parsed.major, parsed.minor, 5, 6)
+}
+
+/**
+ * Claude models whose default request already uses adaptive thinking when the
+ * thinking field is omitted. Opus 4.7/4.8 and earlier adaptive-capable models
+ * still default to off, so they are deliberately excluded.
+ */
+export function isClaudeAdaptiveThinkingByDefaultModel(model: Model | undefined | null): boolean {
+  const parsed = parseClaudeAdaptiveFamilyVersion(model)
+  if (!parsed) {
+    return false
+  }
+  if (parsed.family === 'fable') {
+    return parsed.major >= 5
+  }
+  if (parsed.family === 'opus') {
+    return parsed.major >= 5
+  }
+  if (parsed.family === 'sonnet') {
+    return parsed.major >= 5
+  }
+  return parsed.family === 'haiku' && isAtLeastVersion(parsed.major, parsed.minor, 5, 5)
+}
+
+/**
+ * Claude Sonnet 5.5 is the only model that accepts `between_tools`, its lowest
+ * thinking setting; `disabled` returns a 400 on that model.
+ */
+export function isClaudeBetweenToolsThinkingModel(model: Model | undefined | null): boolean {
+  const parsed = parseClaudeAdaptiveFamilyVersion(model)
+  return parsed?.family === 'sonnet' && parsed.major === 5 && parsed.minor === 5
 }
 
 /**
