@@ -433,6 +433,18 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
   ],
   anthropic: [
     {
+      id: 'claude-opus-5-6',
+      provider: 'anthropic',
+      name: 'Claude Opus 5.6',
+      group: 'Claude 5.6'
+    },
+    {
+      id: 'claude-sonnet-5-6',
+      provider: 'anthropic',
+      name: 'Claude Sonnet 5.6',
+      group: 'Claude 5.6'
+    },
+    {
       id: 'claude-fable-5-2',
       provider: 'anthropic',
       name: 'Claude Fable 5.2',
@@ -1322,6 +1334,18 @@ export const SYSTEM_MODELS: Record<SystemProviderId | 'defaultModel', Model[]> =
     }
   ],
   mistral: [
+    {
+      id: 'mistral-5-flash',
+      provider: 'mistral',
+      name: 'Mistral 5 Flash',
+      group: 'Mistral 5'
+    },
+    {
+      id: 'mistral-5-nano',
+      provider: 'mistral',
+      name: 'Mistral 5 Nano',
+      group: 'Mistral 5'
+    },
     {
       id: 'pixtral-12b-2409',
       provider: 'mistral',

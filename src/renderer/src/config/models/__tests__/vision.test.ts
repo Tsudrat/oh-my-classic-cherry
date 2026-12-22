@@ -594,6 +594,13 @@ describe('Gemma 4 Models', () => {
 })
 
 describe('Mistral Models', () => {
+  it.each(['mistral-5-nano', 'mistral-5-flash', 'mistral-5-0-nano', 'mistralai/mistral-5-flash'])(
+    'should support vision for Mistral 5 model %s',
+    (id) => {
+      expect(isVisionModel(createModel({ id }))).toBe(true)
+    }
+  )
+
   // Regression test for mistral-small-2603 vision support (broken in previous implementation)
   it('should return true for mistral-small-2603', () => {
     expect(isVisionModel(createModel({ id: 'mistral-small-2603' }))).toBe(true)

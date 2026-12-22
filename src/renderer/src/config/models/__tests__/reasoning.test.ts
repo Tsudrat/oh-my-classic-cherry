@@ -30,6 +30,7 @@ import {
   isMiniMaxM3Model,
   isMiniMaxM4Model,
   isMiniMaxReasoningModel,
+  isMistral5Model,
   isPerplexityReasoningModel,
   isQwenAlwaysThinkModel,
   isReasoningModel,
@@ -911,6 +912,14 @@ describe('isReasoningModel', () => {
   it('should return true for mistral-small-2603', () => {
     expect(isReasoningModel(createModel({ id: 'mistral-small-2603' }))).toBe(true)
   })
+
+  it.each(['mistral-5-nano', 'mistral-5-flash', 'mistral-5-0-nano', 'mistral-5-0-flash'])(
+    'should recognize Mistral 5 reasoning model %s',
+    (id) => {
+      expect(isMistral5Model(createModel({ id }))).toBe(true)
+      expect(isReasoningModel(createModel({ id }))).toBe(true)
+    }
+  )
 
   it('should return true for grok-build-0.1', () => {
     expect(isReasoningModel(createModel({ id: 'grok-build-0.1' }))).toBe(true)
@@ -3099,7 +3108,7 @@ describe('Claude Models', () => {
       expect(getThinkModelType(createModel({ id: 'claude-sonnet-5-1' }))).toBe('claude5')
     })
 
-    it('should return claude5_always for Claude Fable 5+ and Opus 5.5+', () => {
+    it('should return claude5_always for Claude Fable 5+, Opus 5.5+, and Sonnet 5.6+', () => {
       expect(getThinkModelType(createModel({ id: 'claude-fable-5' }))).toBe('claude5_always')
       expect(getThinkModelType(createModel({ id: 'claude-fable-5-1' }))).toBe('claude5_always')
       expect(getThinkModelType(createModel({ id: 'claude-fable-5-7' }))).toBe('claude5_always')
@@ -3109,6 +3118,14 @@ describe('Claude Models', () => {
       expect(getThinkModelType(createModel({ id: 'claude-fable-6' }))).toBe('claude5_always')
       expect(getThinkModelType(createModel({ id: 'claude-opus-5-5' }))).toBe('claude5_always')
       expect(getThinkModelType(createModel({ id: 'claude-opus-5.5' }))).toBe('claude5_always')
+      expect(getThinkModelType(createModel({ id: 'claude-opus-5-6' }))).toBe('claude5_always')
+      expect(getThinkModelType(createModel({ id: 'claude-sonnet-5-6' }))).toBe('claude5_always')
+      expect(getThinkModelType(createModel({ id: 'anthropic.claude-sonnet-5-6-v1:0' }))).toBe('claude5_always')
+    })
+
+    it('should keep Claude Sonnet 5.5 disableable while Sonnet 5.6 is always-on', () => {
+      expect(getThinkModelType(createModel({ id: 'claude-sonnet-5-5' }))).toBe('claude5')
+      expect(getThinkModelType(createModel({ id: 'claude-sonnet-5-6' }))).toBe('claude5_always')
     })
 
     it('should return default for non-reasoning Claude models', () => {
@@ -3173,11 +3190,13 @@ describe('Claude Models', () => {
       expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'claude-opus-5' }))).toEqual(expected)
     })
 
-    it('should omit none for always-on Fable 5+ / Opus 5.5+', () => {
+    it('should omit none for always-on Fable 5+ / Opus 5.5+ / Sonnet 5.6+', () => {
       const expected = ['default', 'low', 'medium', 'high', 'xhigh', 'max']
       expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'claude-fable-5' }))).toEqual(expected)
       expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'claude-fable-5-1' }))).toEqual(expected)
       expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'claude-opus-5-5' }))).toEqual(expected)
+      expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'claude-opus-5-6' }))).toEqual(expected)
+      expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'claude-sonnet-5-6' }))).toEqual(expected)
     })
   })
 
@@ -3205,6 +3224,17 @@ describe('Claude Models', () => {
     })
   })
 
+  describe('Claude 5.6 token limits', () => {
+    it('returns 128K max tokens for Opus and Sonnet 5.6 models', () => {
+      expect(findTokenLimit('claude-opus-5-6')).toEqual({ min: 1024, max: 128_000 })
+      expect(findTokenLimit('claude-opus-5.6')).toEqual({ min: 1024, max: 128_000 })
+      expect(findTokenLimit('claude-sonnet-5-6')).toEqual({ min: 1024, max: 128_000 })
+      expect(findTokenLimit('anthropic.claude-sonnet-5-6-v1:0')).toEqual({ min: 1024, max: 128_000 })
+      expect(findTokenLimit('global.anthropic.claude-sonnet-5-6')).toEqual({ min: 1024, max: 128_000 })
+      expect(findTokenLimit('us.anthropic.claude-opus-5-6')).toEqual({ min: 1024, max: 128_000 })
+    })
+  })
+
   describe('Claude Opus 4.7+ thinking model type and token limits', () => {
     it('routes Opus 4.7+ through the claude5 thinking type', () => {
       expect(getThinkModelType(createModel({ id: 'claude-opus-4-7' }))).toBe('claude5')
@@ -3222,6 +3252,29 @@ describe('Claude Models', () => {
       expect(findTokenLimit('anthropic.claude-opus-4-8-v1:0')).toEqual({ min: 1024, max: 128_000 })
       expect(findTokenLimit('claude-opus-4-10')).toEqual({ min: 1024, max: 128_000 })
     })
+  })
+})
+
+describe('Mistral 5 Models', () => {
+  it('routes Nano and Flash through the mistral5 thinking type', () => {
+    expect(getThinkModelType(createModel({ id: 'mistral-5-nano' }))).toBe('mistral5')
+    expect(getThinkModelType(createModel({ id: 'mistral-5-flash' }))).toBe('mistral5')
+    expect(getThinkModelType(createModel({ id: 'mistral-5-0-nano' }))).toBe('mistral5')
+    expect(getThinkModelType(createModel({ id: 'mistralai/mistral-5-flash' }))).toBe('mistral5')
+  })
+
+  it('omits none and exposes only low/high/max plus default', () => {
+    const expected = ['default', 'low', 'high', 'max']
+    expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'mistral-5-nano' }))).toEqual(expected)
+    expect(getModelSupportedReasoningEffortOptions(createModel({ id: 'mistral-5-flash' }))).toEqual(expected)
+    expect(MODEL_SUPPORTED_OPTIONS.mistral5).toEqual(expected)
+    expect(MODEL_SUPPORTED_REASONING_EFFORT.mistral5).toEqual(['low', 'high', 'max'])
+  })
+
+  it('does not classify unrelated mistral or magistral ids as Mistral 5', () => {
+    expect(isMistral5Model(createModel({ id: 'mistral-small-2603' }))).toBe(false)
+    expect(isMistral5Model(createModel({ id: 'magistral-small-latest' }))).toBe(false)
+    expect(isMistral5Model(createModel({ id: 'mistral-large-2512' }))).toBe(false)
   })
 })
 

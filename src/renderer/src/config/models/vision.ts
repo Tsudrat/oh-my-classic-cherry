@@ -74,6 +74,7 @@ const visionAllowedModels = [
   'step-1v(?:-[\\w-]+)?',
   'step-5(?:-[\\w-]+)?',
   'qwen-omni(?:-[\\w-]+)?',
+  'mistral-5(?:[.-]\\d+)?-(?:nano|flash)',
   'mistral-large-(2512|latest)',
   'mistral-medium-(2508|latest)',
   'mistral-small',

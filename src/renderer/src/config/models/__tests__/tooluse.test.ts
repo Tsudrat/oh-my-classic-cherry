@@ -138,6 +138,9 @@ describe('isFunctionCallingModel', () => {
     'qwen/qwen4-35b-a3b',
     'gemini-4-hydrogen',
     'gemini-helium',
+    'mistral-5-nano',
+    'mistral-5-flash',
+    'mistralai/mistral-5-0-flash',
     'solar-pro4',
     'voxtral-small-latest'
   ])('recognizes current main function-calling model %s', (id) => {
